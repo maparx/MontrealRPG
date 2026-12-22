@@ -7,3 +7,4 @@ Written with the `record-decision` skill.
 | [0001](0001-public-repository.md) | Keep the repository public | Accepted |
 | [0002](0002-free-art-first.md) | Start with free, openly licensed art | Accepted |
 | [0003](0003-single-player-slice.md) | Aim for a single-player vertical slice | Accepted |
+| [0004](0004-godot.md) | Build the game with Godot 4.8 | Accepted |

@@ -25,22 +25,24 @@ An agent or a person can open the repository, find the next task, build a featur
 
 **Exit criteria**
 
-- [ ] The checks pass on GitHub
-- [ ] The foundation is reviewed and merged
+- [x] The checks pass on GitHub
+- [x] The foundation is reviewed and merged
 
 ### Phase 2: engine
 
 **Result:** an empty game starts and is tested in a fresh workspace.
 
-- [ ] Record the engine and first platform decision
-- [ ] Create the game project in `game/`
-- [ ] Review the borrowed engine skills, then add them at a fixed version with their licence
-- [ ] Set up tests, commands, screenshots and large-file storage
-- [ ] Install the engine automatically in new workspaces
+- [x] Record the engine and first platform decision
+- [x] Create the game project in `game/`
+- [x] Review the borrowed engine skills, then add them at a fixed version with their licence
+- [x] Set up tests, commands, screenshots and builds for Linux, Windows and the browser
+- [x] Configure large-file storage
+- [ ] Prove large-file storage with the first real asset
+- [x] Install the engine automatically in new cloud workspaces
 
 **Exit criteria**
 
-- [ ] The game starts and its tests pass in a fresh workspace
+- [x] The game starts and its tests pass in a fresh workspace
 - [ ] A deliberately broken test makes the pull request checks fail
 
 ### Phase 3: game brief

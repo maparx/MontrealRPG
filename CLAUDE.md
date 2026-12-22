@@ -64,8 +64,18 @@ Do not create other top-level folders or document locations without a recorded d
 
 ## Engine
 
-Not chosen yet. Do not add engine-specific code, settings or skills until a decision is recorded in
-`docs/decisions/`.
+Godot 4.8 with GDScript. Desktop is the main version, and the browser build must keep working.
+
+| Purpose | Command |
+| --- | --- |
+| Install Godot if it is missing | `python3 scripts/setup_godot.py` |
+| Test the game | `scripts/test_game.sh` |
+| Take a picture | `scripts/screenshot.sh <file.png> desktop` or `browser` |
+| Build | `scripts/build_game.sh` |
+
+The rest is in `docs/reference/commands.md` and `docs/reference/engine.md`. Skills that start with `godot-`, and a
+few general ones such as `rpg` and `game-feel`, are borrowed. Do not edit them. See
+`docs/reference/borrowed-skills.md`.
 
 ## Keeping these instructions useful
 

@@ -1,0 +1,26 @@
+; Engine configuration file.
+; Edit it in the Godot editor where possible.
+
+config_version=5
+
+[application]
+
+config/name="MontrealRPG"
+run/main_scene="res://scenes/street_blockout.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.web="gl_compatibility"
