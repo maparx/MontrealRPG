@@ -2,7 +2,8 @@
 
 A single-player action RPG with Diablo-style combat, set in a city inspired by Montreal.
 
-The project is in setup. See [docs/STATUS.md](docs/STATUS.md) for the current state and next steps.
+The project is in setup, and is built with Godot 4.8. To play or edit it on Linux, follow
+[the commands page](docs/reference/commands.md). See [docs/STATUS.md](docs/STATUS.md) for the current state and next steps.
 
 | Looking for | Go to |
 | --- | --- |

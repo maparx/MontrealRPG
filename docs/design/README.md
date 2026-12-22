@@ -19,6 +19,6 @@ Creative documents and game systems, written with the `design-doc` skill.
 
 ## Working assumptions
 
-- The first platform is open: a downloadable PC game or the browser. Both use mouse and keyboard plus gamepad.
+- Players use mouse and keyboard or a gamepad.
 - The city is inspired by Montreal and is not a replica.
 - Game text is ready for French and English. Project documents are in English.
