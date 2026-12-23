@@ -39,7 +39,7 @@ Do not create other top-level folders or document locations without a recorded d
 - Text the player sees goes through localization, with French and English entries.
 - A bug fix comes with a test that failed before the fix.
 - Prefer the smallest change that meets the acceptance criteria. Do not build for imagined future needs.
-- Look up engine features in the documentation for the pinned version instead of relying on memory.
+- Look up browser features and libraries in their documentation instead of relying on memory.
 
 ## Before you call work done
 
@@ -60,22 +60,28 @@ Do not create other top-level folders or document locations without a recorded d
 
 - Never commit secrets, personal details or private conversations. That includes work logs.
 - Never commit assets that may not be redistributed publicly. Most purchased packs fall in this group.
+- The prototype that the engine comes from stays out of the repository. Its story and names are not used.
 - Diablo is a reference for camera, combat pace and loot. Never copy its names, art, text, music or story.
 
 ## Engine
 
-Godot 4.8 with GDScript. Desktop is the main version, and the browser build must keep working.
+Our own WebGL 2 engine in TypeScript. The browser is the main version: desktop first, and phones stay playable.
+
+Run these in `game/`:
 
 | Purpose | Command |
 | --- | --- |
-| Install Godot if it is missing | `python3 scripts/setup_godot.py` |
-| Test the game | `scripts/test_game.sh` |
-| Take a picture | `scripts/screenshot.sh <file.png> desktop` or `browser` |
-| Build | `scripts/build_game.sh` |
+| Install the tools if they are missing | `npm ci` |
+| Play while editing | `npm run dev` |
+| Check types and test the rules | `npm run check && npm test` |
+| Build, then test and picture the build | `npm run build && npm run test:browser` |
 
-The rest is in `docs/reference/commands.md` and `docs/reference/engine.md`. Skills that start with `godot-`, and a
-few general ones such as `rpg` and `game-feel`, are borrowed. Do not edit them. See
-`docs/reference/borrowed-skills.md`.
+`game/src/` is split into folders with fixed rules on which may use which. Read `docs/reference/engine.md` before
+adding a file. The project check enforces it.
+
+`rpg`, `game-ai`, `save-systems`, `game-feel`, `level-design`, `camera-systems`, `game-ui-ux` and
+`performance-optimization` are borrowed skills. Do not edit them. Their ideas apply here, but their Godot and Unity
+code does not. See `docs/reference/borrowed-skills.md`.
 
 ## Keeping these instructions useful
 

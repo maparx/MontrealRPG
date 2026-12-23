@@ -10,6 +10,8 @@ Creative documents and game systems, written with the `design-doc` skill.
 | Art direction (`art-direction.md`) | Not started |
 | Game systems (`systems/`) | Not started |
 
+Matth is writing a new direction. The prototype's story and characters are not the basis for the game.
+
 ## Creative questions for the brief
 
 - Is the city present-day, historical, or a dark fantasy version of Montreal?

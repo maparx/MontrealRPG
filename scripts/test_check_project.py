@@ -95,6 +95,34 @@ class CheckProjectTest(unittest.TestCase):
         self.write("game/data/enemies.json", "{broken")
         self.assert_problem("invalid JSON")
 
+    def test_allowed_imports(self):
+        self.write("game/src/core/matrix.ts", 'import { a } from "./vector.ts";\n')
+        self.write("game/src/app/main.ts", 'import x from "../../content/a.json";\nimport "../engine/draw.ts";\n')
+        self.write("game/src/engine/draw.ts", 'import {\n  a,\n} from "../core/matrix.ts";\nlet gl: WebGL2RenderingContext;\n')
+        self.assertEqual(check_project.run(self.root), [])
+
+    def test_rules_import_engine(self):
+        self.write("game/src/rules/combat.ts", 'import {\n  draw,\n} from "../engine/draw.ts";\n')
+        self.assert_problem("rules may not use engine")
+
+    def test_dynamic_import_and_export_are_checked(self):
+        self.write("game/src/engine/draw.ts", 'const a = await import("../rules/combat.ts");\n')
+        self.assert_problem("engine may not use rules")
+        self.write("game/src/engine/draw.ts", "export * from '../app/main.ts';\n")
+        self.assert_problem("engine may not use app")
+
+    def test_rules_load_content(self):
+        self.write("game/src/rules/combat.ts", 'import balance from "../../content/balance.json";\n')
+        self.assert_problem("rules may not use content")
+
+    def test_unknown_source_folder(self):
+        self.write("game/src/helpers/a.ts", "")
+        self.assert_problem("put it in one of these folders")
+
+    def test_graphics_outside_the_engine(self):
+        self.write("game/src/app/main.ts", 'canvas.getContext("webgl2");\n')
+        self.assert_problem("only the engine folder")
+
     def test_unregistered_pack(self):
         self.write("game/assets/third_party/trees/oak.glb", "")
         self.assert_problem("third_party/trees: is not in")
@@ -120,9 +148,11 @@ class CheckProjectTest(unittest.TestCase):
         self.write("game/assets/third_party/oak.glb", "")
         self.assert_problem("move it to")
 
-    def test_original_media_and_engine_cache(self):
+    def test_original_media_and_generated_files(self):
         self.write("game/assets/original/hero.png", "")
         self.write("game/.cache/icon.png", "")
+        self.write("game/node_modules/tool/README.md", "[gone](missing.md)")
+        self.write("game/test-results/start.png", "")
         self.assertEqual(check_project.run(self.root), [])
 
 

@@ -22,32 +22,31 @@ jobs:
   game:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: game
     steps:
       - uses: actions/checkout@v7
         with:
           lfs: true
-      - name: Install Godot
-        run: python3 scripts/setup_godot.py --templates
-      - name: Test the game
-        run: scripts/test_game.sh
-      - name: Build for Linux, Windows and the browser
-        run: scripts/build_game.sh
-      - name: Start the Linux build
-        run: |
-          timeout 60 build/linux/montrealrpg.x86_64 --headless --quit-after 300 2>&1 | tee build/linux.log
-          ! grep -E '^\s*(SCRIPT ERROR|ERROR):' build/linux.log
-      - name: Start the browser build
-        run: |
-          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/tools" playwright-core@1.63.0
-          NODE_PATH="$RUNNER_TEMP/tools/node_modules" BROWSER_PATH="$(command -v google-chrome)" \
-            node scripts/check_web_build.cjs
-      - name: Keep the builds
+      - name: Install the tools
+        run: npm ci
+      - name: Check types
+        run: npm run check
+      - name: Test the rules
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: Test the build in a browser
+        run: npm run test:browser
+      - name: Keep the build and its pictures
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: montrealrpg-builds
+          name: montrealrpg-web
           path: |
-            build/linux
-            build/windows
-            build/web
-            build/web.png
+            game/dist
+            game/test-results
           retention-days: 14

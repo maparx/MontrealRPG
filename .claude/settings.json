@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if [ \"$CLAUDE_CODE_REMOTE\" = \"true\" ]; then python3 \"$CLAUDE_PROJECT_DIR/scripts/setup_godot.py\"; fi",
+            "command": "if [ \"$CLAUDE_CODE_REMOTE\" = \"true\" ]; then npm ci --prefix \"$CLAUDE_PROJECT_DIR/game\" --no-audit --no-fund; fi",
             "timeout": 180
           }
         ]

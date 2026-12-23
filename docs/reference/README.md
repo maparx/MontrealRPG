@@ -7,5 +7,5 @@ Facts that agents need often. Each file is the only source for its subject.
 | [assets.md](assets.md) | Allowed licences, and the register of every third-party asset |
 | [montreal.md](montreal.md) | Sources about the city |
 | [commands.md](commands.md) | Commands to install, play, test and build the game |
-| [engine.md](engine.md) | Engine version, settings and browser limits |
+| [engine.md](engine.md) | How the code is organized, tool versions and browser limits |
 | [borrowed-skills.md](borrowed-skills.md) | Skills copied from elsewhere, with their licence |
