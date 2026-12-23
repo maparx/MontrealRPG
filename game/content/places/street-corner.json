@@ -1,0 +1,98 @@
+{
+  "ground": {
+    "legend": {
+      "c": "cobble",
+      "f": "flagstone",
+      "s": "snowy-soil"
+    },
+    "outside": "snowy-soil",
+    "rows": [
+      "sssssssssssssscccsssssssss",
+      "sssssssssssssscccsssssssss",
+      "ssssssssffffffcccfffssssss",
+      "ssssssssffffffcccfffssssss",
+      "ssssssssffffffcccfffssssss",
+      "ssssssssffffffcccfffssssss",
+      "ssssssssffffffcccfffssssss",
+      "ssssssssffffffcccfffssssss",
+      "ssssssssffffffcccfffssssss",
+      "ssssssssffffffcccfffssssss",
+      "cccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccc",
+      "sssssssssssssscccccsssssss",
+      "sssssssssssssscccccsssssss",
+      "sssssssssssssscccccsssssss",
+      "sssssssssssssscccccsssssss",
+      "sssssssssssssscccccsssssss",
+      "sssssssssssssscccccsssssss",
+      "sssssssssssssscccccsssssss",
+      "sssssssssssssscccccsssssss"
+    ]
+  },
+  "models": [
+    { "model": "row-house", "at": [1.25, 2.5] },
+    { "model": "corner-house", "at": [8.75, 2.5] },
+    { "model": "end-house", "at": [23.75, 2.5] },
+    { "model": "side-house", "at": [0.0, 18.75] },
+    { "model": "street-lamp", "at": [16.5, 11.25] },
+    { "model": "street-lamp", "at": [24.75, 11.125] },
+    { "model": "street-lamp", "at": [11.5, 19.0] },
+    { "model": "tree", "at": [13.75, 21.75] },
+    { "model": "tree", "at": [26.75, 20.75] },
+    { "model": "bench", "at": [15.5, 19.25], "turn": 1.57 },
+    { "model": "bench", "at": [22.75, 20.75], "turn": 2.4 },
+    { "model": "barrel", "at": [10.75, 11.25], "turn": 0.3 },
+    { "model": "barrel", "at": [11.625, 10.875], "turn": 1.1 },
+    { "model": "crate", "at": [9.625, 11.125], "turn": 0.25 },
+    { "model": "barrel", "at": [25.75, 11.25], "turn": 0.5 },
+    { "model": "bollard", "at": [17.125, 17.875] },
+    { "model": "bollard", "at": [21.625, 17.875] }
+  ],
+  "scatter": {
+    "seed": 77,
+    "wildSurfaces": [
+      "snowy-soil"
+    ],
+    "rules": [
+      {
+        "models": ["tall-straw-1", "tall-straw-2", "tall-straw-3", "tall-straw-4", "tall-straw-5", "tall-straw-6"],
+        "where": "wall",
+        "perSquare": 0.43
+      },
+      {
+        "models": ["stones-1", "stones-2", "stones-3", "stones-4", "stones-5", "stones-6"],
+        "where": "wall",
+        "perSquare": 0.09
+      },
+      {
+        "models": ["tall-straw-1", "tall-straw-2", "tall-straw-3", "tall-straw-4", "tall-straw-5", "tall-straw-6"],
+        "where": "wild",
+        "perSquare": 0.31
+      },
+      {
+        "models": ["stones-1", "stones-2", "stones-3", "stones-4", "stones-5", "stones-6"],
+        "where": "wild",
+        "perSquare": 0.07
+      },
+      {
+        "models": ["short-straw-1", "short-straw-2", "short-straw-3", "short-straw-4", "short-straw-5", "short-straw-6"],
+        "where": "open",
+        "perSquare": 0.055
+      },
+      {
+        "models": ["pebbles-1", "pebbles-2", "pebbles-3", "pebbles-4", "pebbles-5", "pebbles-6"],
+        "where": "open",
+        "perSquare": 0.05
+      },
+      {
+        "models": ["plank-1", "plank-2", "plank-3", "plank-4", "plank-5", "plank-6"],
+        "where": "open",
+        "perSquare": 0.01
+      }
+    ]
+  }
+}

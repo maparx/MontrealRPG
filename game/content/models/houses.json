@@ -1,0 +1,6 @@
+{
+  "corner-house": { "bays": [7, 6], "storeys": 3, "seed": 41 },
+  "row-house": { "bays": [6, 6], "storeys": 2, "seed": 22 },
+  "end-house": { "bays": [5, 6], "storeys": 2, "seed": 23 },
+  "side-house": { "bays": [6, 7], "storeys": 2, "seed": 24 }
+}

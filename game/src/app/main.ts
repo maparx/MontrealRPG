@@ -1,6 +1,13 @@
-import street from "../../content/scenes/test-street.json";
-import { GraphicsUnavailableError, Renderer } from "../engine/renderer.ts";
-import type { Scene } from "../engine/scene.ts";
+import surfaces from "../../content/ground/surfaces.json";
+import lamps from "../../content/looks/lamps.json";
+import winterDay from "../../content/looks/winter-day.json";
+import streetCorner from "../../content/places/street-corner.json";
+import { type ModelPack, decodePack } from "../core/model-pack.ts";
+import { type PlaceFile, readGround } from "../core/place.ts";
+import { scatter } from "../core/scatter.ts";
+import { GraphicsUnavailableError } from "../engine/gl.ts";
+import { type Camera, HIGH_DETAIL, LOW_DETAIL } from "../engine/look.ts";
+import { type Place, Renderer } from "../engine/renderer.ts";
 import { chooseLanguage, text } from "./text.ts";
 
 const language = chooseLanguage(navigator.languages);
@@ -8,13 +15,57 @@ document.documentElement.lang = language;
 
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
 const message = document.querySelector<HTMLElement>("#message")!;
+const isPhone = matchMedia("(pointer: coarse)").matches;
+
+const CAMERA: Camera = { target: [14.5, 11.5, 0.625], distance: 23, pitch: 0.93, yaw: Math.PI / 4, fieldOfView: 0.5 };
+
+function showMessage(key: "graphicsUnavailable" | "loadingFailed"): void {
+  canvas.hidden = true;
+  message.textContent = text(language, key);
+  message.hidden = false;
+}
+
+async function loadModels(): Promise<ModelPack> {
+  const response = await fetch(`${import.meta.env.BASE_URL}models/street.bin`);
+  if (!response.ok) throw new Error(`The models did not load: ${response.status}`);
+  return decodePack(await response.arrayBuffer());
+}
+
+function preparePlace(pack: ModelPack): Place {
+  const file = streetCorner as unknown as PlaceFile;
+  const grid = readGround(file, (model) => pack.models[model]?.footprint);
+  const placements = file.models.map(({ model, at, turn }) => ({ model, at, turn: turn ?? 0 }));
+  placements.push(...scatter(grid, file.scatter));
+  return { grid, placements, surfaces, lamps, look: winterDay } as unknown as Place;
+}
+
+function start(pack: ModelPack): void {
+  const detail = isPhone ? LOW_DETAIL : HIGH_DETAIL;
+  const renderer = new Renderer(canvas, pack, preparePlace(pack), detail);
+  // `?time=5` shows one still frame, so that tests and comparisons always get the same picture.
+  const stillTime = new URLSearchParams(location.search).get("time");
+  const draw = (time: number) => {
+    const { clientWidth, clientHeight } = canvas;
+    const scale = Math.min(devicePixelRatio, Math.sqrt(detail.mostPixels / Math.max(1, clientWidth * clientHeight)));
+    const width = Math.max(16, Math.round(clientWidth * scale));
+    const height = Math.max(16, Math.round(clientHeight * scale));
+    const { drawCalls } = renderer.draw(CAMERA, time, width, height);
+    canvas.dataset.drawCalls = String(drawCalls);
+  };
+  if (stillTime !== null) {
+    draw(Number(stillTime));
+    return;
+  }
+  const frame = (milliseconds: number) => {
+    draw(milliseconds / 1000);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
 
 try {
-  const renderer = new Renderer(canvas);
-  new ResizeObserver(() => renderer.draw(street as unknown as Scene)).observe(canvas);
+  start(await loadModels());
 } catch (error) {
+  showMessage(error instanceof GraphicsUnavailableError ? "graphicsUnavailable" : "loadingFailed");
   if (!(error instanceof GraphicsUnavailableError)) throw error;
-  canvas.hidden = true;
-  message.textContent = text(language, "graphicsUnavailable");
-  message.hidden = false;
 }

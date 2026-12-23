@@ -1,0 +1,132 @@
+import { MATERIAL_KINDS } from "../core/materials.ts";
+import type { Mat4, Vec3 } from "../core/matrix.ts";
+import type { MeshData, Model, ModelPack } from "../core/model-pack.ts";
+import { UNITS_PER_METRE } from "../core/units.ts";
+import { type Program, createBuffer } from "./gl.ts";
+import { PIECE_SHAPE } from "./shaders.ts";
+import { isInView } from "./view.ts";
+
+const FLOATS = 13; // place and turn, scale, seed, lit, wall colour, paint colour
+
+interface Mesh {
+  readonly layout: WebGLVertexArrayObject;
+  readonly count: number;
+}
+
+interface Copy {
+  readonly numbers: readonly number[];
+  readonly centre: Vec3;
+  readonly radius: number;
+  readonly shadow: boolean;
+}
+
+/** Every sculpted piece in a place. All copies of one mesh are drawn together. */
+export class PieceField {
+  private readonly gl: WebGL2RenderingContext;
+  private readonly instances: WebGLBuffer;
+  private readonly palette: { readonly colour: Float32Array; readonly surface: Float32Array };
+  private readonly meshes = new Map<
+    string, { fine: Mesh; rough: Mesh; middle: Vec3; radius: number; copies: Copy[] }
+  >();
+
+  constructor(gl: WebGL2RenderingContext, pack: ModelPack) {
+    this.gl = gl;
+    this.instances = gl.createBuffer();
+    this.palette = {
+      colour: new Float32Array(pack.palette.flatMap(({ colour, kind }) => [...colour, MATERIAL_KINDS.indexOf(kind)])),
+      surface: new Float32Array(pack.palette.flatMap(({ glow, snow }) => [glow, snow, 0, 0])),
+    };
+    for (const [name, { fine, rough }] of Object.entries(pack.meshes)) {
+      this.meshes.set(name, { fine: this.upload(fine), rough: this.upload(rough), ...measure(fine), copies: [] });
+    }
+  }
+
+  /** Metres and radians. */
+  add(model: Model, at: Vec3, turn: number): void {
+    const c = Math.cos(turn), s = Math.sin(turn);
+    for (const piece of model.pieces) {
+      const mesh = this.meshes.get(piece.mesh);
+      if (!mesh) throw new Error(`The model file has no mesh called "${piece.mesh}"`);
+      const [x, y, z] = piece.at.map((value) => value / UNITS_PER_METRE) as unknown as Vec3;
+      const place: Vec3 = [at[0] + x * c - y * s, at[1] + x * s + y * c, at[2] + z];
+      const whole = turn + piece.turn, scale = piece.scale / UNITS_PER_METRE;
+      const wc = Math.cos(whole), ws = Math.sin(whole);
+      const [mx, my, mz] = mesh.middle;
+      mesh.copies.push({
+        numbers: [...place, whole, piece.scale, piece.seed, piece.lit ? 1 : 0, ...piece.wall, ...piece.paint],
+        centre: [place[0] + (mx * wc - my * ws) * scale, place[1] + (mx * ws + my * wc) * scale, place[2] + mz * scale],
+        radius: mesh.radius * scale,
+        shadow: piece.shadow,
+      });
+    }
+  }
+
+  /** Returns the number of draw calls. */
+  draw(program: Program, matrix: Mat4, forShadows: boolean): number {
+    const { gl } = this;
+    const runs: { mesh: Mesh; first: number; count: number }[] = [];
+    const numbers: number[] = [];
+    for (const { fine, rough, copies } of this.meshes.values()) {
+      const first = numbers.length;
+      for (const copy of copies) {
+        if (forShadows && !copy.shadow) continue;
+        if (isInView(matrix, copy.centre, copy.radius)) numbers.push(...copy.numbers);
+      }
+      const count = (numbers.length - first) / FLOATS;
+      if (count > 0) runs.push({ mesh: forShadows ? rough : fine, first, count });
+    }
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(numbers), gl.DYNAMIC_DRAW);
+    program.set("uShape", PIECE_SHAPE);
+    program.set("uPaletteColour", this.palette.colour).set("uPaletteSurface", this.palette.surface);
+    for (const { mesh, first, count } of runs) {
+      gl.bindVertexArray(mesh.layout);
+      let offset = first * 4;
+      for (const [slot, size] of [[3, 4], [4, 3], [5, 3], [6, 3]] as const) {
+        gl.vertexAttribPointer(slot, size, gl.FLOAT, false, FLOATS * 4, offset);
+        offset += size * 4;
+      }
+      gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0, count);
+    }
+    return runs.length;
+  }
+
+  private upload({ positions, normals, materials, shade, indices }: MeshData): Mesh {
+    const { gl } = this;
+    const count = materials.length, stride = 20;
+    const bytes = new DataView(new ArrayBuffer(count * stride));
+    for (let point = 0; point < count; point++) {
+      const at = point * stride;
+      for (let axis = 0; axis < 3; axis++) {
+        bytes.setFloat32(at + axis * 4, positions[point * 3 + axis]!, true);
+        bytes.setInt8(at + 16 + axis, normals[point * 3 + axis]!);
+      }
+      bytes.setUint8(at + 12, materials[point]!);
+      bytes.setUint8(at + 13, shade[point]!);
+    }
+    const layout = gl.createVertexArray();
+    gl.bindVertexArray(layout);
+    createBuffer(gl, gl.ARRAY_BUFFER, bytes);
+    createBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, Uint16Array.from(indices));
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribIPointer(1, 2, gl.UNSIGNED_BYTE, stride, 12);
+    gl.vertexAttribPointer(2, 3, gl.BYTE, true, stride, 16);
+    for (let slot = 0; slot < 7; slot++) {
+      gl.enableVertexAttribArray(slot);
+      if (slot >= 3) gl.vertexAttribDivisor(slot, 1);
+    }
+    gl.bindVertexArray(null);
+    return { layout, count: indices.length };
+  }
+}
+
+function measure({ positions }: MeshData): { middle: Vec3; radius: number } {
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  positions.forEach((value, i) => {
+    low[i % 3] = Math.min(low[i % 3]!, value);
+    high[i % 3] = Math.max(high[i % 3]!, value);
+  });
+  const middle = low.map((value, axis) => (value + high[axis]!) / 2) as unknown as Vec3;
+  return { middle, radius: Math.hypot(...low.map((value, axis) => high[axis]! - value)) / 2 };
+}

@@ -1,0 +1,18 @@
+{
+  "lamp": {
+    "colour": [0.828, 0.328, 0.075],
+    "strength": 10.6,
+    "reach": 7.84,
+    "flicker": 0.06,
+    "halo": 0.525,
+    "castsShadow": false
+  },
+  "window": {
+    "colour": [0.828, 0.229, 0.03],
+    "strength": 1.62,
+    "reach": 3.36,
+    "flicker": 0.06,
+    "halo": 0,
+    "castsShadow": false
+  }
+}

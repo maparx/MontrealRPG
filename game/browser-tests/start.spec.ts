@@ -1,14 +1,22 @@
 import { expect, test } from "@playwright/test";
 
-test("the game starts without errors and draws the street", async ({ page }) => {
+// Budgets from docs/plans/custom-engine.md.
+const MOST_DRAW_CALLS = 500;
+const MOST_FIRST_DOWNLOAD = 15_000_000;
+
+test("the game starts without errors, draws the street and stays within its budgets", async ({ page }) => {
+  let downloaded = 0;
+  page.on("response", async (response) => {
+    downloaded += (await response.body()).length;
+  });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.goto("/");
-  await expect(page.locator("#view")).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await page.goto("/?time=5");
+  const view = page.locator("#view");
+  await expect(view).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
   const picture = await page.screenshot({ path: "test-results/start.png" });
 
   // A blank or broken picture has only one or two colours.
@@ -23,6 +31,15 @@ test("the game starts without errors and draws the street", async ({ page }) => 
   }, picture.toString("base64"));
   expect(colours).toBeGreaterThan(6);
   expect(errors).toEqual([]);
+  expect(Number(await view.getAttribute("data-draw-calls"))).toBeLessThan(MOST_DRAW_CALLS);
+  expect(downloaded).toBeGreaterThan(1_000_000);
+  expect(downloaded).toBeLessThan(MOST_FIRST_DOWNLOAD);
+});
+
+test("the game explains a failed download", async ({ page }) => {
+  await page.route("**/models/*", (route) => route.abort());
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("could not load");
 });
 
 test.describe("without WebGL 2", () => {

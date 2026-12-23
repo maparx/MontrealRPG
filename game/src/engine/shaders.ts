@@ -1,0 +1,90 @@
+import { MATERIAL_KINDS } from "../core/materials.ts";
+import { PART_SHAPES } from "../core/model-pack.ts";
+import { CELL, UNITS_PER_METRE } from "../core/units.ts";
+import { Program } from "./gl.ts";
+import type { Detail } from "./look.ts";
+import common from "./shaders/common.glsl?raw";
+import contactBlur from "./shaders/contact-blur.frag.glsl?raw";
+import contact from "./shaders/contact.frag.glsl?raw";
+import fullscreen from "./shaders/fullscreen.vert.glsl?raw";
+import glowDown from "./shaders/glow-down.frag.glsl?raw";
+import glowUp from "./shaders/glow-up.frag.glsl?raw";
+import grade from "./shaders/grade.frag.glsl?raw";
+import groundPaint from "./shaders/ground-paint.frag.glsl?raw";
+import groundFragment from "./shaders/ground.frag.glsl?raw";
+import groundVertex from "./shaders/ground.vert.glsl?raw";
+import haloFragment from "./shaders/halo.frag.glsl?raw";
+import haloVertex from "./shaders/halo.vert.glsl?raw";
+import light from "./shaders/light.frag.glsl?raw";
+import noise from "./shaders/noise.frag.glsl?raw";
+import partsVertex from "./shaders/parts.vert.glsl?raw";
+import piecesVertex from "./shaders/pieces.vert.glsl?raw";
+import rock from "./shaders/rock.glsl?raw";
+import shadow from "./shaders/shadow.frag.glsl?raw";
+import smoothEdges from "./shaders/smooth-edges.frag.glsl?raw";
+import snowfallFragment from "./shaders/snowfall.frag.glsl?raw";
+import snowfallVertex from "./shaders/snowfall.vert.glsl?raw";
+import surface from "./shaders/surface.frag.glsl?raw";
+
+/** The ground patterns that `ground-paint.frag.glsl` can draw. Data picks them by name. */
+export const GROUND_PATTERNS = [
+  "soil", "cobble", "flagstone", "planks", "broken-ice", "clear-ice", "rock", "gravel",
+] as const;
+export const MAX_SURFACES = 16;
+export const HARD_EDGE = 1, PAVEMENT = 2;
+/** Sculpted pieces use the number after the last simple shape. */
+export const PIECE_SHAPE = PART_SHAPES.length;
+
+export type Programs = ReturnType<typeof createPrograms>;
+
+export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, paletteSize: number) {
+  const name = (text: string) => text.toUpperCase().replaceAll("-", "_");
+  const float = (value: number) => (Number.isInteger(value) ? `${value}.0` : `${value}`);
+  const constants: Record<string, string | number> = {
+    UNITS_PER_METRE: float(UNITS_PER_METRE),
+    CELL: float(CELL),
+    MAX_GLOW: "12.0",
+    IS_SNOW: "0.34",
+    ROCK_CUTS: 9,
+    PALETTE_SIZE: paletteSize,
+    MAX_SURFACES,
+    F_HARD_EDGE: HARD_EDGE,
+    F_PAVEMENT: PAVEMENT,
+    MAX_LAMPS: detail.lamps,
+    SHADOW_SAMPLES: detail.shadowSamples,
+    SHADOW_STEPS: detail.shadowSteps,
+    PIECE: PIECE_SHAPE,
+    ...Object.fromEntries(PART_SHAPES.map((shape, i) => [name(shape), i])),
+    ...Object.fromEntries(MATERIAL_KINDS.map((kind, i) => [`M_${name(kind)}`, i])),
+    ...Object.fromEntries(GROUND_PATTERNS.map((pattern, i) => [`G_${name(pattern)}`, i])),
+  };
+  const head = [
+    "#version 300 es",
+    "precision highp float;",
+    "precision highp int;",
+    "precision highp sampler2D;",
+    "precision highp sampler2DShadow;",
+    ...Object.entries(constants).map(([key, value]) => `#define ${key} ${value}`),
+    "",
+  ].join("\n");
+  const program = (vertex: string, ...fragment: string[]) =>
+    new Program(gl, head + vertex, head + fragment.join("\n"));
+  return {
+    noise: program(fullscreen, noise),
+    parts: program(`${rock}\n${partsVertex}`, common, rock, surface),
+    partShadows: program(`${rock}\n${partsVertex}`, shadow),
+    pieces: program(piecesVertex, common, rock, surface),
+    pieceShadows: program(piecesVertex, shadow),
+    groundPaint: program(fullscreen, common, groundPaint),
+    ground: program(groundVertex, common, groundFragment),
+    contact: program(fullscreen, contact),
+    contactBlur: program(fullscreen, contactBlur),
+    light: program(fullscreen, common, light),
+    halo: program(haloVertex, haloFragment),
+    snowfall: program(snowfallVertex, snowfallFragment),
+    glowDown: program(fullscreen, glowDown),
+    glowUp: program(fullscreen, glowUp),
+    grade: program(fullscreen, common, grade),
+    smoothEdges: program(fullscreen, smoothEdges),
+  };
+}

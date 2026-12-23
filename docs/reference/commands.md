@@ -1,6 +1,6 @@
 # Commands
 
-You need Node.js 22.12 or later. The project check also needs Python 3.10 or later.
+You need Node.js 22.18 or later. The project check also needs Python 3.10 or later.
 
 ## First time
 
@@ -22,6 +22,7 @@ Run these in `game/`:
 | Play at <http://localhost:5173>, updated as files change | `npm run dev` |
 | Check types | `npm run check` |
 | Test the rules | `npm test` |
+| Generate the models, if their code changed | `npm run models` |
 | Build the website into `game/dist/` | `npm run build` |
 | Play the finished build | `npm run preview` |
 | Test the finished build and save `test-results/start.png` | `npm run test:browser` |

@@ -10,3 +10,4 @@ __pycache__/
 node_modules/
 /game/dist/
 /game/test-results/
+/game/public/models/
