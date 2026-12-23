@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Check the repository's documents, skills, data files and asset licences.
+"""Check the repository's documents, skills, data files, code folders and asset licences.
 
 Usage: python3 scripts/check_project.py [repository root]
 Exits with 1 and lists every problem when a check fails.
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -26,6 +27,18 @@ REQUIRED = [
     "docs/lessons.md",
     "docs/reference/assets.md",
 ]
+# What each folder in game/src may import. Everything may import from itself.
+LAYERS = {
+    "core": set(),
+    "engine": {"core"},
+    "rules": {"core"},
+    "models": {"core"},
+    "app": {"core", "engine", "rules", "content"},
+    "tools": {"core", "engine", "rules", "models", "app", "content"},
+}
+GENERATED = {"node_modules", "dist", "test-results"}
+IMPORT = re.compile(r"""(?:\bfrom|\bimport)\s*\(?\s*["'](\.[^"'?]*)""")
+WEBGL = re.compile(r"\bWebGL\w*Context\b|getContext\(\s*[\"']webgl|\bGPUDevice\b")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 
@@ -35,13 +48,13 @@ def read(path):
 
 
 def visible_files(root, folder, pattern="*"):
-    """Files under a folder, leaving out hidden folders such as engine caches."""
+    """Files under a folder, leaving out hidden, installed and generated ones."""
     base = root / folder
     return sorted(
         path
         for path in base.rglob(pattern)
         if path.is_file()
-        and not any(part.startswith(".") for part in path.relative_to(base).parts)
+        and not any(part.startswith(".") or part in GENERATED for part in path.relative_to(base).parts)
     )
 
 
@@ -144,6 +157,32 @@ def check_data(root):
     return problems
 
 
+def check_layers(root):
+    """Keep the folders in game/src independent, as described in docs/reference/engine.md."""
+    problems = []
+    source = root / "game/src"
+    for path in visible_files(root, "game/src", "*.ts"):
+        label = path.relative_to(root)
+        layer = path.relative_to(source).parts[0]
+        if layer not in LAYERS:
+            problems.append(f"{label}: put it in one of these folders: {', '.join(LAYERS)}")
+            continue
+        text = read(path)
+        for target in IMPORT.findall(text):
+            resolved = Path(os.path.normpath(path.parent / target))
+            if resolved.is_relative_to(source):
+                used = resolved.relative_to(source).parts[0]
+            elif resolved.is_relative_to(root / "game/content"):
+                used = "content"
+            else:
+                used = "files outside game/src and game/content"
+            if used != layer and used not in LAYERS[layer]:
+                problems.append(f"{label}: {layer} may not use {used}")
+        if layer != "engine" and WEBGL.search(text):
+            problems.append(f"{label}: only the engine folder may talk to the graphics card")
+    return problems
+
+
 def table_rows(text, heading):
     """Rows of the first table under a heading, without its header rows."""
     section = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
@@ -191,6 +230,7 @@ CHECKS = [
     check_links,
     check_records,
     check_data,
+    check_layers,
     check_assets,
 ]
 

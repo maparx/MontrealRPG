@@ -1,27 +1,27 @@
 # Status
 
-**Phase:** setup, phase 2 of 5 ([plan](plans/setup.md))
+**Phase:** custom engine, phase 1 of 7 ([plan](plans/custom-engine.md))
 
 ## Works today
 
-- A Godot 4.8 project with one test scene: a street of plain blocks, a stand-in for the hero and a camera above.
-- One command each to install Godot, test, take pictures and build for Linux, Windows and the browser.
-- Checks on every pull request for the game, documents, skills, data files and asset licences.
+- A TypeScript game that opens in the browser and draws a test street of plain boxes.
+- Commands to play, test, picture and build it.
+- Checks on every pull request for the game, code folders, documents, skills, data files and asset licences.
 
-There is no gameplay yet. The test scene is only there to prove the tools, and can be replaced.
+There is no gameplay yet, and the prototype's graphics have not been moved in. The test street only proves the tools.
 
 ## Next
 
-1. Open the project on a real Linux computer and confirm that it runs.
-2. Answer the creative questions and write the game brief (phase 3).
-3. Build a hero that moves under a Diablo-style camera (phase 4).
+1. Move the prototype's drawing code and model generator into the engine (phase 2).
+2. Import one textured, animated figure and measure speed on a real computer (phase 2).
+3. Prove one fight (phase 3). This decides whether we keep this engine.
 
 ## Waiting on Matth
 
-- The creative questions in [design/README.md](design/README.md).
+- The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
+- Where the art comes from, needed in phase 3.
 
 ## Not proven yet
 
 - Frame rate, because everything so far was drawn in software.
 - Uploading large files with Git LFS, because the project has no assets.
-- The Windows build is produced but has not been started.

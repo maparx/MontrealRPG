@@ -1,7 +1,7 @@
 # Plan: project setup
 
-- **Status:** Active
-- **Updated:** 2026-12-22
+- **Status:** Replaced by the [custom engine plan](custom-engine.md) after phase 2
+- **Updated:** 2026-12-23
 
 ## Goal
 

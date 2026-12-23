@@ -1,6 +1,6 @@
 # 0004: Build the game with Godot 4.8
 
-- **Status:** Accepted
+- **Status:** Superseded by [0005](0005-custom-engine.md)
 - **Date:** 2026-12-22
 - **Decided by:** Matth
 

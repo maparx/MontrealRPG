@@ -6,6 +6,7 @@ __pycache__/
 .env.*
 .claude/settings.local.json
 
-# Godot
-.godot/
-/build/
+# Game
+node_modules/
+/game/dist/
+/game/test-results/
