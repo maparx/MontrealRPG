@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import figures from "../content/models/figures.json";
 import corner from "../content/places/street-corner.json";
-import { type Gait, moveStandIn, standInFootprints } from "../src/app/stand-in.ts";
+import { type Gait, moveStandIn, standInFootprints, standInSounds } from "../src/app/stand-in.ts";
 import { type Motion, clipLength, poseFigure } from "../src/core/animation.ts";
 import { type Figure, decodeFigure, encodeFigure } from "../src/core/figure.ts";
 import { importFigure } from "../src/tools/import-figure.ts";
@@ -125,7 +125,7 @@ describe("the stand-in on the street corner", () => {
   const { speed: walkSpeed, steps } = figures.knight.clips.walk;
   const gait: Gait = {
     attackLength: clipLength(knight.clips["attack"]!), walkLength: clipLength(knight.clips["walk"]!), walkSpeed, steps,
-    foot: figures.knight.foot,
+    foot: figures.knight.foot, strike: figures.knight.clips.attack.strike,
   };
   const move = (time: number) => moveStandIn(standIn, gait, time);
   const distance = Math.hypot(standIn.to[0] - standIn.from[0], standIn.to[1] - standIn.from[1]);
@@ -157,6 +157,20 @@ describe("the stand-in on the street corner", () => {
       expect(x * Math.cos(turn) + y * Math.sin(turn)).toBeCloseTo(0, 3);
       expect(y * Math.cos(turn) - x * Math.sin(turn)).toBeCloseTo(side, 3);
     }
+  });
+
+  test("is heard once for each print and each swing, however the time is cut into frames", () => {
+    const count = (frame: number) => {
+      const heard = { step: 0, strike: 0 };
+      for (let i = 0; i < Math.round((trip * 2) / frame); i++) {
+        for (const { event } of standInSounds(standIn, gait, i * frame, (i + 1) * frame)) heard[event]++;
+      }
+      return heard;
+    };
+    const heard = count(trip / 500);
+    expect(heard.strike).toBe(2);
+    expect(heard.step).toBe(standInFootprints(standIn, gait, trip * 2 - 0.01).length);
+    expect(count(trip / 40)).toEqual(heard);
   });
 
   test("its prints fill with snow, so their number stops growing", () => {

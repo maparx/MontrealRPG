@@ -15,6 +15,8 @@ export interface StandIn {
 export interface Gait {
   /** Seconds. */
   readonly attackLength: number;
+  /** Seconds from the start of an attack until the weapon swings. */
+  readonly strike: number;
   readonly walkLength: number;
   /** Metres per second at which the feet of the walk do not slide. */
   readonly walkSpeed: number;
@@ -59,25 +61,42 @@ export function moveStandIn(standIn: StandIn, gait: Gait, time: number): Actor {
   };
 }
 
-/** The prints that the figure has left behind and that snow has not filled yet. */
-export function standInFootprints(standIn: StandIn, gait: Gait, time: number): Footprint[] {
+/** The steps that the figure takes after one moment and up to another. */
+function stepsBetween(standIn: StandIn, gait: Gait, after: number, until: number) {
   const { from, to, speed } = standIn, { away, distance, direction, oneWay } = plan(standIn, gait);
-  const prints: Footprint[] = [];
-  const first = Math.max(Math.floor((time - FILL) / oneWay), 0);
-  for (let trip = first; trip * oneWay <= time; trip++) {
+  const steps: { readonly at: readonly [number, number]; readonly turn: number; readonly time: number }[] = [];
+  for (let trip = Math.max(Math.floor(after / oneWay), 0); trip * oneWay <= until; trip++) {
     const back = trip % 2 === 1, sign = back ? -1 : 1, start = back ? to : from;
     for (let round = 0; round * gait.walkLength * gait.walkSpeed < distance; round++) {
       for (const step of gait.steps) {
         const walked = (round * gait.walkLength + step.time) * gait.walkSpeed;
-        const age = time - trip * oneWay - walked / speed;
-        if (walked > distance || age < 0 || age >= FILL) continue;
+        const time = trip * oneWay + walked / speed;
+        if (walked > distance || time > until || time <= after) continue;
         const x = (away[0] / distance) * sign, y = (away[1] / distance) * sign;
-        prints.push({
+        steps.push({
           at: [start[0] + x * walked - y * step.side, start[1] + y * walked + x * step.side],
-          turn: direction + (back ? Math.PI : 0), size: [gait.foot.length, gait.foot.width], depth: 1 - age / FILL,
+          turn: direction + (back ? Math.PI : 0), time,
         });
       }
     }
   }
-  return prints;
+  return steps;
+}
+
+/** The prints that the figure has left behind and that snow has not filled yet. */
+export function standInFootprints(standIn: StandIn, gait: Gait, time: number): Footprint[] {
+  return stepsBetween(standIn, gait, time - FILL, time).map(({ at, turn, time: made }) =>
+    ({ at, turn, size: [gait.foot.length, gait.foot.width], depth: 1 - (time - made) / FILL }));
+}
+
+/** What the figure can be heard doing after one moment and up to another. */
+export function standInSounds(standIn: StandIn, gait: Gait, after: number, until: number) {
+  const { walking, oneWay } = plan(standIn, gait);
+  const heard: { readonly event: "step" | "strike"; readonly at: readonly [number, number] }[] =
+    stepsBetween(standIn, gait, after, until).map(({ at }) => ({ event: "step", at }));
+  const strike = walking + REST + gait.strike;
+  for (let trip = Math.max(Math.floor(after / oneWay), 0); trip * oneWay + strike <= until; trip++) {
+    if (trip * oneWay + strike > after) heard.push({ event: "strike", at: trip % 2 === 1 ? standIn.from : standIn.to });
+  }
+  return heard;
 }

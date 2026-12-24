@@ -35,6 +35,7 @@ Only `engine` may talk to WebGL. The app and the tools load content, then pass i
 | `places/` | A map drawn with letters, the models that stand on it, and rules for scattering straw and stones |
 | `ground/surfaces.json` | Each kind of ground: one of the engine's patterns, with its colour, snow, wetness and paving |
 | `looks/` | Sun, sky, fog, snow, wind and colour mood, and how each kind of lamp or fire shines |
+| `sounds/sounds.json` | Each sound, as layers of tones and noise |
 | `models/houses.json` | Houses to generate: bays, storeys and a seed that decides the rest |
 | `models/figures.json` | Figures to import: their file, size and which of their animations the game uses |
 
@@ -58,6 +59,15 @@ and the capsules between bones that keep it out of the body. It must be a separa
 one bone. `game/src/core/cloth.ts` moves it with the bone, the wind and gravity.
 
 All copies of a figure are drawn in one draw call, each in its own pose. Each piece of cloth adds one. Every pose can blend several animations.
+
+## Sound
+
+`game/src/core/synth.ts` computes every sound from its layers in `sounds.json` while the game loads. There are no sound
+files yet. A look and a kind of lamp can name a `sound` that never stops. An animation in `figures.json` can name one
+for each step or strike. Sounds get softer with distance from the middle of the view and come from their side of it.
+
+Browsers allow sound only after a click or key press. The player's choice to turn it off is remembered. Still frames
+have no sound and no sound button.
 
 ## How a frame is drawn
 
