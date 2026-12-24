@@ -1,3 +1,4 @@
+import { readChunkFile, writeChunkFile } from "./chunk-file.ts";
 import type { Material } from "./materials.ts";
 import type { Vec3 } from "./matrix.ts";
 
@@ -64,13 +65,12 @@ export interface ModelPack {
   readonly models: Readonly<Record<string, Model>>;
 }
 
-const MAGIC = 0x314b504d; // "MPK1"
+const FILE_KIND = "MPK2";
 const POINT_BYTES = 12;
 
 interface MeshHeader {
-  readonly start: number;
+  readonly block: number;
   readonly points: number;
-  readonly indices: number;
   readonly low: Vec3;
   readonly step: Vec3;
 }
@@ -81,18 +81,14 @@ interface Header {
   readonly models: ModelPack["models"];
 }
 
-/**
- * The file is a small header, a JSON description, then the points and triangles of every mesh. Positions are stored as
- * whole numbers from 0 to 65535 across the size of the mesh, which halves the download.
- */
+/** Positions are stored as whole numbers from 0 to 65535 across the size of the mesh, which halves the download. */
 export function encodePack(pack: ModelPack): Uint8Array {
-  const chunks: Uint8Array[] = [];
-  let length = 0;
+  const blocks: Uint8Array[] = [];
   const addMesh = (mesh: MeshData): MeshHeader => {
     const points = mesh.positions.length / 3;
     if (points > 65535) throw new RangeError("A mesh can hold at most 65,535 points");
     const { low, step } = measureRange(mesh.positions);
-    const bytes = new Uint8Array(align(points * POINT_BYTES + mesh.indices.length * 2));
+    const bytes = new Uint8Array(points * POINT_BYTES + mesh.indices.length * 2);
     const view = new DataView(bytes.buffer);
     for (let point = 0; point < points; point++) {
       const at = point * POINT_BYTES;
@@ -105,10 +101,7 @@ export function encodePack(pack: ModelPack): Uint8Array {
       view.setUint8(at + 7, mesh.shade[point]!);
     }
     mesh.indices.forEach((value, i) => view.setUint16(points * POINT_BYTES + i * 2, value, true));
-    const start = length;
-    chunks.push(bytes);
-    length += bytes.length;
-    return { start, points, indices: mesh.indices.length, low, step };
+    return { block: blocks.push(bytes) - 1, points, low, step };
   };
 
   const meshes: Header["meshes"] = {};
@@ -116,38 +109,24 @@ export function encodePack(pack: ModelPack): Uint8Array {
     meshes[name] = { fine: addMesh(fine), rough: addMesh(rough) };
   }
   const header: Header = { palette: pack.palette, meshes, models: pack.models };
-  const json = new TextEncoder().encode(JSON.stringify(header));
-  const dataStart = align(8 + json.length);
-  const file = new Uint8Array(dataStart + length);
-  const view = new DataView(file.buffer);
-  view.setUint32(0, MAGIC, true);
-  view.setUint32(4, json.length, true);
-  file.set(json, 8);
-  let at = dataStart;
-  for (const chunk of chunks) {
-    file.set(chunk, at);
-    at += chunk.length;
-  }
-  return file;
+  return writeChunkFile(FILE_KIND, header, blocks);
 }
 
 export function decodePack(file: ArrayBuffer): ModelPack {
-  const view = new DataView(file);
-  if (file.byteLength < 8 || view.getUint32(0, true) !== MAGIC) throw new Error("This is not a model file");
-  const jsonLength = view.getUint32(4, true);
-  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, jsonLength))) as Header;
-  const dataStart = align(8 + jsonLength);
-
-  const readMesh = ({ start, points, indices, low, step }: MeshHeader): MeshData => {
+  const { description, blocks } = readChunkFile<Header>(FILE_KIND, file);
+  const readMesh = ({ block, points, low, step }: MeshHeader): MeshData => {
+    const bytes = blocks[block]!;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const mesh: MeshData = {
       positions: new Float32Array(points * 3),
       normals: new Int8Array(points * 3),
       materials: new Uint8Array(points),
       shade: new Uint8Array(points),
-      indices: new Uint32Array(indices),
+      indices: Uint32Array.from(new Uint16Array(bytes.buffer, bytes.byteOffset + points * POINT_BYTES,
+        (bytes.byteLength - points * POINT_BYTES) / 2)),
     };
     for (let point = 0; point < points; point++) {
-      const at = dataStart + start + point * POINT_BYTES;
+      const at = point * POINT_BYTES;
       for (let axis = 0; axis < 3; axis++) {
         mesh.positions[point * 3 + axis] = low[axis]! + view.getUint16(at + axis * 2, true) * step[axis]!;
         mesh.normals[point * 3 + axis] = view.getInt8(at + 8 + axis);
@@ -155,22 +134,15 @@ export function decodePack(file: ArrayBuffer): ModelPack {
       mesh.materials[point] = view.getUint8(at + 6);
       mesh.shade[point] = view.getUint8(at + 7);
     }
-    const indexStart = dataStart + start + points * POINT_BYTES;
-    for (let i = 0; i < indices; i++) mesh.indices[i] = view.getUint16(indexStart + i * 2, true);
     return mesh;
   };
-
   const meshes = Object.fromEntries(
-    Object.entries(header.meshes).map(([name, { fine, rough }]) => [
+    Object.entries(description.meshes).map(([name, { fine, rough }]) => [
       name,
       { fine: readMesh(fine), rough: readMesh(rough) },
     ]),
   );
-  return { palette: header.palette, meshes, models: header.models };
-}
-
-function align(length: number): number {
-  return Math.ceil(length / 4) * 4;
+  return { palette: description.palette, meshes, models: description.models };
 }
 
 function measureRange(positions: Float32Array): { low: Vec3; step: Vec3 } {

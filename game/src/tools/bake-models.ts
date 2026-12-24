@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
+import figures from "../../content/models/figures.json" with { type: "json" };
 import houses from "../../content/models/houses.json" with { type: "json" };
+import { encodeFigure } from "../core/figure.ts";
 import { type MeshData, encodePack } from "../core/model-pack.ts";
 import { BUILDING_PIECES } from "../models/building-pieces.ts";
 import { type HouseRecipe, buildHouse, roofName } from "../models/house.ts";
@@ -9,16 +11,18 @@ import { PALETTE } from "../models/palette.ts";
 import { sculptPiece } from "../models/piece.ts";
 import { buildProps } from "../models/props.ts";
 import { STREET_PIECES } from "../models/street-pieces.ts";
+import { type FigureRecipe, importFigure } from "./import-figure.ts";
 
-// Builds every model into one file, so the player's browser never has to. It does nothing when the file is up to date.
+// Builds every generated model into one file, and every imported figure into its own, so the player's browser never has to. It does nothing when
+// the files are up to date.
 
 const game = new URL("../../", import.meta.url);
 const folder = new URL("public/models/", game);
-const file = new URL("street.bin", folder);
-const stamp = new URL("street.source", folder);
+const stamp = new URL("models.source", folder);
+const outputs = ["street", ...Object.keys(figures)].map((name) => new URL(`${name}.bin`, folder));
 
 const version = hashSources();
-if (readIfPresent(stamp) === version && readIfPresent(file) !== undefined) {
+if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.every((url) => existsSync(url))) {
   console.log("Models are up to date.");
 } else {
   const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {};
@@ -31,12 +35,12 @@ if (readIfPresent(stamp) === version && readIfPresent(file) !== undefined) {
     models[name] = model;
     meshes[roofName(name)] = roof;
   }
-  const bytes = encodePack({ palette: PALETTE, meshes, models });
   mkdirSync(folder, { recursive: true });
-  writeFileSync(file, bytes);
+  save("street", encodePack({ palette: PALETTE, meshes, models }));
+  for (const [name, recipe] of Object.entries(figures)) {
+    save(name, encodeFigure(importFigure(readFileSync(new URL(`assets/${recipe.file}`, game)), recipe as FigureRecipe)));
+  }
   writeFileSync(stamp, version);
-  const size = (count: number) => `${(count / 1e6).toFixed(2)} MB`;
-  console.log(`Built ${Object.keys(models).length} models: ${size(bytes.length)}, ${size(gzipSync(bytes).length)} zipped.`);
 }
 
 function hashSources(): string {
@@ -45,13 +49,12 @@ function hashSources(): string {
     const directory = new URL(source, game);
     for (const name of readdirSync(directory).sort()) hash.update(name).update(readFileSync(new URL(name, directory)));
   }
+  for (const { file } of Object.values(figures)) hash.update(readFileSync(new URL(`assets/${file}`, game)));
   return hash.digest("hex");
 }
 
-function readIfPresent(url: URL): string | undefined {
-  try {
-    return readFileSync(url, "utf8");
-  } catch {
-    return undefined;
-  }
+function save(name: string, bytes: Uint8Array): void {
+  writeFileSync(new URL(`${name}.bin`, folder), bytes);
+  const size = (count: number) => `${(count / 1e6).toFixed(2)} MB`;
+  console.log(`Built ${name}.bin: ${size(bytes.length)}, ${size(gzipSync(bytes).length)} zipped.`);
 }

@@ -1,0 +1,142 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import figures from "../content/models/figures.json";
+import corner from "../content/places/street-corner.json";
+import { moveStandIn } from "../src/app/stand-in.ts";
+import { type Motion, clipLength, poseFigure } from "../src/core/animation.ts";
+import { type Figure, decodeFigure, encodeFigure } from "../src/core/figure.ts";
+import { importFigure } from "../src/tools/import-figure.ts";
+
+const file = readFileSync(new URL(`../assets/${figures.knight.file}`, import.meta.url));
+const knight = importFigure(file, figures.knight);
+
+/** Where the pose puts every point of the figure. */
+function movePoints(figure: Figure, motions: readonly Motion[]): Float32Array {
+  const pose = new Float32Array(figure.parents.length * 12);
+  poseFigure(figure, motions, pose);
+  const { positions, bones, weights } = figure.mesh;
+  return Float32Array.from(positions, (_, i) => {
+    const point = Math.floor(i / 3), row = (i % 3) * 4;
+    let sum = 0;
+    for (let k = point * 4; k < point * 4 + 4; k++) {
+      const at = bones[k]! * 12 + row;
+      const [a, b, c, d] = pose.subarray(at, at + 4);
+      const moved = a! * positions[point * 3]! + b! * positions[point * 3 + 1]! + c! * positions[point * 3 + 2]! + d!;
+      sum += (moved * weights[k]!) / 255;
+    }
+    return sum;
+  });
+}
+
+function averageAxis(points: Float32Array, axis: number, figure: Figure, bone: string): number {
+  const number = figure.boneNames.indexOf(bone);
+  let sum = 0, count = 0;
+  for (let point = 0; point < points.length / 3; point++) {
+    if (figure.mesh.bones[point * 4] !== number) continue;
+    sum += points[point * 3 + axis]!;
+    count++;
+  }
+  return sum / count;
+}
+
+function largestGap(a: Float32Array, b: Float32Array): number {
+  return a.reduce((most, value, i) => Math.max(most, Math.abs(value - b[i]!)), 0);
+}
+
+describe("the imported knight", () => {
+  const standing = movePoints(knight, [{ clip: "idle", time: 0, weight: 1 }]);
+
+  test("stands on the ground, is as tall as a person and faces x", () => {
+    let low = Infinity, high = -Infinity;
+    for (let i = 2; i < standing.length; i += 3) {
+      low = Math.min(low, standing[i]!);
+      high = Math.max(high, standing[i]!);
+    }
+    expect(low).toBeCloseTo(0, 1);
+    expect(high).toBeGreaterThan(1.7);
+    expect(high).toBeLessThan(2.1);
+    expect(averageAxis(standing, 0, knight, "toes.l")).toBeGreaterThan(0);
+    expect(averageAxis(standing, 1, knight, "hand.l")).toBeGreaterThan(averageAxis(standing, 1, knight, "hand.r"));
+  });
+
+  test("keeps the sword in its right hand while it attacks", () => {
+    for (const time of [0, 0.3, 0.5, 0.8]) {
+      const points = movePoints(knight, [{ clip: "attack", time, weight: 1 }]);
+      const gap = [0, 1, 2].map((axis) =>
+        averageAxis(points, axis, knight, "handslot.r") - averageAxis(points, axis, knight, "hand.r"));
+      expect(Math.hypot(...gap)).toBeLessThan(0.6);
+    }
+  });
+
+  test("survives being written to our own file and read back", () => {
+    expect(decodeFigure(encodeFigure(knight).buffer as ArrayBuffer)).toEqual(knight);
+  });
+
+  test("lists parents before their children, so one pass places every bone", () => {
+    knight.parents.forEach((parent, bone) => expect(parent).toBeLessThan(bone));
+  });
+});
+
+describe("animation", () => {
+  const { walk, attack } = knight.clips as { walk: NonNullable<Figure["clips"][string]>; attack: typeof walk };
+
+  test("a looping clip starts again without a jump", () => {
+    const length = clipLength(walk);
+    const end = movePoints(knight, [{ clip: "walk", time: length - 0.001, weight: 1 }]);
+    const start = movePoints(knight, [{ clip: "walk", time: length + 0.001, weight: 1 }]);
+    expect(largestGap(end, start)).toBeLessThan(0.02);
+  });
+
+  test("a clip that does not loop holds its first and last pose", () => {
+    const at = (time: number) => movePoints(knight, [{ clip: "attack", time, weight: 1 }]);
+    expect(largestGap(at(-1), at(0))).toBe(0);
+    expect(largestGap(at(99), at(clipLength(attack)))).toBeLessThan(1e-5);
+  });
+
+  test("two motions blend by weight", () => {
+    const idle = { clip: "idle", time: 0, weight: 3 }, swing = { clip: "attack", time: 0.4, weight: 0.001 };
+    const nearlyIdle = movePoints(knight, [idle, swing]);
+    expect(largestGap(nearlyIdle, movePoints(knight, [idle]))).toBeLessThan(0.01);
+    expect(largestGap(nearlyIdle, movePoints(knight, [swing]))).toBeGreaterThan(0.2);
+  });
+
+  test("an unknown clip or a pose without weight is refused", () => {
+    expect(() => movePoints(knight, [{ clip: "fly", time: 0, weight: 1 }])).toThrow('"fly"');
+    expect(() => movePoints(knight, [])).toThrow("at least one motion");
+  });
+});
+
+describe("importing a file that the game cannot use", () => {
+  test("a file that Git LFS has not downloaded says what to do", () => {
+    const pointer = new TextEncoder().encode("version https://git-lfs.github.com/spec/v1\noid sha256:0\nsize 1\n");
+    expect(() => importFigure(pointer, figures.knight)).toThrow("git lfs pull");
+  });
+
+  test("a missing clip lists the clips that exist", () => {
+    const recipe = { ...figures.knight, clips: { fly: { source: "Flying", loops: true } } };
+    expect(() => importFigure(file, recipe)).toThrow(/"Flying".*Walking_A/);
+  });
+});
+
+describe("the stand-in on the street corner", () => {
+  const standIn = corner.standIns[0]! as unknown as Parameters<typeof moveStandIn>[0];
+  const clips = { attackLength: clipLength(knight.clips["attack"]!), walkSpeed: figures.knight.clips.walk.speed };
+  const move = (time: number) => moveStandIn(standIn, clips, time);
+
+  test("moves without jumps, never faster than its speed, and always has a pose", () => {
+    for (let time = 0; time < 30; time += 1 / 60) {
+      const before = move(time), after = move(time + 1 / 60);
+      expect(Math.hypot(after.at[0] - before.at[0], after.at[1] - before.at[1])).toBeLessThan(standIn.speed / 60 + 1e-6);
+      const turn = Math.abs(Math.sin((after.turn - before.turn) / 2));
+      expect(turn).toBeLessThan(0.1);
+      expect(before.motions.reduce((sum, { weight }) => sum + weight, 0)).toBeCloseTo(1);
+    }
+  });
+
+  test("faces where it walks, there and back", () => {
+    for (const time of [1, 9]) {
+      const { at, turn } = move(time), next = move(time + 0.1).at;
+      expect(Math.cos(turn) * (next[0] - at[0]) + Math.sin(turn) * (next[1] - at[1])).toBeCloseTo(0.1 * standIn.speed, 3);
+    }
+  });
+});

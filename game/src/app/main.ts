@@ -1,13 +1,18 @@
 import surfaces from "../../content/ground/surfaces.json";
 import lamps from "../../content/looks/lamps.json";
 import winterDay from "../../content/looks/winter-day.json";
+import figures from "../../content/models/figures.json";
 import streetCorner from "../../content/places/street-corner.json";
+import { clipLength } from "../core/animation.ts";
+import { decodeFigure } from "../core/figure.ts";
 import { type ModelPack, decodePack } from "../core/model-pack.ts";
 import { type PlaceFile, readGround } from "../core/place.ts";
 import { scatter } from "../core/scatter.ts";
+import type { FigureSource } from "../engine/figure-field.ts";
 import { GraphicsUnavailableError } from "../engine/gl.ts";
 import { type Camera, HIGH_DETAIL, LOW_DETAIL } from "../engine/look.ts";
 import { type Place, Renderer } from "../engine/renderer.ts";
+import { type StandIn, moveStandIn } from "./stand-in.ts";
 import { chooseLanguage, text } from "./text.ts";
 
 const language = chooseLanguage(navigator.languages);
@@ -25,23 +30,39 @@ function showMessage(key: "graphicsUnavailable" | "loadingFailed"): void {
   message.hidden = false;
 }
 
-async function loadModels(): Promise<ModelPack> {
-  const response = await fetch(`${import.meta.env.BASE_URL}models/street.bin`);
-  if (!response.ok) throw new Error(`The models did not load: ${response.status}`);
-  return decodePack(await response.arrayBuffer());
+async function load(name: string): Promise<ArrayBuffer> {
+  const response = await fetch(`${import.meta.env.BASE_URL}models/${name}.bin`);
+  if (!response.ok) throw new Error(`${name}.bin did not load: ${response.status}`);
+  return response.arrayBuffer();
 }
 
-function preparePlace(pack: ModelPack): Place {
+async function loadFigures(): Promise<Record<string, FigureSource>> {
+  const loaded = Object.keys(figures).map(async (name) => {
+    const figure = decodeFigure(await load(name));
+    const file = new Blob([figure.picture], { type: figure.pictureType });
+    // Keep the colours exactly as they are in the file.
+    const picture = await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    return [name, { figure, picture }] as const;
+  });
+  return Object.fromEntries(await Promise.all(loaded));
+}
+
+function preparePlace(pack: ModelPack, sources: Record<string, FigureSource>): Place {
   const file = streetCorner as unknown as PlaceFile;
   const grid = readGround(file, (model) => pack.models[model]?.footprint);
   const placements = file.models.map(({ model, at, turn }) => ({ model, at, turn: turn ?? 0 }));
   placements.push(...scatter(grid, file.scatter));
-  return { grid, placements, surfaces, lamps, look: winterDay } as unknown as Place;
+  return { grid, placements, surfaces, lamps, look: winterDay, figures: sources } as unknown as Place;
 }
 
-function start(pack: ModelPack): void {
+function start(pack: ModelPack, sources: Record<string, FigureSource>): void {
   const detail = isPhone ? LOW_DETAIL : HIGH_DETAIL;
-  const renderer = new Renderer(canvas, pack, preparePlace(pack), detail);
+  const renderer = new Renderer(canvas, pack, preparePlace(pack, sources), detail);
+  const standIns = (streetCorner.standIns as unknown as StandIn[]).map((standIn) => {
+    const name = standIn.figure as keyof typeof figures;
+    const attackLength = clipLength(sources[name]!.figure.clips["attack"]!);
+    return { standIn, clips: { attackLength, walkSpeed: figures[name].clips.walk.speed } };
+  });
   // `?time=5` shows one still frame, so that tests and comparisons always get the same picture.
   const stillTime = new URLSearchParams(location.search).get("time");
   const draw = (time: number) => {
@@ -49,7 +70,8 @@ function start(pack: ModelPack): void {
     const scale = Math.min(devicePixelRatio, Math.sqrt(detail.mostPixels / Math.max(1, clientWidth * clientHeight)));
     const width = Math.max(16, Math.round(clientWidth * scale));
     const height = Math.max(16, Math.round(clientHeight * scale));
-    const { drawCalls } = renderer.draw(CAMERA, time, width, height);
+    const actors = standIns.map(({ standIn, clips }) => moveStandIn(standIn, clips, time));
+    const { drawCalls } = renderer.draw(CAMERA, actors, time, width, height);
     canvas.dataset.drawCalls = String(drawCalls);
   };
   if (stillTime !== null) {
@@ -64,7 +86,8 @@ function start(pack: ModelPack): void {
 }
 
 try {
-  start(await loadModels());
+  const [pack, sources] = await Promise.all([load("street").then(decodePack), loadFigures()]);
+  start(pack, sources);
 } catch (error) {
   showMessage(error instanceof GraphicsUnavailableError ? "graphicsUnavailable" : "loadingFailed");
   if (!(error instanceof GraphicsUnavailableError)) throw error;

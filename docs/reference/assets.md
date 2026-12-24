@@ -19,3 +19,4 @@ The pack name matches its folder in `game/assets/third_party/`.
 
 | Pack | Author | Source | Licence | Credit text | Added |
 | --- | --- | --- | --- | --- | --- |
+| `kaykit_adventurers` | Kay Lousberg | [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) | `CC0-1.0` | Knight by Kay Lousberg (kaylousberg.com), not required | 2026-12-24 |

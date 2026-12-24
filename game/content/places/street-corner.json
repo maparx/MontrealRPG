@@ -52,6 +52,9 @@
     { "model": "bollard", "at": [17.125, 17.875] },
     { "model": "bollard", "at": [21.625, 17.875] }
   ],
+  "standIns": [
+    { "figure": "knight", "from": [13.25, 12.5], "to": [17.5, 13.75], "speed": 1.0 }
+  ],
   "scatter": {
     "seed": 77,
     "wildSurfaces": [

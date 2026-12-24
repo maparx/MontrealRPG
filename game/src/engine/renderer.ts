@@ -3,6 +3,7 @@ import { add, mix, normalize } from "../core/matrix.ts";
 import type { ModelPack } from "../core/model-pack.ts";
 import type { GroundGrid, GroundSurface, Placement } from "../core/place.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
+import { type Actor, FigureField, type FigureSource } from "./figure-field.ts";
 import { GraphicsUnavailableError, Target, type Texture, createTexture, updateMipmaps } from "./gl.ts";
 import { Ground } from "./ground.ts";
 import type { Camera, Detail, LampKind, Look } from "./look.ts";
@@ -19,6 +20,7 @@ export interface Place {
   readonly placements: readonly Placement[];
   readonly lamps: Readonly<Record<string, LampKind>>;
   readonly look: Look;
+  readonly figures: Readonly<Record<string, FigureSource>>;
 }
 
 export interface FrameReport {
@@ -54,6 +56,7 @@ export class Renderer {
   private readonly empty: WebGLVertexArrayObject;
   private readonly parts: PartField;
   private readonly pieces: PieceField;
+  private readonly figures: FigureField;
   private readonly ground: Ground;
   private readonly lamps: readonly Lamp[];
   private readonly look: Look;
@@ -77,6 +80,7 @@ export class Renderer {
     this.ground = new Ground(gl, this.programs, this.noise, place.grid, place.surfaces, place.look.snowCover, detail);
     this.parts = new PartField(gl);
     this.pieces = new PieceField(gl, pack);
+    this.figures = new FigureField(gl, place.figures);
     this.lamps = this.placeModels(pack, place);
   }
 
@@ -105,7 +109,7 @@ export class Renderer {
   }
 
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
-  draw(camera: Camera, time: number, width: number, height: number): FrameReport {
+  draw(camera: Camera, actors: readonly Actor[], time: number, width: number, height: number): FrameReport {
     const { canvas, gl, look, programs } = this;
     if (canvas.width !== width || canvas.height !== height || !this.targets) {
       canvas.width = width;
@@ -116,6 +120,7 @@ export class Renderer {
     const view = createView(camera, width / height);
     const lamps = this.nearestLamps(camera.target, time);
     const tiles = this.ground.prepare(view);
+    this.figures.prepare(actors, (x, y) => this.ground.heightAt(x, y));
 
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
@@ -158,6 +163,8 @@ export class Renderer {
     const pieces = (forShadows ? programs.pieceShadows : programs.pieces).use();
     pieces.set("uView", matrix).set("uEye", eye).texture("uNoise", this.noise.handle);
     calls += this.pieces.draw(pieces, matrix, forShadows);
+    const figures = (forShadows ? programs.figureShadows : programs.figures).use().set("uView", matrix);
+    calls += this.figures.draw(figures, matrix);
     return calls;
   }
 
