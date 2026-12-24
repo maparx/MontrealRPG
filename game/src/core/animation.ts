@@ -1,4 +1,5 @@
 import { CLIP_RATE, type Clip, type Figure } from "./figure.ts";
+import type { Vec3 } from "./matrix.ts";
 
 /** A clip at one moment. Several motions together make one pose, each by its share of the total weight. */
 export interface Motion {
@@ -37,6 +38,20 @@ export function poseFigure(figure: Figure, motions: readonly Motion[], result: F
     else multiplyRows(world, parent * 12, local, 0, world, bone * 12);
     multiplyRows(world, bone * 12, figure.inverseRest, bone * 12, result, bone * 12);
   }
+}
+
+/** Where each bone starts in the resting figure, in metres. */
+export function restingBones({ parents, inverseRest }: Figure): Vec3[] {
+  return parents.map((_, bone) => {
+    const m = inverseRest.subarray(bone * 12, bone * 12 + 12);
+    return [0, 1, 2].map((axis) => -(m[axis]! * m[3]! + m[4 + axis]! * m[7]! + m[8 + axis]! * m[11]!)) as unknown as Vec3;
+  });
+}
+
+/** Moves a point of the resting figure along with one bone of a pose. */
+export function movePoint(pose: Float32Array, bone: number, [x, y, z]: Vec3): Vec3 {
+  const row = (at: number) => pose[at]! * x + pose[at + 1]! * y + pose[at + 2]! * z + pose[at + 3]!;
+  return [row(bone * 12), row(bone * 12 + 4), row(bone * 12 + 8)];
 }
 
 function addClip(clip: Clip, time: number, share: number, rotations: Float32Array, positions: Float32Array): void {

@@ -36,7 +36,8 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 
 - [x] Move lighting, shadows, snow and stone into `game/src/engine/`
 - [x] Move footprints, flames, sparks and smoke into `game/src/engine/`
-- [ ] Move moving cloth and sound into `game/src/engine/`
+- [x] Add moving cloth: `game/src/core/cloth.ts` moves it and `game/src/engine/` draws it
+- [ ] Move sound into `game/src/engine/`
 - [x] Turn each area's ground from drawing code into data
 - [x] Move the model generator into `game/src/models/` and run it before release, not in the player's browser
 - [x] Add colour textures, 64 bones per figure and recorded animation

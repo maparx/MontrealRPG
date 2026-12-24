@@ -1,4 +1,5 @@
-import { type Motion, poseFigure } from "../core/animation.ts";
+import { type Motion, movePoint, poseFigure, restingBones } from "../core/animation.ts";
+import { Cloth } from "../core/cloth.ts";
 import { type Figure, MAX_BONES } from "../core/figure.ts";
 import type { Mat4, Vec3 } from "../core/matrix.ts";
 import { type Program, type Texture, createBuffer, createPicture, createTexture } from "./gl.ts";
@@ -14,6 +15,8 @@ export interface FigureSource {
 
 /** One figure in the place, at one moment. */
 export interface Actor {
+  /** Stays the same from frame to frame, so its cloth can move on. */
+  readonly id: string;
   readonly figure: string;
   /** Metres. It stands on the ground. */
   readonly at: readonly [number, number];
@@ -27,7 +30,17 @@ interface Kind {
   readonly picture: Texture;
   readonly layout: WebGLVertexArrayObject;
   readonly reach: number;
+  readonly resting: readonly Vec3[];
   readonly copies: { readonly at: Vec3; readonly numbers: readonly number[] }[];
+}
+
+/** The loose cloth of one actor. */
+interface Clothing {
+  readonly kind: Kind;
+  readonly sheets: readonly {
+    readonly cloth: Cloth; readonly layout: WebGLVertexArrayObject; readonly points: WebGLBuffer; readonly count: number;
+  }[];
+  at: Vec3;
 }
 
 /** Every person and creature. All copies of one figure are drawn together. */
@@ -36,6 +49,9 @@ export class FigureField {
   private readonly instances: WebGLBuffer;
   private readonly poses: Texture;
   private readonly kinds = new Map<string, Kind>();
+  private readonly clothing = new Map<string, Clothing>();
+  /** The row of poses that leaves points where they are. */
+  private stillRow = 0;
 
   constructor(gl: WebGL2RenderingContext, sources: Readonly<Record<string, FigureSource>>) {
     this.gl = gl;
@@ -43,27 +59,33 @@ export class FigureField {
     this.poses = createTexture(gl, MAX_BONES * 3, 1, "numbers", { nearest: true });
     for (const [name, { figure, picture }] of Object.entries(sources)) {
       this.kinds.set(name, {
-        figure, picture: createPicture(gl, picture), layout: this.upload(figure), reach: measureReach(figure), copies: [],
+        figure, picture: createPicture(gl, picture), layout: this.upload(figure), reach: measureReach(figure),
+        resting: restingBones(figure), copies: [],
       });
     }
   }
 
   /** Works out every pose. Call it once per frame, before drawing. */
-  prepare(actors: readonly Actor[], heightAt: (x: number, y: number) => number): void {
+  prepare(actors: readonly Actor[], time: number, wind: Vec3, heightAt: (x: number, y: number) => number): void {
     for (const { copies } of this.kinds.values()) copies.length = 0;
+    this.forgetClothing(new Set(actors.map(({ id }) => id)));
     if (actors.length === 0) return;
-    const poses = new Float32Array(actors.length * POSE_FLOATS);
-    actors.forEach(({ figure: name, at: [x, y], turn, motions }, row) => {
+    const poses = new Float32Array((actors.length + 1) * POSE_FLOATS);
+    this.stillRow = actors.length;
+    poses.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], this.stillRow * POSE_FLOATS);
+    actors.forEach(({ id, figure: name, at: [x, y], turn, motions }, row) => {
       const kind = this.kinds.get(name);
       if (!kind) throw new Error(`There is no figure called "${name}"`);
-      poseFigure(kind.figure, motions, poses.subarray(row * POSE_FLOATS, (row + 1) * POSE_FLOATS));
+      const pose = poses.subarray(row * POSE_FLOATS, (row + 1) * POSE_FLOATS);
+      poseFigure(kind.figure, motions, pose);
       const at: Vec3 = [x, y, heightAt(x, y)];
       kind.copies.push({ at, numbers: [...at, turn, row] });
+      if (kind.figure.cloths.length > 0) this.moveClothing(id, kind, pose, at, turn, time, wind);
     });
     const { gl } = this;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.poses.handle);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MAX_BONES * 3, actors.length, 0, gl.RGBA, gl.FLOAT, poses);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, MAX_BONES * 3, actors.length + 1, 0, gl.RGBA, gl.FLOAT, poses);
   }
 
   /** Returns the number of draw calls. */
@@ -81,7 +103,72 @@ export class FigureField {
       gl.drawElementsInstanced(gl.TRIANGLES, figure.mesh.indices.length, gl.UNSIGNED_SHORT, 0, seen.length);
       calls++;
     }
+    // Cloth is already where it should be in the world.
+    gl.vertexAttribI4ui(3, 0, 0, 0, 0);
+    gl.vertexAttrib4f(4, 1, 0, 0, 0);
+    gl.vertexAttrib4f(5, 0, 0, 0, 0);
+    gl.vertexAttrib1f(6, this.stillRow);
+    for (const { kind, sheets, at } of this.clothing.values()) {
+      if (!isInView(matrix, at, kind.reach)) continue;
+      program.texture("uPicture", kind.picture.handle);
+      for (const { layout, count } of sheets) {
+        gl.bindVertexArray(layout);
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+        calls++;
+      }
+    }
     return calls;
+  }
+
+  private moveClothing(
+    id: string, kind: Kind, pose: Float32Array, at: Vec3, turn: number, time: number, wind: Vec3,
+  ): void {
+    const { gl } = this;
+    let clothing = this.clothing.get(id);
+    if (!clothing || clothing.kind !== kind) this.clothing.set(id, (clothing = this.createClothing(kind)));
+    clothing.at = at;
+    const c = Math.cos(turn), s = Math.sin(turn);
+    const place = (bone: number, point: Vec3): Vec3 => {
+      const [x, y, z] = movePoint(pose, bone, point);
+      return [at[0] + x * c - y * s, at[1] + x * s + y * c, at[2] + z];
+    };
+    for (const { cloth, points } of clothing.sheets) {
+      cloth.move(time, place, (bone) => place(bone, kind.resting[bone]!), wind, at[2]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, points);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, cloth.positions);
+      gl.bufferSubData(gl.ARRAY_BUFFER, cloth.positions.byteLength, cloth.normals);
+    }
+  }
+
+  private createClothing(kind: Kind): Clothing {
+    const { gl } = this;
+    const sheets = kind.figure.cloths.map((shape) => {
+      const layout = gl.createVertexArray(), points = gl.createBuffer(), size = shape.positions.byteLength;
+      gl.bindVertexArray(layout);
+      createBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, shape.indices);
+      createBuffer(gl, gl.ARRAY_BUFFER, shape.pictureAt);
+      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, points);
+      gl.bufferData(gl.ARRAY_BUFFER, size * 2, gl.DYNAMIC_DRAW);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, size);
+      for (const slot of [0, 1, 2]) gl.enableVertexAttribArray(slot);
+      gl.bindVertexArray(null);
+      return { cloth: new Cloth(shape, kind.resting), layout, points, count: shape.indices.length };
+    });
+    return { kind, sheets, at: [0, 0, 0] };
+  }
+
+  /** Lets go of the cloth of actors that have left. */
+  private forgetClothing(present: ReadonlySet<string>): void {
+    for (const [id, { sheets }] of this.clothing) {
+      if (present.has(id)) continue;
+      for (const { layout, points } of sheets) {
+        this.gl.deleteVertexArray(layout);
+        this.gl.deleteBuffer(points);
+      }
+      this.clothing.delete(id);
+    }
   }
 
   private upload({ mesh }: Figure): WebGLVertexArrayObject {

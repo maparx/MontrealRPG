@@ -129,7 +129,9 @@ export class Renderer {
     const view = createView(camera, width / height);
     const lamps = this.nearestLamps(camera.target, time);
     const tiles = this.ground.prepare(view);
-    this.figures.prepare(actors, (x, y) => this.ground.heightAt(x, y));
+    const { velocity } = look.snowfall;
+    const wind: Vec3 = [velocity[0] * look.wind, velocity[1] * look.wind, 0];
+    this.figures.prepare(actors, time, wind, (x, y) => this.ground.heightAt(x, y));
 
     let drawCalls = this.footprints.prepare(footprints, camera.target);
 

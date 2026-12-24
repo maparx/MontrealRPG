@@ -51,6 +51,7 @@ export function moveStandIn(standIn: StandIn, gait: Gait, time: number): Actor {
   // Turn around, by the left, just before walking back.
   const turned = Math.min(Math.max((now - oneWay) / BLEND / 2 + 1, 0), 1);
   return {
+    id: `stand-in ${figure} ${from}`,
     figure,
     at: [from[0] + away[0] * share, from[1] + away[1] * share],
     turn: direction + (back ? Math.PI : 0) + turned * Math.PI,

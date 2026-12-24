@@ -1,3 +1,4 @@
+import type { ClothShape } from "../core/cloth.ts";
 import { CLIP_RATE, type Clip, type Figure, type FigureMesh, MAX_BONES } from "../core/figure.ts";
 import { type Mat4, invert, multiply } from "../core/matrix.ts";
 
@@ -10,6 +11,15 @@ export interface FigureRecipe {
   readonly foot: { readonly length: number; readonly width: number };
   /** Our name for each clip, and its name in the file. */
   readonly clips: Readonly<Record<string, ClipRecipe>>;
+  /** Things in the file that hang from a bone and should move like cloth, by name. */
+  readonly cloth?: Readonly<Record<string, ClothRecipe>>;
+}
+
+interface ClothRecipe {
+  /** Height in metres on the resting figure above which it is sewn on. */
+  readonly seam: number;
+  /** Capsules between two bones that keep it out of the body. The radius is in metres. */
+  readonly bodies: readonly { readonly from: string; readonly to: string; readonly radius: number }[];
 }
 
 interface ClipRecipe {
@@ -86,8 +96,12 @@ export function importFigure(file: Uint8Array, recipe: FigureRecipe): Figure {
     skin.joints.map((node, i) => [node, turnMatrix([...restNumbers.subarray(i * 16, i * 16 + 16)], recipe.scale)]),
   );
 
-  const loose = collectPoints(gltf, read, skin.joints, inverseRest, parentOf, recipe.scale);
-  const bones = usedBones(loose.boneNodes, parentOf, inverseRest);
+  const clothNames = Object.keys(recipe.cloth ?? {});
+  const collect = (wanted: (name: string) => boolean) =>
+    collectPoints(gltf, read, skin.joints, inverseRest, parentOf, recipe.scale, wanted);
+  const loose = collect((name) => !clothNames.includes(name));
+  const sheets = clothNames.map((name) => ({ name, ...collect((other) => other === name) }));
+  const bones = usedBones([...loose.boneNodes, ...sheets.flatMap(({ boneNodes }) => boneNodes)], parentOf, inverseRest);
   if (bones.length > MAX_BONES) throw new Error(`This figure has ${bones.length} bones, and ${MAX_BONES} is the limit`);
   const first = parentOf.get(bones[0]!);
   for (let node = first; node !== undefined; node = parentOf.get(node)) {
@@ -103,13 +117,27 @@ export function importFigure(file: Uint8Array, recipe: FigureRecipe): Figure {
       name, readClip(gltf, read, source, loops, bones, recipe.scale),
     ]),
   );
+  const boneNames = bones.map((node) => gltf.nodes[node]!.name ?? `bone ${node}`);
+  const cloths = sheets.map(({ name, boneNodes, mesh: { positions, pictureAt, indices } }): ClothShape => {
+    const { seam, bodies } = recipe.cloth![name]!;
+    if (boneNodes.length === 0) throw new Error(`The file has no cloth called "${name}"`);
+    if (new Set(boneNodes).size > 1) throw new Error(`"${name}" must hang from one bone to move like cloth`);
+    const find = (bone: string) => {
+      if (!boneNames.includes(bone)) throw new Error(`The figure has no bone called "${bone}"`);
+      return boneNames.indexOf(bone);
+    };
+    return {
+      bone: numberOf.get(boneNodes[0]!)!, positions, pictureAt, indices, seam,
+      bodies: bodies.map(({ from, to, radius }) => ({ from: find(from), to: find(to), radius })),
+    };
+  });
   const view = gltf.bufferViews[image.bufferView]!;
   const start = view.byteOffset ?? 0;
   return {
     parents: bones.map((node) => numberOf.get(parentOf.get(node) ?? -1) ?? -1),
-    boneNames: bones.map((node) => gltf.nodes[node]!.name ?? `bone ${node}`),
+    boneNames,
     inverseRest: Float32Array.from(bones.flatMap((node) => rowsOf(inverseRest.get(node)!))),
-    mesh, clips,
+    mesh, clips, cloths,
     picture: data.slice(start, start + view.byteLength),
     pictureType: image.mimeType,
   };
@@ -183,11 +211,12 @@ function rowsOf(matrix: Mat4): number[] {
 function collectPoints(
   gltf: Gltf, read: (accessor: number) => Float32Array, joints: readonly number[],
   inverseRest: ReadonlyMap<number, Mat4>, parentOf: ReadonlyMap<number, number>, scale: number,
+  wanted: (name: string) => boolean,
 ): { mesh: Omit<FigureMesh, "bones">; boneNodes: number[] } {
   const positions: number[] = [], normals: number[] = [], pictureAt: number[] = [], indices: number[] = [];
   const boneNodes: number[] = [], weights: number[] = [];
   gltf.nodes.forEach((node, nodeNumber) => {
-    if (node.mesh === undefined) return;
+    if (node.mesh === undefined || !wanted(node.name ?? "")) return;
     // A thing that hangs from a bone moves along with the resting figure, and then follows that bone alone.
     let place: Mat4 | undefined, holder = -1;
     if (node.skin === undefined) {

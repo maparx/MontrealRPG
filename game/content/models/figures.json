@@ -3,6 +3,17 @@
     "file": "third_party/kaykit_adventurers/knight.glb",
     "scale": 0.8,
     "foot": { "length": 0.34, "width": 0.19 },
+    "cloth": {
+      "Knight_Cape": {
+        "seam": 0.93,
+        "bodies": [
+          { "from": "upperarm.l", "to": "upperarm.r", "radius": 0.2 },
+          { "from": "chest", "to": "hips", "radius": 0.27 },
+          { "from": "upperleg.l", "to": "foot.l", "radius": 0.15 },
+          { "from": "upperleg.r", "to": "foot.r", "radius": 0.15 }
+        ]
+      }
+    },
     "clips": {
       "idle": { "source": "Idle", "loops": true },
       "walk": { "source": "Walking_A", "loops": true, "speed": 0.67,
