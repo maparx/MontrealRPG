@@ -144,6 +144,12 @@ class CheckProjectTest(unittest.TestCase):
         self.write("game/player.png", "")
         self.assert_problem("move it to")
 
+    def test_only_pictures_among_the_approved_pictures(self):
+        self.write("game/browser-tests/approved/street.png", "")
+        self.assertEqual(check_project.run(self.root), [])
+        self.write("game/browser-tests/approved/oak.glb", "")
+        self.assert_problem("move it to")
+
     def test_media_directly_in_third_party(self):
         self.write("game/assets/third_party/oak.glb", "")
         self.assert_problem("move it to")

@@ -21,6 +21,7 @@ MEDIA_SUFFIXES = {
 }
 THIRD_PARTY = ("game", "assets", "third_party")
 ORIGINAL = ("game", "assets", "original")
+APPROVED_PICTURES = ("game", "browser-tests", "approved")  # drawn by the game itself
 REQUIRED = [
     "CLAUDE.md",
     "docs/STATUS.md",
@@ -213,6 +214,8 @@ def check_assets(root):
         if parts[:3] == THIRD_PARTY and len(parts) > 4:
             if parts[3] not in packs:
                 unregistered.add(parts[3])
+        elif path.suffix.lower() == ".png" and parts[:3] == APPROVED_PICTURES:
+            continue
         elif path.suffix.lower() in MEDIA_SUFFIXES and parts[:3] != ORIGINAL:
             problems.append(
                 f"{path.relative_to(root)}: move it to game/assets/original/ or game/assets/third_party/<pack>/"

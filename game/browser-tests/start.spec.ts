@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 const MOST_DRAW_CALLS = 500;
 const MOST_FIRST_DOWNLOAD = 15_000_000;
 
-test("the game starts without errors, draws the street and stays within its budgets", async ({ page }) => {
+test("the game starts without errors, draws the street and stays within its budgets", { tag: "@picture" }, async ({ page }) => {
   const downloads: Promise<number>[] = [];
   page.on("response", (response) => downloads.push(response.body().then(({ length }) => length)));
   const errors: string[] = [];
@@ -34,6 +34,7 @@ test("the game starts without errors, draws the street and stays within its budg
   const downloaded = (await Promise.all(downloads)).reduce((sum, length) => sum + length, 0);
   expect(downloaded).toBeGreaterThan(1_000_000);
   expect(downloaded).toBeLessThan(MOST_FIRST_DOWNLOAD);
+  await expect(page).toHaveScreenshot("street-corner.png");
 });
 
 test("the player can turn the sound on and off, and the game remembers it", async ({ page }) => {
