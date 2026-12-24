@@ -2,6 +2,8 @@
 
 A single-player action RPG with Diablo-style combat, set in a city inspired by Montreal.
 
+Play the current version at <https://maparx.github.io/MontrealRPG/>.
+
 It runs in the browser on its own WebGL 2 engine, written in TypeScript. The engine is still being built. To run it, follow
 [the commands page](docs/reference/commands.md). See [docs/STATUS.md](docs/STATUS.md) for the current state and next steps.
 
