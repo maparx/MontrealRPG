@@ -84,6 +84,18 @@ finds it by the `id` of its figure. When cloth first appears, it is given a mome
 
 Add `?time=5` to the address for one still frame, so that two pictures can be compared.
 
+When more ground is in view than fits in memory, the engine leaves out the tiles farthest from the camera.
+
+## Pages for making the game
+
+- `gallery.html` shows every model and figure in the light of the game. `gallery.html#tree` opens one of them, and new
+  models appear by themselves.
+- `speed-test.html` draws the street corner at 1600 x 900 and 1920 x 1080 and reports the frame rate, the slowest
+  frames and the time that one frame needs. The time per frame shows how much room is left when the screen limits the
+  frame rate.
+
+Both are published with the game.
+
 ## Tools
 
 Versions are fixed in `game/package.json`.

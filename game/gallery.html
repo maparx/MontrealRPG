@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="data:," />
+    <title>Model gallery</title>
+    <link rel="stylesheet" href="/src/tools/tools.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <form id="controls">
+      <label><span data-text="model"></span><select id="model"></select></label>
+      <label hidden><span data-text="animation"></span><select id="clip"></select></label>
+      <label><span data-text="zoom"></span><input id="zoom" type="range" min="0.4" max="4" step="0.01" value="1" /></label>
+      <p data-text="dragToTurn"></p>
+    </form>
+    <p id="message" role="alert" hidden></p>
+    <script type="module" src="/src/tools/gallery.ts"></script>
+  </body>
+</html>

@@ -93,6 +93,24 @@ export class Renderer {
     this.lamps = this.placeModels(pack, place);
   }
 
+  /** The name of the graphics card, as far as the browser tells. */
+  get card(): string {
+    const { gl } = this, info = gl.getExtension("WEBGL_debug_renderer_info");
+    return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  }
+
+  /** Waits until the graphics card has drawn everything so far. This is slow, so use it only to measure. */
+  finish(): void {
+    // Browsers may ignore `gl.finish`, but they have to finish drawing before they can read a pixel.
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+
+  /** Gives the memory of the graphics card back at once. Nothing can be drawn afterwards. */
+  release(): void {
+    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+
   private placeModels(pack: ModelPack, { placements, lamps }: Place): Lamp[] {
     const placed: Lamp[] = [];
     for (const { model: name, at, turn } of placements) {
