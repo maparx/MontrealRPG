@@ -14,7 +14,8 @@ test("the game starts without errors, draws the street and stays within its budg
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.goto("/?time=5");
+  // At this moment the stand-in figure lifts its sword.
+  await page.goto("/?time=5.9");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
   const picture = await page.screenshot({ path: "test-results/start.png" });

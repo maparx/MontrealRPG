@@ -82,7 +82,7 @@ export interface Texture {
   readonly height: number;
 }
 
-export type TextureFormat = "colour" | "normal" | "light" | "depth";
+export type TextureFormat = "colour" | "picture" | "normal" | "light" | "numbers" | "depth";
 
 interface TextureOptions {
   readonly data?: Uint8Array;
@@ -97,8 +97,11 @@ export function createTexture(
 ): Texture {
   const [internal, layout, type] = {
     colour: [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE],
+    // The graphics card turns screen colours into linear light when it reads this one.
+    picture: [gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE],
     normal: [gl.RGB10_A2, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV],
     light: [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT],
+    numbers: [gl.RGBA32F, gl.RGBA, gl.FLOAT],
     depth: [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT],
   }[format] as [number, number, number];
   const handle = gl.createTexture();
@@ -116,6 +119,15 @@ export function createTexture(
     gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, most));
   }
   return { handle, width, height };
+}
+
+/** Colours from a picture file, with smaller copies for figures seen from far away. */
+export function createPicture(gl: WebGL2RenderingContext, image: ImageBitmap): Texture {
+  const { width, height } = image;
+  const texture = createTexture(gl, width, height, "picture", { mipmaps: true, repeat: true });
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  return texture;
 }
 
 export function updateMipmaps(gl: WebGL2RenderingContext, texture: Texture): void {

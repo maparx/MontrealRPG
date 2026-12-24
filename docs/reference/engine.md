@@ -25,7 +25,7 @@ Only `engine` may talk to WebGL. The app and the tools load content, then pass i
 - Distances are in metres. As on a map, x points right and y points up the page. z points to the sky.
 - Ground squares are 1.25 m wide, and one bay of a building covers one square.
 - Generated models use small units inside: 36.2 units are one metre. `game/src/core/units.ts` holds these numbers.
-- Model files such as glTF have y pointing up, so an importer must turn them.
+- Figures face x when their turn is 0. glTF files have y pointing up, so the importer turns them.
 - Colours in data are linear light from 0 to 1. The engine converts them for the screen.
 
 ## How a place is made
@@ -36,11 +36,24 @@ Only `engine` may talk to WebGL. The app and the tools load content, then pass i
 | `ground/surfaces.json` | Each kind of ground: one of the engine's patterns, with its colour, snow, wetness and paving |
 | `looks/` | Sun, sky, fog, snow, wind and colour mood, and how each kind of lamp shines |
 | `models/houses.json` | Houses to generate: bays, storeys and a seed that decides the rest |
+| `models/figures.json` | Figures to import: their file, size and which of their animations the game uses |
 
 `npm run dev` and `npm run build` first run `npm run models`. It turns the code in `game/src/models/` into
-`game/public/models/street.bin`, which is not committed. It takes a few seconds and only runs after a change.
+`game/public/models/street.bin`, and each imported figure into a file of its own. These files are not committed. It
+takes a few seconds and only runs after a change.
 
 A new pattern of ground or kind of material needs shader code. A new place, house or mood does not.
+
+## Figures
+
+`game/src/tools/import-figure.ts` reads one binary glTF file per figure. Export it with:
+
+- one skeleton of at most 64 bones that move something, all under one root bone, without scaled bones
+- one colour picture. Bump and roughness pictures are not read yet
+- animations with linear or stepped movement, which are stored at 30 poses per second
+- weapons and helmets either bent by the skeleton or hanging from a bone
+
+All copies of a figure are drawn in one draw call, each in its own pose. Every pose can blend several animations.
 
 ## How a frame is drawn
 

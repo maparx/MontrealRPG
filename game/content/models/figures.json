@@ -1,0 +1,11 @@
+{
+  "knight": {
+    "file": "third_party/kaykit_adventurers/knight.glb",
+    "scale": 0.8,
+    "clips": {
+      "idle": { "source": "Idle", "loops": true },
+      "walk": { "source": "Walking_A", "loops": true, "speed": 0.67 },
+      "attack": { "source": "1H_Melee_Attack_Chop", "loops": false }
+    }
+  }
+}

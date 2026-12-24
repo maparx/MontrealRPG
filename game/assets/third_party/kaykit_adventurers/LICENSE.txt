@@ -1,0 +1,10 @@
+KayKit Character Pack: Adventurers, by Kay Lousberg
+https://kaylousberg.itch.io/kaykit-adventurers
+
+The author's page, read on 2026-12-23, says: "Free for personal and commercial use, no attribution required. (CC0
+Licensed)". Its licence field says "Creative Commons Zero v1.0 Universal".
+The full licence: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+knight.glb is a copy with fewer weapons and animations. It comes from the npm package
+@waica/archetype-third-person, whose description also says that its KayKit art is CC0. The licence file of the
+original download is not in that package, so this note stands in for it.

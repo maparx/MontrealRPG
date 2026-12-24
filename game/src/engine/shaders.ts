@@ -7,6 +7,8 @@ import common from "./shaders/common.glsl?raw";
 import contactBlur from "./shaders/contact-blur.frag.glsl?raw";
 import contact from "./shaders/contact.frag.glsl?raw";
 import fullscreen from "./shaders/fullscreen.vert.glsl?raw";
+import figuresFragment from "./shaders/figures.frag.glsl?raw";
+import figuresVertex from "./shaders/figures.vert.glsl?raw";
 import glowDown from "./shaders/glow-down.frag.glsl?raw";
 import glowUp from "./shaders/glow-up.frag.glsl?raw";
 import grade from "./shaders/grade.frag.glsl?raw";
@@ -75,6 +77,8 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     partShadows: program(`${rock}\n${partsVertex}`, shadow),
     pieces: program(piecesVertex, common, rock, surface),
     pieceShadows: program(piecesVertex, shadow),
+    figures: program(figuresVertex, common, figuresFragment),
+    figureShadows: program(figuresVertex, shadow),
     groundPaint: program(fullscreen, common, groundPaint),
     ground: program(groundVertex, common, groundFragment),
     contact: program(fullscreen, contact),
