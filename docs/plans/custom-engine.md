@@ -43,10 +43,10 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 - [x] Add colour textures, 64 bones per figure and recorded animation
 - [ ] Add bump and roughness textures, once there is a figure that has them
 - [x] Import one textured, animated figure from a model file, and prove Git LFS with it
-- [ ] Add a gallery page that shows every model under the same light
+- [x] Add a gallery page that shows every model under the same light
 - [x] Check draw calls and download size automatically
 - [ ] Compare pictures with approved ones automatically
-- [ ] Add a speed test page with a fixed resolution
+- [x] Add a speed test page with a fixed resolution
 
 **Exit criteria**
 

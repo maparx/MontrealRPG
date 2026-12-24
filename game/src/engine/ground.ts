@@ -9,6 +9,7 @@ import { type View, groundInView, isInView } from "./view.ts";
 const TILE = 8; // Ground squares along each side of a painted tile.
 const MARGIN = 16; // Extra pixels around each tile, so neighbours blend without a seam.
 const OUTSIDE = 3; // Tiles painted past the edge of the map.
+const SPARE = 4; // Tiles kept free for things that stand outside the view.
 const HEIGHTS = 64; // Heights kept per side of a tile, for placing things on the ground.
 
 interface Tile {
@@ -62,7 +63,10 @@ export class Ground {
     this.mesh = createGrid(gl, detail.groundSteps);
   }
 
-  /** Paints any new tiles in view. This changes the drawing target, so call it before the frame starts. */
+  /**
+   * Paints any new tiles in view. When they do not all fit in memory, the ones farthest from the camera are left out,
+   * where haze hides the ground. This changes the drawing target, so call it before the frame starts.
+   */
   prepare(view: View): readonly (readonly [number, number])[] {
     const { low, high } = groundInView(view);
     const range = (axis: 0 | 1, size: number) => [
@@ -70,13 +74,16 @@ export class Ground {
       Math.min(Math.floor(high[axis] / CELL / TILE), Math.ceil(size / TILE) + OUTSIDE - 1),
     ] as const;
     const [left, right] = range(0, this.grid.width), [bottom, top] = range(1, this.grid.depth);
-    const visible: [number, number][] = [];
+    const visible: { readonly tile: readonly [number, number]; readonly away: number }[] = [];
     for (let y = bottom; y <= top; y++) for (let x = left; x <= right; x++) {
       const middle = [(x + 0.5) * TILE * CELL, (y + 0.5) * TILE * CELL, 0] as const;
-      if (isInView(view.matrix, middle, TILE * CELL * 0.8)) visible.push([x, y]);
+      if (isInView(view.matrix, middle, TILE * CELL * 0.8)) {
+        visible.push({ tile: [x, y], away: Math.hypot(middle[0] - view.eye[0], middle[1] - view.eye[1]) });
+      }
     }
-    for (const [x, y] of visible) this.tile(x, y);
-    return visible;
+    const kept = visible.sort((a, b) => a.away - b.away).slice(0, this.capacity - SPARE).map(({ tile }) => tile);
+    for (const [x, y] of kept) this.tile(x, y);
+    return kept;
   }
 
   /** Returns the number of draw calls. */

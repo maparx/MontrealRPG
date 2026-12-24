@@ -18,9 +18,9 @@
   },
   "step": {
     "layers": [
-      { "source": "band noise", "pitch": [1500, 700], "sharpness": 0.9, "loudness": 1, "length": 0.16 },
-      { "source": "low noise", "pitch": [260, 120], "loudness": 2, "length": 0.1 },
-      { "source": "high noise", "pitch": [3200, 2200], "loudness": 0.14, "delay": 0.05, "length": 0.14 }
+      { "source": "band noise", "pitch": [1500, 700], "sharpness": 0.9, "loudness": 0.4, "length": 0.16 },
+      { "source": "low noise", "pitch": [260, 120], "loudness": 0.8, "length": 0.1 },
+      { "source": "high noise", "pitch": [3200, 2200], "loudness": 0.06, "delay": 0.05, "length": 0.14 }
     ]
   },
   "swing": {
