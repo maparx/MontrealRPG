@@ -9,3 +9,4 @@ Written with the `record-decision` skill.
 | [0003](0003-single-player-slice.md) | Aim for a single-player vertical slice | Accepted |
 | [0004](0004-godot.md) | Build the game with Godot 4.8 | Superseded by 0005 |
 | [0005](0005-custom-engine.md) | Build the game on our own browser engine | Accepted |
+| [0006](0006-github-pages.md) | Host the game on GitHub Pages | Accepted |
