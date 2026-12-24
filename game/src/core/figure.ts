@@ -1,3 +1,4 @@
+import type { ClothBody, ClothShape } from "./cloth.ts";
 import { bytesOf, readChunkFile, writeChunkFile } from "./chunk-file.ts";
 
 /** The most bones that one figure can have. */
@@ -14,6 +15,8 @@ export interface Figure {
   readonly inverseRest: Float32Array;
   readonly mesh: FigureMesh;
   readonly clips: Readonly<Record<string, Clip>>;
+  /** Loose pieces, which are not part of the mesh. */
+  readonly cloths: readonly ClothShape[];
   /** The colour picture, as a PNG or JPEG file. */
   readonly picture: Uint8Array<ArrayBuffer>;
   readonly pictureType: string;
@@ -43,26 +46,29 @@ export interface Clip {
   readonly positions: Float32Array;
 }
 
-const FILE_KIND = "FIG1";
+const FILE_KIND = "FIG2";
 
 interface Header {
   readonly parents: readonly number[];
   readonly boneNames: readonly string[];
   readonly clips: readonly { readonly name: string; readonly frames: number; readonly loops: boolean }[];
+  readonly cloths: readonly { readonly bone: number; readonly seam: number; readonly bodies: readonly ClothBody[] }[];
   readonly pictureType: string;
 }
 
 export function encodeFigure(figure: Figure): Uint8Array {
-  const { parents, boneNames, inverseRest, mesh, picture, pictureType } = figure;
+  const { parents, boneNames, inverseRest, mesh, cloths, picture, pictureType } = figure;
   const clips = Object.entries(figure.clips);
   const header: Header = {
     parents, boneNames, pictureType,
     clips: clips.map(([name, { frames, loops }]) => ({ name, frames, loops })),
+    cloths: cloths.map(({ bone, seam, bodies }) => ({ bone, seam, bodies })),
   };
   return writeChunkFile(FILE_KIND, header, [
     picture,
     ...[inverseRest, mesh.positions, mesh.normals, mesh.pictureAt, mesh.bones, mesh.weights, mesh.indices].map(bytesOf),
     ...clips.flatMap(([, { rotations, positions }]) => [bytesOf(rotations), bytesOf(positions)]),
+    ...cloths.flatMap(({ positions, pictureAt, indices }) => [positions, pictureAt, indices].map(bytesOf)),
   ]);
 }
 
@@ -89,9 +95,12 @@ export function decodeFigure(file: ArrayBuffer): Figure {
   for (const { name, frames, loops } of description.clips) {
     clips[name] = { frames, loops, rotations: signed(), positions: floats() };
   }
+  const cloths = description.cloths.map((cloth) => ({
+    ...cloth, positions: floats(), pictureAt: floats(), indices: new Uint16Array(signed()),
+  }));
   const { parents, boneNames, pictureType } = description;
   return {
-    parents, boneNames, inverseRest, clips, picture, pictureType,
+    parents, boneNames, inverseRest, clips, cloths, picture, pictureType,
     mesh: { positions, normals, pictureAt, bones, weights, indices },
   };
 }

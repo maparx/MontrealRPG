@@ -53,7 +53,11 @@ A new pattern of ground or kind of material needs shader code. A new place, hous
 - animations with linear or stepped movement, which are stored at 30 poses per second
 - weapons and helmets either bent by the skeleton or hanging from a bone
 
-All copies of a figure are drawn in one draw call, each in its own pose. Every pose can blend several animations.
+A cape or other loose piece can move like cloth. Name it under `cloth` in `figures.json`, with the height of its seam
+and the capsules between bones that keep it out of the body. It must be a separate thing in the file that hangs from
+one bone. `game/src/core/cloth.ts` moves it with the bone, the wind and gravity.
+
+All copies of a figure are drawn in one draw call, each in its own pose. Each piece of cloth adds one. Every pose can blend several animations.
 
 ## How a frame is drawn
 
@@ -65,7 +69,8 @@ All copies of a figure are drawn in one draw call, each in its own pose. Every p
 
 Pictures larger than 1920 x 1080 pixels in total are drawn at that size and enlarged. Phones use 1600 x 900.
 Flames, sparks, smoke and snowflakes follow from the time alone, so the engine keeps no list of them. The app passes in
-the figures and footprints anew for every frame.
+the figures and footprints anew for every frame. Cloth is the exception: it moves on from the frame before. The engine
+finds it by the `id` of its figure. When cloth first appears, it is given a moment to settle, so still frames repeat.
 
 Add `?time=5` to the address for one still frame, so that two pictures can be compared.
 
