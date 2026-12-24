@@ -1,4 +1,7 @@
 {
   "graphicsUnavailable": "Ce jeu a besoin de WebGL 2. Essayez un navigateur à jour avec l’accélération matérielle activée.",
-  "loadingFailed": "Le jeu n’a pas pu se charger. Vérifiez votre connexion, puis rechargez la page."
+  "loadingFailed": "Le jeu n’a pas pu se charger. Vérifiez votre connexion, puis rechargez la page.",
+  "sound": "Son",
+  "turnSoundOn": "Activer le son (M)",
+  "turnSoundOff": "Couper le son (M)"
 }

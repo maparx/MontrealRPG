@@ -29,6 +29,10 @@ interface ClipRecipe {
   readonly speed?: number;
   /** When each foot stands flat under the body, in seconds, and how far to the left, in metres. */
   readonly steps?: readonly { readonly time: number; readonly side: number }[];
+  /** For attacks: when the weapon starts to move fast, in seconds. */
+  readonly strike?: number;
+  /** The sound of each step or strike, from `content/sounds/sounds.json`. */
+  readonly sound?: string;
 }
 
 interface Node {

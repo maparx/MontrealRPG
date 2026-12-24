@@ -36,6 +36,29 @@ test("the game starts without errors, draws the street and stays within its budg
   expect(downloaded).toBeLessThan(MOST_FIRST_DOWNLOAD);
 });
 
+test("the player can turn the sound on and off, and the game remembers it", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("Sound is not available")) problems.push(message.text());
+  });
+  await page.setViewportSize({ width: 320, height: 180 });
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Sound" });
+  await expect(button).toHaveAttribute("aria-pressed", "false", { timeout: 60_000 });
+  // The first click anywhere starts the sound.
+  await page.locator("#view").click({ position: { x: 20, y: 20 } });
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("m");
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(button).toBeVisible({ timeout: 60_000 });
+  await page.locator("#view").click({ position: { x: 20, y: 20 } });
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(problems).toEqual([]);
+});
+
 test("the game explains a failed download", async ({ page }) => {
   await page.route("**/models/*", (route) => route.abort());
   await page.goto("/");

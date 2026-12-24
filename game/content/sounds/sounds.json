@@ -1,0 +1,32 @@
+{
+  "wind": {
+    "loop": 18,
+    "layers": [
+      { "source": "band noise", "pitch": [380, 380], "sharpness": 1.4, "loudness": 0.42,
+        "sway": { "times": 2, "pitch": 0.42, "loudness": 0.45 } },
+      { "source": "band noise", "pitch": [900, 900], "sharpness": 5, "loudness": 0.12,
+        "sway": { "times": 3, "pitch": 0.2, "loudness": 0.9 } }
+    ]
+  },
+  "fire": {
+    "loop": 13,
+    "layers": [
+      { "source": "low noise", "pitch": [170, 170], "loudness": 0.8, "sway": { "times": 5, "pitch": 0.25, "loudness": 0.3 } },
+      { "source": "band noise", "pitch": [2600, 1500], "sharpness": 1.2, "loudness": 2.2, "length": 0.035, "bursts": 110 },
+      { "source": "band noise", "pitch": [900, 400], "sharpness": 1, "loudness": 2.8, "length": 0.07, "bursts": 16 }
+    ]
+  },
+  "step": {
+    "layers": [
+      { "source": "band noise", "pitch": [1500, 700], "sharpness": 0.9, "loudness": 1, "length": 0.16 },
+      { "source": "low noise", "pitch": [260, 120], "loudness": 2, "length": 0.1 },
+      { "source": "high noise", "pitch": [3200, 2200], "loudness": 0.14, "delay": 0.05, "length": 0.14 }
+    ]
+  },
+  "swing": {
+    "layers": [
+      { "source": "band noise", "pitch": [420, 1900], "sharpness": 1.6, "loudness": 2, "length": 0.3 },
+      { "source": "sine", "pitch": [150, 80], "loudness": 0.25, "length": 0.2 }
+    ]
+  }
+}

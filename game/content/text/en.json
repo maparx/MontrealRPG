@@ -1,4 +1,7 @@
 {
   "graphicsUnavailable": "This game needs WebGL 2. Try a current browser with hardware acceleration turned on.",
-  "loadingFailed": "The game could not load. Check your connection, then reload the page."
+  "loadingFailed": "The game could not load. Check your connection, then reload the page.",
+  "sound": "Sound",
+  "turnSoundOn": "Turn sound on (M)",
+  "turnSoundOff": "Turn sound off (M)"
 }

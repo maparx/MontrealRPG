@@ -9,6 +9,13 @@
   </head>
   <body>
     <canvas id="view"></canvas>
+    <button id="sound" type="button" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="speaker" d="M4 9v6h4l5 4V5L8 9z" />
+        <path class="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+        <path class="cross" d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+      </svg>
+    </button>
     <p id="message" role="alert" hidden></p>
     <script type="module" src="/src/app/main.ts"></script>
   </body>

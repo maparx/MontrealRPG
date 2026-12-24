@@ -9,6 +9,7 @@
 - An imported knight walks to and fro and swings its sword in the same light, shadow and fog. Its cape moves
   like cloth. It is a stand-in.
 - A fire burns in an iron basket with sparks and smoke, and lights what is near. The knight leaves prints in the snow.
+- Wind, the fire, footsteps and the sword can be heard after the first click. A button or the M key turns sound off.
 - Commands to play, test, picture and build it.
 - Each merge publishes the game at <https://maparx.github.io/MontrealRPG/>
   ([how](reference/commands.md#the-public-website)).
@@ -18,9 +19,8 @@ There is no player to control yet, and the camera does not move.
 
 ## Next
 
-1. Add sound (phase 2).
-2. Add the model gallery and the speed test page, then measure on a real computer (phase 2).
-3. Prove one fight (phase 3). This decides whether we keep this engine.
+1. Add the model gallery and the speed test page, then measure on a real computer (phase 2).
+2. Prove one fight (phase 3). This decides whether we keep this engine.
 
 ## Waiting on Matth
 
@@ -32,3 +32,4 @@ There is no player to control yet, and the camera does not move.
 
 - Frame rate. Matth finds the published game smooth on their phone (24 December), but nothing is measured yet and
   no computer has been tried.
+- How the sounds are to listen to. They were only measured.

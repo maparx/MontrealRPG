@@ -24,6 +24,7 @@
     "flicker": 0.16,
     "halo": 0.45,
     "flames": 0.5,
+    "sound": "fire",
     "castsShadow": true
   }
 }
