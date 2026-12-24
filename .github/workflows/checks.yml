@@ -50,3 +50,28 @@ jobs:
             game/dist
             game/test-results
           retention-days: 14
+      - name: Hand the build over for publishing
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: game/dist
+
+  # Puts the build that was just tested on GitHub Pages, only from main.
+  publish:
+    if: ${{ github.event_name == 'push' }}
+    needs: [project, game]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Publish the game
+        id: deployment
+        uses: actions/deploy-pages@v5

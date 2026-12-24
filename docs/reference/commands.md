@@ -35,3 +35,14 @@ Run these in the main folder:
 | Test the project checker itself | `python3 -m unittest discover -s scripts` |
 
 GitHub runs every check on each pull request and keeps the build for 14 days.
+
+## The public website
+
+The game is published at <https://maparx.github.io/MontrealRPG/>. After each merge to `main`, GitHub runs the checks
+again and publishes the build they tested. If a check fails, the previous version stays online.
+
+This needs one repository setting: Settings, Pages, Source, "GitHub Actions". If the publish job failed because the
+setting was off, turn it on and run the failed job again.
+
+The site lives in a subfolder, so links to files must stay relative. A path that starts with `/` works on
+your computer and breaks there.
