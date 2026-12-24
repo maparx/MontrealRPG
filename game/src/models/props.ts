@@ -3,13 +3,16 @@ import type { Vec3 } from "../core/matrix.ts";
 import type { Model, Part, Piece } from "../core/model-pack.ts";
 import { TAU } from "../core/numbers.ts";
 import { type Random, pick, seededRandom } from "../core/random.ts";
-import { ball, blade, box, rock } from "./parts.ts";
+import { ball, blade, box, rock, rod } from "./parts.ts";
 
 const STRAW = ["#85784f", "#94845a", "#6a5f3c", "#726a49", "#5d6040"].map((hex) => material("flat", hex));
 const LOOSE_STONE = material("stone", "#5a5b5a", { snow: 0.35 });
 const PLANK = material("wood", "#4c3d2d", { snow: 0.05 });
 const FALLEN_SNOW = material("snow", "#9ca2a5");
 const FLAME = material("glow", "#ffb040", { glow: 2.6 });
+const EMBERS = ["#ff5a18", "#ff8a2a", "#c23a10"].map((hex) => material("glow", hex, { glow: 1.6 }));
+const CHARCOAL = material("stone", "#1c1a19");
+const IRON = material("iron", "#3a3d40");
 const WALL: Vec3 = [0.2, 0.198, 0.195], PAINT: Vec3 = [0.05, 0.06, 0.055];
 
 /** Small models that a scene can place by name. */
@@ -21,6 +24,7 @@ export function buildProps(): Record<string, Model> {
       lights: [{ kind: "lamp", at: [0, 0, 122.4] }],
     },
   };
+  models["fire-basket"] = fireBasket();
   for (const mesh of ["barrel", "crate", "bollard", "bench", "tree"]) models[mesh] = single(mesh);
   for (let i = 1; i <= 6; i++) {
     const random = seededRandom(i * 101);
@@ -42,6 +46,27 @@ function single(mesh: string): Model {
     mesh, at: [0, 0, 0], turn: 0, scale: 1, wall: WALL, paint: PAINT, seed: 0, lit: false, shadow: true,
   };
   return { parts: [], pieces: [piece], lights: [] };
+}
+
+/** An iron basket of burning coals on three legs. */
+function fireBasket(): Model {
+  const random = seededRandom(7), bars = 12, height = 33, rim = 12.5, floor = 9;
+  const around = (count: number, i: number, radius: number, z: number): Vec3 =>
+    [Math.cos((i / count) * TAU) * radius, Math.sin((i / count) * TAU) * radius, z];
+  const parts: Part[] = [];
+  for (let i = 0; i < 3; i++) parts.push(rod(around(3, i, 13, 0), around(3, i, 9, 20), 1.2, 1.2, IRON));
+  for (let i = 0; i < bars; i++) {
+    parts.push(rod(around(bars, i, floor, 18), around(bars, i, rim, height), 0.8, 0.8, IRON));
+    for (const [radius, z] of [[floor, 18], [rim, height]] as const) {
+      parts.push(rod(around(bars, i, radius, z), around(bars, i + 1, radius, z), 1, 1, IRON));
+    }
+  }
+  for (let i = 0; i < 26; i++) {
+    const at = around(1, random(), Math.sqrt(random()) * 9, 19 + random() * 8), size = 3.5 + random() * 3;
+    const coal = random() < 0.45 ? CHARCOAL : pick(random, EMBERS);
+    parts.push(rock(at, [size, size, size], coal, [random() * Math.PI, 0, 0], i));
+  }
+  return { parts, pieces: [], lights: [{ kind: "fire", at: [0, 0, 28] }] };
 }
 
 function straw(random: Random, count: number, height: number): Part[] {

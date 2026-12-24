@@ -45,6 +45,7 @@
     { "model": "tree", "at": [26.75, 20.75] },
     { "model": "bench", "at": [15.5, 19.25], "turn": 1.57 },
     { "model": "bench", "at": [22.75, 20.75], "turn": 2.4 },
+    { "model": "fire-basket", "at": [18.25, 11.75] },
     { "model": "barrel", "at": [10.75, 11.25], "turn": 0.3 },
     { "model": "barrel", "at": [11.625, 10.875], "turn": 1.1 },
     { "model": "crate", "at": [9.625, 11.125], "turn": 0.25 },
@@ -53,7 +54,7 @@
     { "model": "bollard", "at": [21.625, 17.875] }
   ],
   "standIns": [
-    { "figure": "knight", "from": [13.25, 12.5], "to": [17.5, 13.75], "speed": 1.0 }
+    { "figure": "knight", "from": [14.0, 14.25], "to": [21.25, 11.5], "speed": 1.0 }
   ],
   "scatter": {
     "seed": 77,

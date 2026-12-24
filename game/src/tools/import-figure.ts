@@ -6,6 +6,8 @@ export interface FigureRecipe {
   readonly file: string;
   /** Metres for one unit in the file. */
   readonly scale: number;
+  /** The size of a footprint, in metres. */
+  readonly foot: { readonly length: number; readonly width: number };
   /** Our name for each clip, and its name in the file. */
   readonly clips: Readonly<Record<string, ClipRecipe>>;
 }
@@ -15,6 +17,8 @@ interface ClipRecipe {
   readonly loops: boolean;
   /** For walking and running: metres per second at which the feet do not slide. */
   readonly speed?: number;
+  /** When each foot stands flat under the body, in seconds, and how far to the left, in metres. */
+  readonly steps?: readonly { readonly time: number; readonly side: number }[];
 }
 
 interface Node {

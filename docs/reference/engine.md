@@ -34,7 +34,7 @@ Only `engine` may talk to WebGL. The app and the tools load content, then pass i
 | --- | --- |
 | `places/` | A map drawn with letters, the models that stand on it, and rules for scattering straw and stones |
 | `ground/surfaces.json` | Each kind of ground: one of the engine's patterns, with its colour, snow, wetness and paving |
-| `looks/` | Sun, sky, fog, snow, wind and colour mood, and how each kind of lamp shines |
+| `looks/` | Sun, sky, fog, snow, wind and colour mood, and how each kind of lamp or fire shines |
 | `models/houses.json` | Houses to generate: bays, storeys and a seed that decides the rest |
 | `models/figures.json` | Figures to import: their file, size and which of their animations the game uses |
 
@@ -57,13 +57,16 @@ All copies of a figure are drawn in one draw call, each in its own pose. Every p
 
 ## How a frame is drawn
 
-1. Paint new ground tiles, once each. The ones used last are kept.
+1. Paint new ground tiles, once each. The ones used last are kept. Then press the footprints near the camera into a map.
 2. Draw the scene from the sun, for shadows.
 3. Store colour, normals and roughness of everything in view, without light.
 4. Light the whole picture at once: sun, sky and up to 20 lamps, then haze and mist.
-5. Add halos and snow, then glow, colour mood and smooth edges.
+5. Add halos, smoke, sparks, flames and snow, then glow, colour mood and smooth edges.
 
 Pictures larger than 1920 x 1080 pixels in total are drawn at that size and enlarged. Phones use 1600 x 900.
+Flames, sparks, smoke and snowflakes follow from the time alone, so the engine keeps no list of them. The app passes in
+the figures and footprints anew for every frame.
+
 Add `?time=5` to the address for one still frame, so that two pictures can be compared.
 
 ## Tools

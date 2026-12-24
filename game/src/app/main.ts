@@ -12,7 +12,7 @@ import type { FigureSource } from "../engine/figure-field.ts";
 import { GraphicsUnavailableError } from "../engine/gl.ts";
 import { type Camera, HIGH_DETAIL, LOW_DETAIL } from "../engine/look.ts";
 import { type Place, Renderer } from "../engine/renderer.ts";
-import { type StandIn, moveStandIn } from "./stand-in.ts";
+import { type Gait, type StandIn, moveStandIn, standInFootprints } from "./stand-in.ts";
 import { chooseLanguage, text } from "./text.ts";
 
 const language = chooseLanguage(navigator.languages);
@@ -60,8 +60,10 @@ function start(pack: ModelPack, sources: Record<string, FigureSource>): void {
   const renderer = new Renderer(canvas, pack, preparePlace(pack, sources), detail);
   const standIns = (streetCorner.standIns as unknown as StandIn[]).map((standIn) => {
     const name = standIn.figure as keyof typeof figures;
-    const attackLength = clipLength(sources[name]!.figure.clips["attack"]!);
-    return { standIn, clips: { attackLength, walkSpeed: figures[name].clips.walk.speed } };
+    const { attack, walk } = sources[name]!.figure.clips, { foot, clips } = figures[name];
+    const { speed: walkSpeed, steps } = clips.walk;
+    const gait: Gait = { attackLength: clipLength(attack!), walkLength: clipLength(walk!), walkSpeed, steps, foot };
+    return { standIn, gait };
   });
   // `?time=5` shows one still frame, so that tests and comparisons always get the same picture.
   const stillTime = new URLSearchParams(location.search).get("time");
@@ -70,8 +72,11 @@ function start(pack: ModelPack, sources: Record<string, FigureSource>): void {
     const scale = Math.min(devicePixelRatio, Math.sqrt(detail.mostPixels / Math.max(1, clientWidth * clientHeight)));
     const width = Math.max(16, Math.round(clientWidth * scale));
     const height = Math.max(16, Math.round(clientHeight * scale));
-    const actors = standIns.map(({ standIn, clips }) => moveStandIn(standIn, clips, time));
-    const { drawCalls } = renderer.draw(CAMERA, actors, time, width, height);
+    const moment = {
+      actors: standIns.map(({ standIn, gait }) => moveStandIn(standIn, gait, time)),
+      footprints: standIns.flatMap(({ standIn, gait }) => standInFootprints(standIn, gait, time)),
+    };
+    const { drawCalls } = renderer.draw(CAMERA, moment, time, width, height);
     canvas.dataset.drawCalls = String(drawCalls);
   };
   if (stillTime !== null) {

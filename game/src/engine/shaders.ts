@@ -7,6 +7,10 @@ import common from "./shaders/common.glsl?raw";
 import contactBlur from "./shaders/contact-blur.frag.glsl?raw";
 import contact from "./shaders/contact.frag.glsl?raw";
 import fullscreen from "./shaders/fullscreen.vert.glsl?raw";
+import fireFragment from "./shaders/fire.frag.glsl?raw";
+import fireVertex from "./shaders/fire.vert.glsl?raw";
+import footprintsFragment from "./shaders/footprints.frag.glsl?raw";
+import footprintsVertex from "./shaders/footprints.vert.glsl?raw";
 import figuresFragment from "./shaders/figures.frag.glsl?raw";
 import figuresVertex from "./shaders/figures.vert.glsl?raw";
 import glowDown from "./shaders/glow-down.frag.glsl?raw";
@@ -34,6 +38,8 @@ export const GROUND_PATTERNS = [
 ] as const;
 export const MAX_SURFACES = 16;
 export const HARD_EDGE = 1, PAVEMENT = 2;
+/** What `fire.vert.glsl` draws, in the order that it has to be drawn, and how many each fire has. */
+export const FIRE_KINDS = [["smoke", 9], ["spark", 14], ["flame", 5]] as const;
 /** Sculpted pieces use the number after the last simple shape. */
 export const PIECE_SHAPE = PART_SHAPES.length;
 
@@ -57,6 +63,7 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     SHADOW_STEPS: detail.shadowSteps,
     PIECE: PIECE_SHAPE,
     ...Object.fromEntries(PART_SHAPES.map((shape, i) => [name(shape), i])),
+    ...Object.fromEntries(FIRE_KINDS.map(([kind], i) => [name(kind), i])),
     ...Object.fromEntries(MATERIAL_KINDS.map((kind, i) => [`M_${name(kind)}`, i])),
     ...Object.fromEntries(GROUND_PATTERNS.map((pattern, i) => [`G_${name(pattern)}`, i])),
   };
@@ -79,12 +86,14 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     pieceShadows: program(piecesVertex, shadow),
     figures: program(figuresVertex, common, figuresFragment),
     figureShadows: program(figuresVertex, shadow),
+    footprints: program(footprintsVertex, common, footprintsFragment),
     groundPaint: program(fullscreen, common, groundPaint),
     ground: program(groundVertex, common, groundFragment),
     contact: program(fullscreen, contact),
     contactBlur: program(fullscreen, contactBlur),
     light: program(fullscreen, common, light),
     halo: program(haloVertex, haloFragment),
+    fire: program(fireVertex, common, fireFragment),
     snowfall: program(snowfallVertex, snowfallFragment),
     glowDown: program(fullscreen, glowDown),
     glowUp: program(fullscreen, glowUp),

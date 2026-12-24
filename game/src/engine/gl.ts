@@ -82,7 +82,7 @@ export interface Texture {
   readonly height: number;
 }
 
-export type TextureFormat = "colour" | "picture" | "normal" | "light" | "numbers" | "depth";
+export type TextureFormat = "colour" | "picture" | "normal" | "light" | "numbers" | "amount" | "depth";
 
 interface TextureOptions {
   readonly data?: Uint8Array;
@@ -102,6 +102,7 @@ export function createTexture(
     normal: [gl.RGB10_A2, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV],
     light: [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT],
     numbers: [gl.RGBA32F, gl.RGBA, gl.FLOAT],
+    amount: [gl.R8, gl.RED, gl.UNSIGNED_BYTE],
     depth: [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT],
   }[format] as [number, number, number];
   const handle = gl.createTexture();
