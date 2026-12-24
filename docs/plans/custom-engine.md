@@ -28,19 +28,21 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 
 **Exit criteria**
 
-- [ ] The checks pass on GitHub
+- [x] The checks pass on GitHub
 
 ### Phase 2: move the engine
 
 **Result:** one neutral street corner looks like the prototype side by side.
 
-- [ ] Move lighting, shadows, snow, stone, cloth and sound into `game/src/engine/`
-- [ ] Turn each area's ground from drawing code into data
-- [ ] Move the model generator into `game/src/models/` and run it before release, not in the player's browser
+- [x] Move lighting, shadows, snow and stone into `game/src/engine/`
+- [ ] Move moving cloth, footprints, flames, smoke and sound into `game/src/engine/`
+- [x] Turn each area's ground from drawing code into data
+- [x] Move the model generator into `game/src/models/` and run it before release, not in the player's browser
 - [ ] Add textures, 64 bones per figure and recorded animation
 - [ ] Import one textured, animated figure from a model file, and prove Git LFS with it
 - [ ] Add a gallery page that shows every model under the same light
-- [ ] Compare pictures with approved ones, and check draw calls and download size automatically
+- [x] Check draw calls and download size automatically
+- [ ] Compare pictures with approved ones automatically
 - [ ] Add a speed test page with a fixed resolution
 
 **Exit criteria**

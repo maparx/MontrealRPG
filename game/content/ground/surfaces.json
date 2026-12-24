@@ -1,0 +1,74 @@
+{
+  "cobble": {
+    "pattern": "cobble",
+    "tint": [1, 1, 1],
+    "holdsSnow": 1,
+    "extraSnow": 0,
+    "wetness": 1,
+    "hardEdge": false,
+    "pavement": true
+  },
+  "flagstone": {
+    "pattern": "flagstone",
+    "tint": [1, 1, 1],
+    "holdsSnow": 1,
+    "extraSnow": 0,
+    "wetness": 1,
+    "hardEdge": false,
+    "pavement": false
+  },
+  "planks": {
+    "pattern": "planks",
+    "tint": [1, 1, 1],
+    "holdsSnow": 1,
+    "extraSnow": 0,
+    "wetness": 1,
+    "hardEdge": false,
+    "pavement": false
+  },
+  "snowy-soil": {
+    "pattern": "soil",
+    "tint": [1, 1, 1],
+    "holdsSnow": 1,
+    "extraSnow": 0.8,
+    "wetness": 0,
+    "hardEdge": false,
+    "pavement": false
+  },
+  "rock": {
+    "pattern": "rock",
+    "tint": [1, 1, 1],
+    "holdsSnow": 1,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": false,
+    "pavement": false
+  },
+  "gravel": {
+    "pattern": "gravel",
+    "tint": [1, 1, 1],
+    "holdsSnow": 1,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": false,
+    "pavement": false
+  },
+  "river-ice": {
+    "pattern": "broken-ice",
+    "tint": [1, 1, 1],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": true,
+    "pavement": false
+  },
+  "pond-ice": {
+    "pattern": "clear-ice",
+    "tint": [1, 1, 1],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": true,
+    "pavement": false
+  }
+}

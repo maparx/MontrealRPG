@@ -1,3 +1,4 @@
 {
-  "graphicsUnavailable": "This game needs WebGL 2. Try a current browser with hardware acceleration turned on."
+  "graphicsUnavailable": "This game needs WebGL 2. Try a current browser with hardware acceleration turned on.",
+  "loadingFailed": "The game could not load. Check your connection, then reload the page."
 }

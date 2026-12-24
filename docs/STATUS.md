@@ -1,23 +1,25 @@
 # Status
 
-**Phase:** custom engine, phase 1 of 7 ([plan](plans/custom-engine.md))
+**Phase:** custom engine, phase 2 of 7 ([plan](plans/custom-engine.md))
 
 ## Works today
 
-- A TypeScript game that opens in the browser and draws a test street of plain boxes.
+- The game opens in the browser on a snowy street corner with the light, fog, stone and snow of the prototype.
+- The ground, weather, lamps and houses are data. Houses and street furniture are generated before release.
 - Commands to play, test, picture and build it.
-- Checks on every pull request for the game, code folders, documents, skills, data files and asset licences.
+- Checks on every pull request for the game, its draw calls and download size, code folders, documents and licences.
 
-There is no gameplay yet, and the prototype's graphics have not been moved in. The test street only proves the tools.
+There is no figure to control yet, and the camera does not move.
 
 ## Next
 
-1. Move the prototype's drawing code and model generator into the engine (phase 2).
-2. Import one textured, animated figure and measure speed on a real computer (phase 2).
+1. Import one textured, animated figure, with moving cloth and footprints (phase 2).
+2. Add the model gallery and the speed test page, then measure on a real computer (phase 2).
 3. Prove one fight (phase 3). This decides whether we keep this engine.
 
 ## Waiting on Matth
 
+- Whether the street corner looks close enough to the prototype.
 - The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
 - Where the art comes from, needed in phase 3.
 

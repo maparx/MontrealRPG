@@ -1,0 +1,78 @@
+import { material } from "../core/materials.ts";
+import type { Vec3 } from "../core/matrix.ts";
+import type { Model, Part, Piece } from "../core/model-pack.ts";
+import { TAU } from "../core/numbers.ts";
+import { type Random, pick, seededRandom } from "../core/random.ts";
+import { ball, blade, box, rock } from "./parts.ts";
+
+const STRAW = ["#85784f", "#94845a", "#6a5f3c", "#726a49", "#5d6040"].map((hex) => material("flat", hex));
+const LOOSE_STONE = material("stone", "#5a5b5a", { snow: 0.35 });
+const PLANK = material("wood", "#4c3d2d", { snow: 0.05 });
+const FALLEN_SNOW = material("snow", "#9ca2a5");
+const FLAME = material("glow", "#ffb040", { glow: 2.6 });
+const WALL: Vec3 = [0.2, 0.198, 0.195], PAINT: Vec3 = [0.05, 0.06, 0.055];
+
+/** Small models that a scene can place by name. */
+export function buildProps(): Record<string, Model> {
+  const models: Record<string, Model> = {
+    "street-lamp": {
+      ...single("lamp-post"),
+      parts: [ball([0, 0, 122], [4.4, 4.4, 6.4], FLAME), ball([0, 0, 1], [15, 14, 4], FALLEN_SNOW)],
+      lights: [{ kind: "lamp", at: [0, 0, 122.4] }],
+    },
+  };
+  for (const mesh of ["barrel", "crate", "bollard", "bench", "tree"]) models[mesh] = single(mesh);
+  for (let i = 1; i <= 6; i++) {
+    const random = seededRandom(i * 101);
+    models[`tall-straw-${i}`] = { parts: straw(random, 9 + Math.floor(random() * 13), 24), pieces: [], lights: [] };
+    models[`short-straw-${i}`] = { parts: straw(random, 9 + Math.floor(random() * 13), 14), pieces: [], lights: [] };
+    models[`stones-${i}`] = { parts: stones(random, 4, 11), pieces: [], lights: [] };
+    models[`pebbles-${i}`] = { parts: stones(random, 2.5, 4), pieces: [], lights: [] };
+    models[`plank-${i}`] = {
+      parts: [box([0, 0, 0.4], [22 + random() * 30, 5 + random() * 3, 1.8], PLANK, [0, 0, random() * 0.1])],
+      pieces: [],
+      lights: [],
+    };
+  }
+  return models;
+}
+
+function single(mesh: string): Model {
+  const piece: Piece = {
+    mesh, at: [0, 0, 0], turn: 0, scale: 1, wall: WALL, paint: PAINT, seed: 0, lit: false, shadow: true,
+  };
+  return { parts: [], pieces: [piece], lights: [] };
+}
+
+function straw(random: Random, count: number, height: number): Part[] {
+  return Array.from({ length: count }, () => {
+    const angle = random() * TAU, distance = random() * 6, length = height * (0.55 + random() * 0.8);
+    const width = 0.7 + random() * 0.7, facing = random() * TAU, lean = length * (0.25 + random() * 0.55);
+    const x = Math.cos(angle) * distance, y = Math.sin(angle) * distance;
+    const tipX = x + Math.cos(angle) * lean, tipY = y + Math.sin(angle) * lean;
+    const dx = Math.cos(facing) * width, dy = Math.sin(facing) * width;
+    return blade(
+      [
+        [x - dx, y - dy, -1],
+        [x + dx, y + dy, -1],
+        [tipX + dx * 0.15, tipY + dy * 0.15, length],
+        [tipX - dx * 0.15, tipY - dy * 0.15, length],
+      ],
+      pick(random, STRAW),
+      random() * 40,
+    );
+  });
+}
+
+function stones(random: Random, smallest: number, spread: number): Part[] {
+  return Array.from({ length: 1 + Math.floor(random() * 4) }, () => {
+    const size = smallest + random() * spread;
+    return rock(
+      [(random() - 0.5) * 22, (random() - 0.5) * 22, -size * 0.35],
+      [size * (1 + random() * 0.7), size * (1 + random() * 0.5), size * (0.8 + random() * 0.5)],
+      LOOSE_STONE,
+      [random() * 6, (random() - 0.5) * 0.8, (random() - 0.5) * 0.8],
+      Math.floor(random() * 251),
+    );
+  });
+}

@@ -6,6 +6,8 @@ const url = "http://127.0.0.1:4173";
 export default defineConfig({
   testDir: "browser-tests",
   forbidOnly: true,
+  // Drawing in software takes many seconds for one frame.
+  timeout: 120_000,
   use: {
     baseURL: url,
     viewport: { width: 1280, height: 720 },

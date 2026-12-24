@@ -1,0 +1,83 @@
+import { expect, test } from "vitest";
+import houses from "../content/models/houses.json";
+import corner from "../content/places/street-corner.json";
+import { type MeshData, decodePack, encodePack } from "../src/core/model-pack.ts";
+import { BUILDING_PIECES } from "../src/models/building-pieces.ts";
+import { type HouseRecipe, buildHouse, roofName } from "../src/models/house.ts";
+import { PALETTE } from "../src/models/palette.ts";
+import { sculptPiece } from "../src/models/piece.ts";
+import { buildProps } from "../src/models/props.ts";
+import { Shape } from "../src/models/sculpt.ts";
+import { simplify } from "../src/models/simplify.ts";
+import { STREET_PIECES } from "../src/models/street-pieces.ts";
+
+const recipes = houses as unknown as Record<string, HouseRecipe>;
+
+/** Counts how often each edge is used. A closed surface uses every edge twice. */
+function openEdges({ indices }: MeshData): number {
+  const uses = new Map<string, number>();
+  for (let i = 0; i < indices.length; i++) {
+    const a = indices[i]!, b = indices[i % 3 === 2 ? i - 2 : i + 1]!;
+    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    uses.set(key, (uses.get(key) ?? 0) + 1);
+  }
+  return [...uses.values()].filter((count) => count !== 2).length;
+}
+
+function ball(): MeshData {
+  const shape = new Shape();
+  shape.ball(2, [0, 0, 0], 5); // snow has no rough grain
+  return shape.build(0.8, [-7, -7, -7], [7, 7, 7]);
+}
+
+test("a sculpted ball is closed and has the right size", () => {
+  const mesh = ball();
+  expect(openEdges(mesh)).toBe(0);
+  for (let i = 0; i < mesh.positions.length; i += 3) {
+    expect(Math.hypot(...mesh.positions.subarray(i, i + 3))).toBeCloseTo(5, 1);
+  }
+});
+
+test("simplifying removes triangles, keeps the surface closed and barely moves it", () => {
+  const before = ball(), after = simplify(before, 0.5);
+  expect(after.indices.length).toBeLessThan(before.indices.length * 0.8);
+  expect(openEdges(after)).toBe(0);
+  for (let i = 0; i < after.positions.length; i += 3) {
+    expect(Math.abs(Math.hypot(...after.positions.subarray(i, i + 3)) - 5)).toBeLessThan(0.5);
+  }
+});
+
+test("sculpting a piece twice gives the same mesh", () => {
+  expect(sculptPiece(STREET_PIECES["bollard"]!, "rough")).toEqual(sculptPiece(STREET_PIECES["bollard"]!, "rough"));
+});
+
+test("every model only uses meshes that exist, and the street corner only uses models that exist", () => {
+  const meshes = new Set([...Object.keys(BUILDING_PIECES), ...Object.keys(STREET_PIECES)]);
+  const models = buildProps();
+  for (const [name, recipe] of Object.entries(recipes)) {
+    models[name] = buildHouse(name, recipe).model;
+    meshes.add(roofName(name));
+  }
+  for (const { pieces } of Object.values(models)) for (const { mesh } of pieces) expect(meshes).toContain(mesh);
+  const placed = [...corner.models.map(({ model }) => model), ...corner.scatter.rules.flatMap((rule) => rule.models)];
+  for (const name of placed) expect(models).toHaveProperty(name);
+});
+
+test("a house covers one square per bay", () => {
+  expect(buildHouse("test", { bays: [5, 4], storeys: 2, seed: 1 }).model.footprint).toEqual([5, 4]);
+});
+
+test("the model file gives back what was put in", () => {
+  const fine = ball(), models = buildProps();
+  const bytes = encodePack({ palette: PALETTE, meshes: { ball: { fine, rough: fine } }, models });
+  const pack = decodePack(bytes.buffer as ArrayBuffer);
+  expect(pack.palette).toEqual(PALETTE);
+  expect(pack.models).toEqual(models);
+  const { positions, ...rest } = pack.meshes["ball"]!.fine;
+  expect(rest).toEqual({ normals: fine.normals, materials: fine.materials, shade: fine.shade, indices: fine.indices });
+  positions.forEach((value, i) => expect(Math.abs(value - fine.positions[i]!)).toBeLessThan(0.001));
+});
+
+test("a file that is not a model file is refused", () => {
+  expect(() => decodePack(new TextEncoder().encode("<!doctype html>").buffer as ArrayBuffer)).toThrow("not a model file");
+});
