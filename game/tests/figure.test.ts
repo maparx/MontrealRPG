@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import figures from "../content/models/figures.json";
 import corner from "../content/places/street-corner.json";
-import { moveStandIn } from "../src/app/stand-in.ts";
+import { type Gait, moveStandIn, standInFootprints } from "../src/app/stand-in.ts";
 import { type Motion, clipLength, poseFigure } from "../src/core/animation.ts";
 import { type Figure, decodeFigure, encodeFigure } from "../src/core/figure.ts";
 import { importFigure } from "../src/tools/import-figure.ts";
+
+const REST = 1; // seconds that the stand-in waits before and after it attacks
 
 const file = readFileSync(new URL(`../assets/${figures.knight.file}`, import.meta.url));
 const knight = importFigure(file, figures.knight);
@@ -120,8 +122,14 @@ describe("importing a file that the game cannot use", () => {
 
 describe("the stand-in on the street corner", () => {
   const standIn = corner.standIns[0]! as unknown as Parameters<typeof moveStandIn>[0];
-  const clips = { attackLength: clipLength(knight.clips["attack"]!), walkSpeed: figures.knight.clips.walk.speed };
-  const move = (time: number) => moveStandIn(standIn, clips, time);
+  const { speed: walkSpeed, steps } = figures.knight.clips.walk;
+  const gait: Gait = {
+    attackLength: clipLength(knight.clips["attack"]!), walkLength: clipLength(knight.clips["walk"]!), walkSpeed, steps,
+    foot: figures.knight.foot,
+  };
+  const move = (time: number) => moveStandIn(standIn, gait, time);
+  const distance = Math.hypot(standIn.to[0] - standIn.from[0], standIn.to[1] - standIn.from[1]);
+  const trip = distance / standIn.speed + gait.attackLength + 2 * REST;
 
   test("moves without jumps, never faster than its speed, and always has a pose", () => {
     for (let time = 0; time < 30; time += 1 / 60) {
@@ -134,9 +142,28 @@ describe("the stand-in on the street corner", () => {
   });
 
   test("faces where it walks, there and back", () => {
-    for (const time of [1, 9]) {
+    for (const time of [1, trip + 1]) {
       const { at, turn } = move(time), next = move(time + 0.1).at;
       expect(Math.cos(turn) * (next[0] - at[0]) + Math.sin(turn) * (next[1] - at[1])).toBeCloseTo(0.1 * standIn.speed, 3);
     }
+  });
+
+  test("leaves a print under the foot that stands on the ground, on the way there and back", () => {
+    for (const start of [0, trip]) for (const { time, side } of steps) {
+      const moment = start + ((gait.walkLength + time) * walkSpeed) / standIn.speed + 1e-6;
+      const { at, turn } = move(moment), newest = standInFootprints(standIn, gait, moment)
+        .reduce((a, b) => (a.depth > b.depth ? a : b));
+      const [x, y] = [newest.at[0] - at[0], newest.at[1] - at[1]];
+      expect(x * Math.cos(turn) + y * Math.sin(turn)).toBeCloseTo(0, 3);
+      expect(y * Math.cos(turn) - x * Math.sin(turn)).toBeCloseTo(side, 3);
+    }
+  });
+
+  test("its prints fill with snow, so their number stops growing", () => {
+    expect(standInFootprints(standIn, gait, 0)).toEqual([]);
+    const early = standInFootprints(standIn, gait, 100), late = standInFootprints(standIn, gait, 10_000);
+    expect(early.length).toBeGreaterThan(20);
+    expect(late.length).toBeLessThan(early.length * 1.5);
+    for (const { depth } of late) expect(depth).toBeGreaterThan(0);
   });
 });

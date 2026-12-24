@@ -4,12 +4,13 @@ import type { ModelPack } from "../core/model-pack.ts";
 import type { GroundGrid, GroundSurface, Placement } from "../core/place.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
 import { type Actor, FigureField, type FigureSource } from "./figure-field.ts";
+import { type Footprint, Footprints } from "./footprints.ts";
 import { GraphicsUnavailableError, Target, type Texture, createTexture, updateMipmaps } from "./gl.ts";
 import { Ground } from "./ground.ts";
 import type { Camera, Detail, LampKind, Look } from "./look.ts";
 import { PartField } from "./part-field.ts";
 import { PieceField } from "./piece-field.ts";
-import { type Programs, createPrograms } from "./shaders.ts";
+import { FIRE_KINDS, type Programs, createPrograms } from "./shaders.ts";
 import { type View, createSunView, createView } from "./view.ts";
 
 const GLOW_LEVELS = 5;
@@ -21,6 +22,12 @@ export interface Place {
   readonly lamps: Readonly<Record<string, LampKind>>;
   readonly look: Look;
   readonly figures: Readonly<Record<string, FigureSource>>;
+}
+
+/** What moves in the place. The app decides it anew for each frame. */
+export interface Moment {
+  readonly actors: readonly Actor[];
+  readonly footprints: readonly Footprint[];
 }
 
 export interface FrameReport {
@@ -58,6 +65,7 @@ export class Renderer {
   private readonly pieces: PieceField;
   private readonly figures: FigureField;
   private readonly ground: Ground;
+  private readonly footprints: Footprints;
   private readonly lamps: readonly Lamp[];
   private readonly look: Look;
   private targets: Targets | undefined;
@@ -78,6 +86,7 @@ export class Renderer {
     this.noise = this.createNoise();
     this.shadowMap = this.createShadowMap(detail.shadowSize);
     this.ground = new Ground(gl, this.programs, this.noise, place.grid, place.surfaces, place.look.snowCover, detail);
+    this.footprints = new Footprints(gl, this.programs, this.noise, detail.footprintSize);
     this.parts = new PartField(gl);
     this.pieces = new PieceField(gl, pack);
     this.figures = new FigureField(gl, place.figures);
@@ -109,7 +118,7 @@ export class Renderer {
   }
 
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
-  draw(camera: Camera, actors: readonly Actor[], time: number, width: number, height: number): FrameReport {
+  draw(camera: Camera, { actors, footprints }: Moment, time: number, width: number, height: number): FrameReport {
     const { canvas, gl, look, programs } = this;
     if (canvas.width !== width || canvas.height !== height || !this.targets) {
       canvas.width = width;
@@ -122,18 +131,21 @@ export class Renderer {
     const tiles = this.ground.prepare(view);
     this.figures.prepare(actors, (x, y) => this.ground.heightAt(x, y));
 
+    let drawCalls = this.footprints.prepare(footprints, camera.target);
+
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
     const half = camera.distance * 0.725;
     const sunView = createSunView(look.sun.direction, add(camera.target, [-1.5, -1.5, 0]), half, this.shadowMap.width);
-    let drawCalls = this.drawShadows(sunView, time);
+    drawCalls += this.drawShadows(sunView, time);
 
     targets.surfaces.bind();
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     drawCalls += this.drawSolids(view.matrix, view.eye, time, false);
-    programs.ground.use().set("uView", view.matrix);
+    programs.ground.use().set("uView", view.matrix)
+      .texture("uFootprints", this.footprints.map.handle).set("uFootprintArea", this.footprints.place);
     drawCalls += this.ground.draw(programs.ground, tiles);
 
     gl.disable(gl.DEPTH_TEST);
@@ -198,7 +210,7 @@ export class Renderer {
     return 3;
   }
 
-  /** Halos and falling snow, drawn over the lit picture. */
+  /** Halos, fires and falling snow, drawn over the lit picture. */
   private drawAir(targets: Targets, view: View, camera: Camera, lamps: LampFrame, time: number): number {
     const { gl, programs, look } = this;
     const depth = targets.surfaces.textures[3]!.handle;
@@ -215,8 +227,20 @@ export class Renderer {
       calls++;
     }
     const { flakes, velocity } = look.snowfall;
+    const airColour = mix(look.skyColour, look.sun.colour, 0.25);
+    if (lamps.fires > 0) {
+      programs.fire.use().texture("uDepth", depth).texture("uNoise", this.noise.handle)
+        .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
+        .set("uRight", view.right).set("uUp", view.up).set("uWind", velocity).set("uTime", time)
+        .set("uFire", lamps.firePlaces).set("uColour", airColour.map((value) => value * 0.45));
+      FIRE_KINDS.forEach(([, perFire], kind) => {
+        programs.fire.set("uKind", kind).set("uPerFire", perFire);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lamps.fires * perFire);
+        calls++;
+      });
+    }
     if (flakes > 0) {
-      const colour = mix(look.skyColour, look.sun.colour, 0.25).map((value) => value * 1.5);
+      const colour = airColour.map((value) => value * 1.5);
       programs.snowfall.use().texture("uDepth", depth)
         .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
         .set("uTarget", camera.target).set("uRight", view.right).set("uUp", view.up)
@@ -269,15 +293,18 @@ export class Renderer {
     const nearest = [...this.lamps].sort((a, b) => away(a) - away(b)).slice(0, this.detail.lamps);
     const most = this.detail.lamps;
     const frame = {
-      count: nearest.length, halos: 0,
+      count: nearest.length, halos: 0, fires: 0,
       places: new Float32Array(most * 4), colours: new Float32Array(most * 4),
       haloPlaces: new Float32Array(most * 4), haloColours: new Float32Array(most * 3),
+      firePlaces: new Float32Array(most * 4),
     };
-    nearest.forEach(({ at, reach, colour, strength, flicker, phase, castsShadow, halo }, i) => {
+    nearest.forEach(({ at, reach, colour, strength, flicker, phase, castsShadow, halo, flames }, i) => {
       const waver = 0.5 + 0.5 * Math.sin(time * 11 + phase * 7) * Math.sin(time * 6.3 + phase);
       const brightness = 1 - flicker * waver;
-      frame.places.set([...at, reach], i * 4);
+      // A fire shines from the middle of its flames.
+      frame.places.set([at[0], at[1], at[2] + flames, reach], i * 4);
       frame.colours.set([...colour.map((value) => value * strength * brightness), castsShadow ? 1 : 0], i * 4);
+      if (flames > 0) frame.firePlaces.set([...at, flames], frame.fires++ * 4);
       if (halo === 0) return;
       frame.haloPlaces.set([...at, halo], frame.halos * 4);
       frame.haloColours.set(colour.map((value) => value * 0.7 * brightness), frame.halos * 3);
@@ -338,8 +365,10 @@ export class Renderer {
 interface LampFrame {
   readonly count: number;
   readonly halos: number;
+  readonly fires: number;
   readonly places: Float32Array;
   readonly colours: Float32Array;
   readonly haloPlaces: Float32Array;
   readonly haloColours: Float32Array;
+  readonly firePlaces: Float32Array;
 }

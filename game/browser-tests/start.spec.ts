@@ -5,17 +5,15 @@ const MOST_DRAW_CALLS = 500;
 const MOST_FIRST_DOWNLOAD = 15_000_000;
 
 test("the game starts without errors, draws the street and stays within its budgets", async ({ page }) => {
-  let downloaded = 0;
-  page.on("response", async (response) => {
-    downloaded += (await response.body()).length;
-  });
+  const downloads: Promise<number>[] = [];
+  page.on("response", (response) => downloads.push(response.body().then(({ length }) => length)));
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  // At this moment the stand-in figure lifts its sword.
-  await page.goto("/?time=5.9");
+  // At this moment the stand-in figure walks back past the fire and has left prints in the snow.
+  await page.goto("/?time=14.5");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
   const picture = await page.screenshot({ path: "test-results/start.png" });
@@ -33,6 +31,7 @@ test("the game starts without errors, draws the street and stays within its budg
   expect(colours).toBeGreaterThan(6);
   expect(errors).toEqual([]);
   expect(Number(await view.getAttribute("data-draw-calls"))).toBeLessThan(MOST_DRAW_CALLS);
+  const downloaded = (await Promise.all(downloads)).reduce((sum, length) => sum + length, 0);
   expect(downloaded).toBeGreaterThan(1_000_000);
   expect(downloaded).toBeLessThan(MOST_FIRST_DOWNLOAD);
 });

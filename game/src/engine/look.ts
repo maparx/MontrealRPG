@@ -36,6 +36,8 @@ export interface LampKind {
   readonly flicker: number;
   /** Radius of the visible glow in metres. 0 shows none. */
   readonly halo: number;
+  /** Height of open flames in metres, with sparks and smoke above them. 0 shows none. */
+  readonly flames: number;
   readonly castsShadow: boolean;
 }
 
@@ -61,15 +63,17 @@ export interface Detail {
   readonly groundSize: number;
   /** Squares along each side of the mesh of one ground tile. */
   readonly groundSteps: number;
+  /** Width in pixels of the map of footprints around the camera. */
+  readonly footprintSize: number;
   /** The most pixels to draw. Larger screens get an enlarged picture. */
   readonly mostPixels: number;
 }
 
 export const HIGH_DETAIL: Detail = {
   lamps: 20, shadowSamples: 14, shadowSteps: 20, shadowSize: 2048, groundSize: 1024, groundSteps: 72,
-  mostPixels: 1920 * 1080,
+  footprintSize: 2048, mostPixels: 1920 * 1080,
 };
 export const LOW_DETAIL: Detail = {
   lamps: 10, shadowSamples: 10, shadowSteps: 10, shadowSize: 1536, groundSize: 512, groundSteps: 40,
-  mostPixels: 1600 * 900,
+  footprintSize: 1024, mostPixels: 1600 * 900,
 };
