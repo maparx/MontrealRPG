@@ -96,6 +96,17 @@ When more ground is in view than fits in memory, the engine leaves out the tiles
 
 Both are published with the game.
 
+## Measured speed
+
+Results of `speed-test.html` for the street corner, with one figure and no fight.
+
+| Date | Graphics | Quality | Frames per second | Slowest 1% | One frame |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-25 | Phone, Mali-G715 | Phone, 1600 x 900 | 47 (target 30) | 50.4 ms | 23.3 ms |
+| 2026-12-25 | Phone, Mali-G715 | Computer, 1920 x 1080 | 33 (no target on a phone) | 100.9 ms | 34.5 ms |
+
+At phone quality, 10 ms of the 33 ms for each frame remain for a fight. The slowest frames miss the target.
+
 ## Tools
 
 Versions are fixed in `game/package.json`.
