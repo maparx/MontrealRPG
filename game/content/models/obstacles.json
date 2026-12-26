@@ -1,0 +1,9 @@
+{
+  "street-lamp": 0.25,
+  "fire-basket": 0.42,
+  "barrel": 0.38,
+  "crate": 0.45,
+  "bollard": 0.2,
+  "bench": 0.5,
+  "tree": 0.35
+}

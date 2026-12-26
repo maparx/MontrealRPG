@@ -2,7 +2,7 @@ import type { Motion } from "../core/animation.ts";
 import type { Actor } from "../engine/figure-field.ts";
 import type { Footprint } from "../engine/footprints.ts";
 
-/** A figure that walks to and fro and swings its weapon at each end. It shows animation until there is a player. */
+/** A figure that walks to and fro and swings its weapon at each end. It fills still pictures and the speed test. */
 export interface StandIn {
   readonly figure: string;
   /** Metres. */
@@ -15,8 +15,6 @@ export interface StandIn {
 export interface Gait {
   /** Seconds. */
   readonly attackLength: number;
-  /** Seconds from the start of an attack until the weapon swings. */
-  readonly strike: number;
   readonly walkLength: number;
   /** Metres per second at which the feet of the walk do not slide. */
   readonly walkSpeed: number;
@@ -87,16 +85,4 @@ function stepsBetween(standIn: StandIn, gait: Gait, after: number, until: number
 export function standInFootprints(standIn: StandIn, gait: Gait, time: number): Footprint[] {
   return stepsBetween(standIn, gait, time - FILL, time).map(({ at, turn, time: made }) =>
     ({ at, turn, size: [gait.foot.length, gait.foot.width], depth: 1 - (time - made) / FILL }));
-}
-
-/** What the figure can be heard doing after one moment and up to another. */
-export function standInSounds(standIn: StandIn, gait: Gait, after: number, until: number) {
-  const { walking, oneWay } = plan(standIn, gait);
-  const heard: { readonly event: "step" | "strike"; readonly at: readonly [number, number] }[] =
-    stepsBetween(standIn, gait, after, until).map(({ at }) => ({ event: "step", at }));
-  const strike = walking + REST + gait.strike;
-  for (let trip = Math.max(Math.floor(after / oneWay), 0); trip * oneWay + strike <= until; trip++) {
-    if (trip * oneWay + strike > after) heard.push({ event: "strike", at: trip % 2 === 1 ? standIn.from : standIn.to });
-  }
-  return heard;
 }

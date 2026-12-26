@@ -19,7 +19,8 @@ export class SoundPlayer {
   private readonly buffers = new Map<string, AudioBuffer>();
   private context: AudioContext | undefined;
   private output: AudioNode | undefined;
-  private readonly ear: Ear;
+  private readonly placed: { readonly at: readonly [number, number]; readonly gain: GainNode; readonly pan: StereoPannerNode }[] = [];
+  private ear: Ear;
 
   constructor(recipes: Readonly<Record<string, SoundRecipe>>, steady: readonly SteadySound[], ear: Ear) {
     // Computed while the game loads, so that the first click does not hold up the picture.
@@ -39,11 +40,21 @@ export class SoundPlayer {
     await this.context?.suspend();
   }
 
+  /** Moves the point where sounds are heard. */
+  listenAt(ear: Ear): void {
+    this.ear = ear;
+    for (const { at, gain, pan } of this.placed) {
+      const { loudness, side } = hear(ear, at);
+      gain.gain.value = loudness;
+      pan.pan.value = side;
+    }
+  }
+
   /** Plays a sound once. Nothing happens while the player is paused. */
   play(name: string, at: readonly [number, number]): void {
     const { context, output } = this;
     if (context?.state !== "running" || !output) return;
-    const source = this.connect(context, output, name, at);
+    const { source } = this.connect(context, output, name, at);
     source.playbackRate.value = 1 + (Math.random() * 2 - 1) * VARY;
     source.start();
   }
@@ -60,7 +71,8 @@ export class SoundPlayer {
       this.buffers.set(name, buffer);
     }
     for (const { name, at } of this.steady) {
-      const source = this.connect(context, volume, name, at);
+      const { source, gain, pan } = this.connect(context, volume, name, at);
+      if (at) this.placed.push({ at, gain, pan });
       source.loop = true;
       source.start();
     }
@@ -68,7 +80,7 @@ export class SoundPlayer {
 
   private connect(
     context: AudioContext, output: AudioNode, name: string, at?: readonly [number, number],
-  ): AudioBufferSourceNode {
+  ) {
     const buffer = this.buffers.get(name);
     if (!buffer) throw new Error(`There is no sound called "${name}"`);
     const { loudness, side } = at ? hear(this.ear, at) : { loudness: 1, side: 0 };
@@ -77,6 +89,6 @@ export class SoundPlayer {
     gain.gain.value = loudness;
     pan.pan.value = side;
     source.connect(gain).connect(pan).connect(output);
-    return source;
+    return { source, gain, pan };
   }
 }

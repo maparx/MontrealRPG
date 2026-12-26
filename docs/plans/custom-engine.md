@@ -1,7 +1,7 @@
 # Plan: custom engine
 
 - **Status:** Active
-- **Updated:** 2026-12-23
+- **Updated:** 2026-12-26
 
 ## Goal
 
@@ -50,7 +50,7 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 
 **Exit criteria**
 
-- [ ] The street corner matches the prototype side by side, and Matth agrees
+- [x] The street corner matches the prototype side by side, and Matth agrees
 - [x] The imported figure walks and attacks in the same light, shadow and fog
 - [ ] Speed is measured on Matth's computer and on a phone
 
@@ -58,7 +58,11 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 
 **Result:** a hero fights 20 enemies, with stand-in characters and no story.
 
-- [ ] Movement, attacks, enemy behaviour, hit effects and sound, with the rules tested without a screen
+The [design of the fight](../design/systems/combat.md) holds the rules and numbers.
+
+- [x] Movement with mouse, finger, keyboard and gamepad, with a camera that follows
+- [ ] Attacks, enemy behaviour, hit effects and sound, with the rules tested without a screen
+- [ ] Find the cause of the slowest frames, which the speed test measured on a phone
 - [ ] Light a scene with more than 20 lamps, and let chosen lamps cast shadows
 - [ ] Set the art source and the download limit for a district
 

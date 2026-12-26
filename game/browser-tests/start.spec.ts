@@ -37,6 +37,24 @@ test("the game starts without errors, draws the street and stays within its budg
   await expect(page).toHaveScreenshot("street-corner.png");
 });
 
+test("the player can walk with the keyboard and by clicking", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 180 });
+  await page.goto("/");
+  const view = page.locator("#view");
+  await expect(view).toHaveAttribute("data-hero", /,/, { timeout: 60_000 });
+  const place = async () => (await view.getAttribute("data-hero"))!.split(",").map(Number) as [number, number];
+  const start = await place();
+  // Right on the screen is towards lower x and higher y on the map.
+  await page.keyboard.down("d");
+  await expect.poll(async () => (await place())[1] - start[1], { timeout: 30_000 }).toBeGreaterThan(0.8);
+  await page.keyboard.up("d");
+  const second = await place();
+  expect(second[0]).toBeLessThan(start[0]);
+  // A click below the middle leads towards the camera, where x and y are higher.
+  await view.click({ position: { x: 160, y: 130 } });
+  await expect.poll(async () => (await place())[0] - second[0], { timeout: 30_000 }).toBeGreaterThan(0.5);
+});
+
 test("the player can turn the sound on and off, and the game remembers it", async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (message) => {
