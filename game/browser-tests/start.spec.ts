@@ -48,11 +48,18 @@ test("the player can walk with the keyboard and by clicking", async ({ page }) =
   await page.keyboard.down("d");
   await expect.poll(async () => (await place())[1] - start[1], { timeout: 30_000 }).toBeGreaterThan(0.8);
   await page.keyboard.up("d");
-  const second = await place();
+  // A click counts from where the camera is, so let it catch up on a slow computer first.
+  let second = await place(), still = 0;
+  await expect.poll(async () => {
+    const now = await place();
+    still = now.join() === second.join() ? still + 1 : 0;
+    second = now;
+    return still;
+  }, { intervals: [1000], timeout: 30_000 }).toBeGreaterThan(3);
   expect(second[0]).toBeLessThan(start[0]);
   // A click below the middle leads towards the camera, where x and y are higher.
-  await view.click({ position: { x: 160, y: 130 } });
-  await expect.poll(async () => (await place())[0] - second[0], { timeout: 30_000 }).toBeGreaterThan(0.5);
+  await view.click({ position: { x: 160, y: 165 } });
+  await expect.poll(async () => (await place())[0] - second[0], { timeout: 30_000 }).toBeGreaterThan(1.5);
 });
 
 test("the player can turn the sound on and off, and the game remembers it", async ({ page }) => {
