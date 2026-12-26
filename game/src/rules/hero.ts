@@ -29,6 +29,8 @@ export interface Hero {
   readonly walked: number;
 }
 
+const ASIDE = 1; // radians
+
 /** Moves the hero on by a short time. */
 export function stepHero(
   hero: Hero, { direction, goal }: Wish, seconds: number, obstacles: Obstacles, numbers: HeroNumbers,
@@ -48,7 +50,12 @@ export function stepHero(
   const heading = Math.atan2(wanted[1], wanted[0]);
   const rest = Math.atan2(Math.sin(heading - hero.turn), Math.cos(heading - hero.turn));
   const mostTurn = numbers.turnSpeed * seconds;
-  return walk(hero, heading, hero.turn + Math.min(Math.max(rest, -mostTurn), mostTurn), speed, seconds, obstacles, numbers);
+  const turn = hero.turn + Math.min(Math.max(rest, -mostTurn), mostTurn);
+  const ahead = walk(hero, heading, turn, speed, seconds, obstacles, numbers);
+  if (direction || ahead.speed > speed * 0.3) return ahead;
+  // Something is exactly in the way to the goal. A step to one side is enough to slide past a lamp or a barrel.
+  const aside = walk(hero, heading + ASIDE, turn, speed, seconds, obstacles, numbers);
+  return aside.speed > ahead.speed ? aside : ahead;
 }
 
 function walk(

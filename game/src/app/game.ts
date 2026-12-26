@@ -10,7 +10,6 @@ import type { Held } from "./controls.ts";
 const STEP = 1 / 60; // seconds. The rules always move on by this much, so they do not depend on the frame rate
 const LONGEST_FRAME = 0.1; // seconds. A slower computer sees the game slow down instead of jump
 const FOLLOW = 7; // how quickly the camera catches up, per second
-const SHORT_PRESS = 0.25; // seconds. After a longer press, the hero stops when the player lets go
 const CLOSE = 0.1; // metres from a goal that count as there
 const FILL = 45; // seconds until a footprint has filled with snow
 const MOST_PRINTS = 400;
@@ -44,7 +43,7 @@ export class Game {
   private left = 0;
   private time = 0;
   private goal: Spot | undefined;
-  private pressed = 0;
+  private keepGoal = false;
   private stuck = 0;
   private middle: Spot;
   private readonly prints: Print[] = [];
@@ -99,8 +98,8 @@ export class Game {
     };
   }
 
-  /** Keys and sticks steer directly. A press on the ground sets a goal, which stays after a short press. */
-  private readWish({ direction, point }: Held, passed: number, aspect: number): Wish {
+  /** Keys and sticks steer directly. A press on the ground sets a goal, which stays after a tap. */
+  private readWish({ direction, point, tapped }: Held, passed: number, aspect: number): Wish {
     if (direction) {
       this.goal = undefined;
       const { yaw } = this.view, [x, y] = direction;
@@ -108,12 +107,9 @@ export class Game {
     }
     if (point) {
       this.goal = pointOnGround(createView(this.camera, aspect), point) ?? this.goal;
-      this.pressed += passed;
+      this.keepGoal = tapped ?? false;
       this.stuck = 0;
-    } else {
-      if (this.pressed > SHORT_PRESS) this.goal = undefined;
-      this.pressed = 0;
-    }
+    } else if (!this.keepGoal) this.goal = undefined;
     if (!this.goal) return {};
     // Give up on a goal behind something, and stop when there.
     const [x, y] = this.now.at;

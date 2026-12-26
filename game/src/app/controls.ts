@@ -4,12 +4,15 @@ export interface Held {
   readonly direction?: readonly [number, number];
   /** The point of the picture under the mouse or finger, from -1 to 1 to the right and up. */
   readonly point?: readonly [number, number];
+  /** The mouse or finger was let go right after it was pressed. This shows once, together with the point. */
+  readonly tapped?: boolean;
 }
 
 const KEYS: Readonly<Record<string, readonly [number, number]>> = {
   KeyW: [0, 1], KeyA: [-1, 0], KeyS: [0, -1], KeyD: [1, 0],
   ArrowUp: [0, 1], ArrowLeft: [-1, 0], ArrowDown: [0, -1], ArrowRight: [1, 0],
 };
+const TAP = 250; // milliseconds. A longer press is a hold
 const DEAD_ZONE = 0.2; // how far a stick can rest from its middle
 
 /** The direction of the keys that are down. Opposite keys cancel out, and slanted is not faster than straight. */
@@ -37,6 +40,8 @@ export class Controls {
   private readonly down = new Set<string>();
   private point: readonly [number, number] | undefined;
   private pointer: number | undefined;
+  private pressedAt = 0;
+  private tapped = false;
 
   constructor(canvas: HTMLCanvasElement) {
     const place = ({ clientX, clientY }: PointerEvent) => {
@@ -46,17 +51,23 @@ export class Controls {
     canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || this.pointer !== undefined) return;
       this.pointer = event.pointerId;
+      this.pressedAt = event.timeStamp;
+      this.tapped = false;
       canvas.setPointerCapture(event.pointerId);
       place(event);
     });
     canvas.addEventListener("pointermove", (event) => {
       if (event.pointerId === this.pointer) place(event);
     });
-    const release = ({ pointerId }: PointerEvent) => {
+    canvas.addEventListener("pointerup", ({ pointerId, timeStamp }) => {
+      if (pointerId !== this.pointer) return;
+      this.pointer = undefined;
+      // Times of the events themselves, because a slow computer can draw several frames during a short click.
+      this.tapped = timeStamp - this.pressedAt < TAP;
+    });
+    canvas.addEventListener("pointercancel", ({ pointerId }) => {
       if (pointerId === this.pointer) this.pointer = undefined;
-    };
-    canvas.addEventListener("pointerup", release);
-    canvas.addEventListener("pointercancel", release);
+    });
     // Physical places of keys, so that they also fit French keyboards.
     addEventListener("keydown", ({ code, ctrlKey, altKey, metaKey }) => {
       if (code in KEYS && !ctrlKey && !altKey && !metaKey) this.down.add(code);
@@ -70,10 +81,13 @@ export class Controls {
 
   /** A short click counts once, even when it began and ended between two frames. */
   read(): Held {
-    const point = this.point;
-    if (this.pointer === undefined) this.point = undefined;
+    const { point, tapped } = this;
+    if (this.pointer === undefined) {
+      this.point = undefined;
+      this.tapped = false;
+    }
     const direction = keyDirection(this.down) ?? readStick();
-    return { ...(direction && { direction }), ...(point && { point }) };
+    return { ...(direction && { direction }), ...(point && { point, tapped }) };
   }
 }
 

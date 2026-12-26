@@ -20,7 +20,7 @@ break up.
 
 - The hero runs toward the mouse or finger while it is held. A short click sets a spot to run to.
 - W, A, S, D, the arrow keys and a gamepad stick steer directly, as seen on the screen.
-- The hero slides along walls and round things. It gives up on a spot that it cannot reach.
+- The hero slides along walls, and steps around a lamp or barrel that is in the way. It gives up on a spot that it cannot reach.
 
 ### Attacking
 

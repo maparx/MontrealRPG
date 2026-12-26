@@ -55,6 +55,13 @@ describe("the hero", () => {
     expect(Math.abs(fine.at[1] - coarse.at[1])).toBeLessThan(0.1);
   });
 
+  test("steps around a barrel or a lamp that is exactly in the way to its goal", () => {
+    for (const from of [[1, 10], [3, 12], [1.5, 8.5]] as const) {
+      const goal: Spot = [6 - from[0], 20 - from[1]], { at } = run({ ...start, at: from }, { goal }, 3);
+      expect(Math.hypot(at[0] - goal[0], at[1] - goal[1])).toBeLessThan(0.1);
+    }
+  });
+
   test("stands still against a wall instead of running on the spot", () => {
     const hero = run({ ...start, at: [5.5, 7] }, { direction: [1, 0] }, 1);
     expect(hero.at[0]).toBeCloseTo(5 * CELL - numbers.radius, 3);
@@ -147,7 +154,9 @@ describe("the game", () => {
 
   test("a click leads to its spot, and letting go after a long press stops", () => {
     const clicked = create(), held = create();
-    clicked.advance(1 / 60, { point: [0, -0.3] }, 1.6);
+    // A slow computer can draw several frames between press and release. It is a click all the same.
+    play(clicked, 0.2, { point: [0, -0.3] }, 1 / 10);
+    clicked.advance(1 / 10, { point: [0, -0.3], tapped: true }, 1.6);
     play(clicked, 2, {});
     expect(Math.hypot(clicked.hero.at[0] - 3, clicked.hero.at[1] - 3)).toBeGreaterThan(1.5);
     expect(clicked.hero.speed).toBeCloseTo(0, 1);
@@ -160,7 +169,7 @@ describe("the game", () => {
 
   test("gives up on a goal inside a house", () => {
     const game = new Game({ at: [5.5, 7.5], turn: 0 }, obstacles, numbers, stride, view);
-    game.advance(1 / 60, { point: [-0.05, -0.2] }, 1.6);
+    game.advance(1 / 60, { point: [-0.05, -0.2], tapped: true }, 1.6);
     play(game, 3, {});
     expect(game.hero.speed).toBeCloseTo(0, 3);
   });

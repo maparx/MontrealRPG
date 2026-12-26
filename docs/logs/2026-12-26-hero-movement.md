@@ -14,7 +14,9 @@
 ## Checked
 
 - By test: speed, stopping, walls from every side, frame rates from 30 to 144, footprints, keys and stick.
-- In a browser: walking with the keyboard and by clicking. By eye: three moments of a run.
+- By test: a click stays a click on a slow computer, and the knight steps around a lamp straight ahead. The checks on
+  GitHub uncovered both faults.
+- In a browser: walking with the keyboard and the mouse. By eye: three moments of a run.
 
 ## Remaining
 
