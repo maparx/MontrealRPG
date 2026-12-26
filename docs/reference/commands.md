@@ -26,6 +26,7 @@ Run these in `game/`:
 | Build the website into `game/dist/` | `npm run build` |
 | Play the finished build | `npm run preview` |
 | Test the finished build and save `test-results/start.png` | `npm run test:browser` |
+| Accept how the finished build looks now | `npm run approve-pictures` |
 
 Run these in the main folder:
 
@@ -33,6 +34,10 @@ Run these in the main folder:
 | --- | --- |
 | Check documents, skills, data, code folders and asset licences | `python3 scripts/check_project.py` |
 | Test the project checker itself | `python3 -m unittest discover -s scripts` |
+
+The browser tests compare three views with the pictures in `game/browser-tests/approved/`. When a change is meant to
+look different, build, approve the pictures, look at them, and commit them. When it is not, a failed comparison is a
+bug: `game/test-results/` then holds the expected picture, the new one and their difference.
 
 GitHub runs every check on each pull request and keeps the build for 14 days.
 

@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
+
+/** Letters look different on every computer, so they stay out of the approved pictures. */
+const hideControls = (page: Page) => page.addStyleTag({ content: "#controls { display: none }" });
 
 test("the speed test measures both qualities", async ({ page }) => {
   test.setTimeout(300_000); // full-size pictures, drawn in software
@@ -11,19 +14,21 @@ test("the speed test measures both qualities", async ({ page }) => {
   await page.screenshot({ path: "test-results/speed-test.png", fullPage: true });
 });
 
-test("the gallery shows the model that its address names", async ({ page }) => {
+test("the gallery shows the model that its address names", { tag: "@picture" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 640, height: 400 });
   await page.goto("/gallery.html?time=5#knight");
   await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
   await expect(page.getByLabel("Model")).toHaveValue("knight");
   await expect(page.getByLabel("Animation")).toHaveValue("idle");
-  await page.screenshot({ path: "test-results/gallery.png" });
   expect(errors).toEqual([]);
+  await hideControls(page);
+  await expect(page).toHaveScreenshot("knight.png");
 });
 
 // So much ground is in view here that the engine cannot keep all of it. It used to paint while it was drawing.
-test("a building seen from afar draws without errors", async ({ page }) => {
+test("a building seen from afar draws without errors", { tag: "@picture" }, async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (message) => {
     if (message.text().includes("INVALID_OPERATION")) problems.push(message.text());
@@ -32,4 +37,6 @@ test("a building seen from afar draws without errors", async ({ page }) => {
   await page.goto("/gallery.html?time=5#corner-house");
   await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 60_000 });
   expect(problems).toEqual([]);
+  await hideControls(page);
+  await expect(page).toHaveScreenshot("corner-house.png");
 });

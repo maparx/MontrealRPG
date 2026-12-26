@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "test:browser": "playwright test --trace off"
+    "test:browser": "playwright test --trace off",
+    "approve-pictures": "playwright test --trace off --grep @picture --update-snapshots=all"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

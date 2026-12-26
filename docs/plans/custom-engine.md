@@ -45,7 +45,7 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 - [x] Import one textured, animated figure from a model file, and prove Git LFS with it
 - [x] Add a gallery page that shows every model under the same light
 - [x] Check draw calls and download size automatically
-- [ ] Compare pictures with approved ones automatically
+- [x] Compare pictures with approved ones automatically
 - [x] Add a speed test page with a fixed resolution
 
 **Exit criteria**

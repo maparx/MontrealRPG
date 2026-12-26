@@ -15,7 +15,9 @@ If `game/node_modules` is missing, run `npm ci` in `game/`.
    browser can show goes in `game/browser-tests/`.
 5. For a visible change, look at `game/test-results/start.png` yourself. Check scale, lighting, overlap and readable
    text. For another view, save a picture from a browser test.
-6. Compare the result with the acceptance criteria in the design document or plan, one by one.
+6. If a picture differs from the approved one, find out why. Only when the change is meant to look different, run
+   `npm run approve-pictures`, look at each new picture, and mention it in the pull request.
+7. Compare the result with the acceptance criteria in the design document or plan, one by one.
 
 Cloud workspaces draw in software. If the browser is missing, run `npx playwright install chromium` in `game/`.
 
