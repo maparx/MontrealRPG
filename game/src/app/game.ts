@@ -1,10 +1,15 @@
-import type { Motion } from "../core/animation.ts";
+import { project } from "../core/matrix.ts";
+import { type Random, seededRandom } from "../core/random.ts";
+import type { Actor } from "../engine/figure-field.ts";
 import type { Footprint } from "../engine/footprints.ts";
 import type { Camera } from "../engine/look.ts";
 import type { Moment } from "../engine/renderer.ts";
 import { createView, pointOnGround } from "../engine/view.ts";
-import { type Hero, type HeroNumbers, type Wish, stepHero } from "../rules/hero.ts";
+import {
+  type Enemy, type Fight, type FightEvent, type FightNumbers, type Fighter, type HeroWish, startFight, stepFight,
+} from "../rules/fight.ts";
 import type { Obstacles, Spot } from "../rules/obstacles.ts";
+import { type Look, animate } from "./animate.ts";
 import type { Held } from "./controls.ts";
 
 const STEP = 1 / 60; // seconds. The rules always move on by this much, so they do not depend on the frame rate
@@ -12,122 +17,253 @@ const LONGEST_FRAME = 0.1; // seconds. A slower computer sees the game slow down
 const FOLLOW = 7; // how quickly the camera catches up, per second
 const CLOSE = 0.1; // metres from a goal that count as there
 const FILL = 45; // seconds until a footprint has filled with snow
-const MOST_PRINTS = 400;
+const MOST_PRINTS = 1000;
+const CHEST = 0.7; // metres above the ground. The player points at the body, not at the feet
+const NEAR_POINTER = 0.9; // metres from the pointer to an enemy that it still picks
+const FREEZE = 0.05; // seconds that everything stops when the hero hits, so that the hit feels heavy
+const SHAKE = 0.09; // metres that the camera moves at first after a hit
+const SHAKE_TIME = 0.22; // seconds
+const FLASH = 0.14; // seconds that a figure lights up when it is hit
+const SHOW_HEALTH = 4; // seconds that an enemy shows its health after a hit
+const REMEMBER = 0.25; // seconds that a press of the strike button counts, so one near the end of a strike is not lost
+const SINK_AFTER = 4; // seconds until a body starts to sink into the ground
 
-/** The running animation and what belongs to it. */
-export interface Stride {
-  readonly figure: string;
-  /** Seconds. */
-  readonly length: number;
-  /** Metres per second at which the feet do not slide. */
-  readonly speed: number;
-  readonly steps: readonly { readonly time: number; readonly side: number }[];
-  /** Metres. */
-  readonly foot: { readonly length: number; readonly width: number };
-  /** The sound of each step. */
-  readonly sound: string;
+/** Where everyone starts. */
+export interface FightPlace {
+  readonly at: Spot;
+  readonly turn: number;
+  readonly enemies: readonly Spot[];
+  readonly obstacles: Obstacles;
+}
+
+export interface GameSound {
+  readonly name: "step" | "swing" | "hit" | "hurt" | "fall";
+  readonly at: Spot;
+}
+
+/** A health bar over an enemy. */
+export interface EnemyHealth {
+  readonly id: string;
+  /** From 0 to 1. */
+  readonly health: number;
+  /** The point of the picture, from -1 to 1 to the right and up. */
+  readonly point: Spot;
 }
 
 interface Print extends Omit<Footprint, "depth"> {
   readonly made: number;
 }
 
-/** Runs the rules, and turns the hero into a figure, footprints and a camera. */
+/** Runs the rules, and turns the fight into figures, footprints, sounds, health bars and a camera. */
 export class Game {
-  private readonly obstacles: Obstacles;
-  private readonly numbers: HeroNumbers;
-  readonly stride: Stride;
+  private readonly place: FightPlace;
+  private readonly numbers: FightNumbers;
+  private readonly looks: { readonly hero: Look; readonly enemy: Look };
   private readonly view: Camera;
-  private before: Hero;
-  private now: Hero;
+  private readonly random: Random;
+  private before: Fight;
+  private now: Fight;
   private left = 0;
   private time = 0;
+  private frozen = 0;
+  private shaken = Infinity;
+  private quiet = 0;
   private goal: Spot | undefined;
-  private keepGoal = false;
+  private target: string | undefined;
+  private pressing = false;
+  private strikeWanted = 0;
+  /** The press began on an enemy, so holding it keeps striking and never walks off. */
+  private aiming = false;
+  private keep = false;
   private stuck = 0;
   private middle: Spot;
   private readonly prints: Print[] = [];
 
-  constructor(start: Pick<Hero, "at" | "turn">, obstacles: Obstacles, numbers: HeroNumbers, stride: Stride, view: Camera) {
-    this.now = this.before = { ...start, speed: 0, walked: 0 };
-    this.middle = start.at;
-    this.obstacles = obstacles;
+  constructor(place: FightPlace, numbers: FightNumbers, looks: { hero: Look; enemy: Look }, view: Camera, seed = 1) {
+    this.place = place;
     this.numbers = numbers;
-    this.stride = stride;
+    this.looks = looks;
     this.view = view;
+    this.random = seededRandom(seed);
+    this.now = this.before = startFight(place.at, place.turn, place.enemies, numbers);
+    this.middle = place.at;
   }
 
   /** Where the hero is drawn: between the last two steps of the rules, so it moves evenly at any frame rate. */
-  get hero(): Hero {
-    const { before, now } = this, share = this.left / STEP;
-    const mix = (a: number, b: number) => a + (b - a) * share;
-    return {
-      at: [mix(before.at[0], now.at[0]), mix(before.at[1], now.at[1])], turn: mix(before.turn, now.turn),
-      speed: mix(before.speed, now.speed), walked: mix(before.walked, now.walked),
-    };
+  get hero(): Fighter {
+    return this.between(this.before.hero, this.now.hero);
+  }
+
+  /** From 0 to 1. */
+  get heroHealth(): number {
+    return this.now.hero.health / this.numbers.hero.health;
+  }
+
+  get enemiesLeft(): number {
+    return this.now.enemies.filter(({ health }) => health > 0).length;
   }
 
   get camera(): Camera {
-    return { ...this.view, target: [...this.middle, this.view.target[2]] };
+    const [x, y] = this.middle, strength = SHAKE * Math.max(1 - this.shaken / SHAKE_TIME, 0) ** 2;
+    const height = this.view.target[2];
+    if (strength === 0) return { ...this.view, target: [x, y, height] };
+    const shift = (speed: number) => Math.sin(this.shaken * speed) * strength;
+    return { ...this.view, target: [x + shift(95), y + shift(-80), height + shift(110)] };
   }
 
-  /** Moves the game on. `aspect` is the width of the picture divided by its height. Returns where feet came down. */
-  advance(seconds: number, held: Held, aspect: number): readonly Spot[] {
-    const passed = Math.min(seconds, LONGEST_FRAME), wish = this.readWish(held, passed, aspect), feet: Spot[] = [];
-    for (this.left += passed; this.left >= STEP; this.left -= STEP) {
+  /** Moves the game on. `aspect` is the width of the picture divided by its height. Returns what can be heard. */
+  advance(seconds: number, held: Held, aspect: number): readonly GameSound[] {
+    const passed = Math.min(seconds, LONGEST_FRAME), wish = this.readWish(held, passed, aspect);
+    const sounds: GameSound[] = [];
+    if (held.strike) this.strikeWanted = REMEMBER;
+    this.shaken += passed;
+    const waits = Math.min(this.frozen, passed);
+    this.frozen -= waits;
+    for (this.left += passed - waits; this.left >= STEP; this.left -= STEP) {
       this.before = this.now;
-      this.now = stepHero(this.now, wish, STEP, this.obstacles, this.numbers);
+      const { fight, events } = stepFight(
+        this.now, { ...wish, strike: this.strikeWanted > 0 }, STEP, this.place.obstacles, this.numbers, this.random,
+      );
+      this.strikeWanted -= STEP;
+      this.now = fight;
       this.time += STEP;
-      feet.push(...this.leavePrints());
+      for (const event of events) {
+        const sound = this.react(event);
+        // One strike that hits a whole crowd is not louder than one that hits a single enemy.
+        if (!sounds.some(({ name }) => name === sound.name)) sounds.push(sound);
+      }
+      this.leavePrints(sounds);
+      this.startAgain();
     }
     const { at } = this.hero, share = 1 - Math.exp(-FOLLOW * passed);
     this.middle = [this.middle[0] + (at[0] - this.middle[0]) * share, this.middle[1] + (at[1] - this.middle[1]) * share];
-    return feet;
+    return sounds;
   }
 
   /** What to draw. `time` drives the idle animation. */
   moment(time: number): Moment {
-    const { stride, numbers, hero: { at, turn, speed, walked } } = this;
-    const run = Math.min(speed / (numbers.speed * 0.6), 1);
-    const motions: Motion[] = [
-      { clip: "idle", time, weight: 1 - run }, { clip: "run", time: walked / stride.speed, weight: run },
-    ];
+    const { hero, enemy } = this.looks, { numbers } = this;
+    const draw = (fighter: Fighter, { speed, strike }: FightNumbers["hero"], look: Look, offset: number): Actor => {
+      const { id, at, turn, hurt = Infinity, fallen = 0 } = fighter;
+      return {
+        id, figure: look.figure, at, turn, motions: animate(fighter, speed, strike, look, time + offset),
+        flash: Math.max(1 - hurt / FLASH, 0), sunk: Math.max(fallen - SINK_AFTER, 0) * 0.3,
+      };
+    };
     return {
-      actors: [{ id: "hero", figure: stride.figure, at, turn, motions: motions.filter(({ weight }) => weight > 0) }],
+      actors: [
+        { ...draw(this.hero, numbers.hero, hero, 0), sunk: 0 },
+        ...this.enemies().map((other, i) => draw(other, numbers.enemy, enemy, i * 0.37)),
+      ],
       footprints: this.prints.map(({ made, ...print }) => ({ ...print, depth: Math.max(1 - (this.time - made) / FILL, 0) })),
     };
   }
 
-  /** Keys and sticks steer directly. A press on the ground sets a goal, which stays after a tap. */
-  private readWish({ direction, point, tapped }: Held, passed: number, aspect: number): Wish {
-    if (direction) {
-      this.goal = undefined;
-      const { yaw } = this.view, [x, y] = direction;
-      return { direction: [-Math.sin(yaw) * x - Math.cos(yaw) * y, Math.cos(yaw) * x - Math.sin(yaw) * y] };
+  /** Enemies that were hit a short while ago show their health. */
+  enemyHealth(aspect: number): EnemyHealth[] {
+    const { matrix } = createView(this.camera, aspect);
+    return this.enemies().filter(({ health, hurt = Infinity }) => health > 0 && hurt < SHOW_HEALTH)
+      .map(({ id, health, at }) => {
+        const [x, y] = project(matrix, [at[0], at[1], 1.9]);
+        return { id, health: health / this.numbers.enemy.health, point: [x, y] };
+      });
+  }
+
+  private enemies(): Enemy[] {
+    return this.now.enemies.map((enemy) => this.between(this.before.enemies.find(({ id }) => id === enemy.id) ?? enemy, enemy));
+  }
+
+  private between<T extends Fighter>(before: T, now: T): T {
+    const share = this.left / STEP, mix = (a: number, b: number) => a + (b - a) * share;
+    return {
+      ...now, at: [mix(before.at[0], now.at[0]), mix(before.at[1], now.at[1])], turn: mix(before.turn, now.turn),
+      speed: mix(before.speed, now.speed), walked: mix(before.walked, now.walked),
+    };
+  }
+
+  private react({ kind, id, at }: FightEvent): GameSound {
+    const isHero = id === "hero";
+    // A tap on an enemy is worth one strike.
+    if (kind === "swing" && isHero) {
+      this.strikeWanted = 0;
+      if (!this.pressing) this.target = undefined;
     }
-    if (point) {
-      this.goal = pointOnGround(createView(this.camera, aspect), point) ?? this.goal;
-      this.keepGoal = tapped ?? false;
-      this.stuck = 0;
-    } else if (!this.keepGoal) this.goal = undefined;
+    if (kind === "hit") {
+      this.shaken = 0;
+      if (!isHero) this.frozen = FREEZE;
+    }
+    return { name: kind === "hit" && isHero ? "hurt" : kind, at };
+  }
+
+  private startAgain(): void {
+    const { place, numbers, now: { hero, enemies } } = this;
+    this.quiet = enemies.some(({ health }) => health > 0) || place.enemies.length === 0 ? 0 : this.quiet + STEP;
+    if ((hero.fallen ?? 0) > numbers.startsAgainAfter) {
+      this.now = this.before = startFight(place.at, place.turn, place.enemies, numbers);
+      this.middle = place.at;
+      this.goal = this.target = undefined;
+    } else if (this.quiet > numbers.nextGroupAfter) {
+      const next = startFight(hero.at, hero.turn, place.enemies, numbers);
+      this.now = { ...next, hero: { ...hero, health: numbers.hero.health } };
+      this.quiet = 0;
+    }
+  }
+
+  /** Keys and sticks steer directly. A press on an enemy strikes it, and a press on the ground sets a goal. */
+  private readWish({ direction, point, tapped }: Held, passed: number, aspect: number): HeroWish {
+    if (point) this.press(point, aspect, tapped ?? false);
+    else {
+      if (!this.keep) this.goal = this.target = undefined;
+      this.pressing = false;
+    }
+    if (direction) {
+      this.goal = this.target = undefined;
+      const { yaw } = this.view, [x, y] = direction;
+      const onMap: Spot = [-Math.sin(yaw) * x - Math.cos(yaw) * y, Math.cos(yaw) * x - Math.sin(yaw) * y];
+      return { direction: onMap };
+    }
+    if (this.target !== undefined) return { target: this.target };
     if (!this.goal) return {};
     // Give up on a goal behind something, and stop when there.
-    const [x, y] = this.now.at;
-    this.stuck = this.now.speed < this.numbers.speed * 0.2 ? this.stuck + passed : 0;
+    const { at: [x, y], speed, strike: striking } = this.now.hero;
+    this.stuck = speed < this.numbers.hero.speed * 0.2 && striking === undefined ? this.stuck + passed : 0;
     if (Math.hypot(this.goal[0] - x, this.goal[1] - y) < CLOSE || this.stuck > 0.3) this.goal = undefined;
     return this.goal ? { goal: this.goal } : {};
   }
 
-  private leavePrints(): Spot[] {
-    const { before, now, stride: { length, speed, steps, foot } } = this, feet: Spot[] = [];
-    const from = before.walked / speed, to = now.walked / speed;
-    for (const { time, side } of steps) {
-      if (Math.floor((to - time) / length) <= Math.floor((from - time) / length)) continue;
-      const at: Spot = [now.at[0] - Math.sin(now.turn) * side, now.at[1] + Math.cos(now.turn) * side];
-      this.prints.push({ at, turn: now.turn, size: [foot.length, foot.width], made: this.time });
-      feet.push(at);
-    }
+  private press(point: Spot, aspect: number, tapped: boolean): void {
+    const view = createView(this.camera, aspect), begins = !this.pressing;
+    this.pressing = !tapped;
+    this.keep = tapped;
+    this.stuck = 0;
+    if (begins) this.target = undefined;
+    const isAlive = this.now.enemies.some(({ id, health }) => id === this.target && health > 0);
+    if (begins || (this.aiming && !isAlive)) this.target = this.enemyAt(pointOnGround(view, point, CHEST));
+    if (begins) this.aiming = this.target !== undefined;
+    this.goal = this.aiming ? undefined : pointOnGround(view, point) ?? this.goal;
+  }
+
+  private enemyAt(spot: Spot | undefined): string | undefined {
+    if (!spot) return undefined;
+    const away = ({ at }: Enemy) => Math.hypot(at[0] - spot[0], at[1] - spot[1]);
+    return this.now.enemies.filter((enemy) => enemy.health > 0 && away(enemy) < NEAR_POINTER)
+      .sort((a, b) => away(a) - away(b))[0]?.id;
+  }
+
+  private leavePrints(sounds: GameSound[]): void {
+    const { before, now, looks } = this;
+    const walk = (from: Fighter | undefined, to: Fighter, { runLength, runSpeed, steps, foot }: Look) => {
+      if (!from || to.walked === from.walked) return;
+      for (const { time, side } of steps) {
+        const count = (walked: number) => Math.floor((walked / runSpeed - time) / runLength);
+        if (count(to.walked) <= count(from.walked)) continue;
+        const at: Spot = [to.at[0] - Math.sin(to.turn) * side, to.at[1] + Math.cos(to.turn) * side];
+        this.prints.push({ at, turn: to.turn, size: [foot.length, foot.width], made: this.time });
+        if (to.id === "hero") sounds.push({ name: "step", at }); // a crowd of steps would drown everything else
+      }
+    };
+    walk(before.hero, now.hero, looks.hero);
+    now.enemies.forEach((enemy) => walk(before.enemies.find(({ id }) => id === enemy.id), enemy, looks.enemy));
     while (this.prints.length > MOST_PRINTS || this.time - (this.prints[0]?.made ?? Infinity) > FILL) this.prints.shift();
-    return feet;
   }
 }

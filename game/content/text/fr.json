@@ -25,5 +25,7 @@
   "model": "Modèle",
   "animation": "Animation",
   "zoom": "Zoom",
-  "dragToTurn": "Faites glisser l’image pour tourner autour."
+  "dragToTurn": "Faites glisser l’image pour tourner autour.",
+  "health": "Santé",
+  "fallen": "Vous êtes à terre. Le combat recommence."
 }

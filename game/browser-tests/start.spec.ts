@@ -1,8 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 
 // Budgets from docs/plans/custom-engine.md.
 const MOST_DRAW_CALLS = 500;
 const MOST_FIRST_DOWNLOAD = 15_000_000;
+
+/**
+ * Without a graphics card, one picture can take seconds, and a fight needs dozens. Tests of the controls leave the
+ * drawing out. The tests with pictures cover it.
+ */
+const skipDrawing = (page: Page) => page.addInitScript(() => {
+  const nothing = () => undefined;
+  Object.assign(WebGL2RenderingContext.prototype, {
+    drawArrays: nothing, drawArraysInstanced: nothing, drawElements: nothing, drawElementsInstanced: nothing,
+  });
+});
 
 test("the game starts without errors, draws the street and stays within its budgets", { tag: "@picture" }, async ({ page }) => {
   const downloads: Promise<number>[] = [];
@@ -39,7 +50,8 @@ test("the game starts without errors, draws the street and stays within its budg
 
 test("the player can walk with the keyboard and the mouse", async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 180 });
-  await page.goto("/");
+  await skipDrawing(page);
+  await page.goto("/?peaceful");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-hero", /,/, { timeout: 60_000 });
   const path: string[] = [];
@@ -66,6 +78,22 @@ test("the player can walk with the keyboard and the mouse", async ({ page }, inf
     await info.attach("path", { body: path.join("\n") });
     console.log(`The hero went ${path.join(" ")}`);
   }
+});
+
+test("enemies come, and holding the strike key makes them fall", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 180 });
+  await skipDrawing(page);
+  await page.goto("/");
+  const view = page.locator("#view");
+  await expect(view).toHaveAttribute("data-enemies", "20", { timeout: 60_000 });
+  await expect(page.getByRole("progressbar", { name: "Health" })).toBeVisible();
+  await page.keyboard.down("Space");
+  await expect(page.locator(".enemy-health").first()).toBeVisible({ timeout: 60_000 });
+  await expect.poll(async () => Number(await view.getAttribute("data-enemies")), { timeout: 60_000 }).toBeLessThan(20);
+  await page.keyboard.up("Space");
+  expect(errors).toEqual([]);
 });
 
 test("the player can turn the sound on and off, and the game remembers it", async ({ page }) => {

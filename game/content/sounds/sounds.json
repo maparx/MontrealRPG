@@ -28,5 +28,27 @@
       { "source": "band noise", "pitch": [420, 1900], "sharpness": 1.6, "loudness": 2, "length": 0.3 },
       { "source": "sine", "pitch": [150, 80], "loudness": 0.25, "length": 0.2 }
     ]
+  },
+  "hit": {
+    "layers": [
+      { "source": "triangle", "pitch": [170, 60], "loudness": 0.39, "length": 0.14 },
+      { "source": "high noise", "pitch": [2400, 900], "loudness": 0.17, "length": 0.08 },
+      { "source": "band noise", "pitch": [900, 300], "sharpness": 1, "loudness": 0.66, "length": 0.12 }
+    ]
+  },
+  "hurt": {
+    "layers": [
+      { "source": "sine", "pitch": [130, 45], "loudness": 0.44, "length": 0.26 },
+      { "source": "low noise", "pitch": [700, 200], "loudness": 0.5, "length": 0.2 }
+    ]
+  },
+  "fall": {
+    "layers": [
+      { "source": "band noise", "pitch": [2100, 1300], "sharpness": 4, "loudness": 1.4, "length": 0.07 },
+      { "source": "band noise", "pitch": [1700, 1100], "sharpness": 4, "loudness": 1.4, "delay": 0.11, "length": 0.07 },
+      { "source": "band noise", "pitch": [2500, 1500], "sharpness": 4, "loudness": 1.1, "delay": 0.19, "length": 0.06 },
+      { "source": "band noise", "pitch": [1500, 900], "sharpness": 3, "loudness": 1.2, "delay": 0.31, "length": 0.1 },
+      { "source": "sine", "pitch": [95, 45], "loudness": 0.5, "delay": 0.28, "length": 0.22 }
+    ]
   }
 }

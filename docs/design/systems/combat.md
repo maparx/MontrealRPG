@@ -24,10 +24,12 @@ break up.
 
 ### Attacking
 
-- A click on an enemy runs to it and strikes. Space and the first gamepad button strike straight ahead.
+- A click on an enemy runs to it and strikes. Holding goes on until the enemy falls. Space and the
+  first gamepad button strike the nearest enemy within reach, or straight ahead.
 - A strike hits every enemy in a half circle in front of the hero, once.
 - The hero stands still during a strike. A new wish to move cuts off the part after the hit.
-- An enemy that is hit flashes, is pushed back and loses its own attack.
+- An enemy that is hit flashes and is pushed back. If its weapon is already raised, it stays and finishes its strike.
+  Otherwise a hero who keeps striking would never be in danger.
 
 ### Enemies
 
@@ -39,11 +41,12 @@ break up.
 
 - An enemy without health falls, and its body stays for a few seconds.
 - When the hero falls, the fight starts again after 3 seconds.
+- When all enemies have fallen, the hero heals and a new group comes after 5 seconds. This is only for the test fight.
 
 ## Numbers
 
-Files in `game/content/balance/`. The wanted result: an enemy falls after 3 strikes, and 20 enemies take about one
-minute. A hero who never moves away dies in about 13 seconds.
+Files in `game/content/balance/`. The wanted result: an enemy falls after 3 strikes, and a hero who only strikes loses
+to 20 enemies, and one who steps away from raised weapons wins. Simulated players without a pause need 20 to 25 seconds.
 
 | Value | Hero | Enemy |
 | --- | --- | --- |
@@ -55,7 +58,7 @@ minute. A hero who never moves away dies in about 13 seconds.
 | Pause between strikes | none | 2 to 3 s |
 | Push of a hit | none | 0.6 m |
 
-Worked example: 4 enemies attack at once. Each strikes about every 3.7 seconds, a strike of 1.2 seconds plus a pause of
+Worked example, for a hero who does nothing: 4 enemies attack at once. Each strikes about every 3.7 seconds, a strike of 1.2 seconds plus a pause of
 2.5. That is 4 x 7 / 3.7 = 7.6 damage each second, so 100 health lasts 13 seconds.
 
 ## Edge cases
@@ -67,18 +70,19 @@ Worked example: 4 enemies attack at once. Each strikes about every 3.7 seconds, 
 
 ## Controls, interface, sound and effects
 
-- Sounds: steps, swing, hit on armour, enemy falling, hero hurt.
-- A hit stops both figures for 0.05 seconds, throws sparks and shakes the camera a little.
+- Sounds: steps, swing, hit, enemy falling, hero hurt.
+- A hit by the hero stops everything for 0.05 seconds. Every hit shakes the camera a little.
 - A health bar for the hero, and a small one over an enemy that was hit.
 
 ## Acceptance criteria
 
 - [x] The hero reaches full speed within 0.12 seconds and never passes through an obstacle
 - [x] The hero covers the same distance at 30 and at 144 frames per second
-- [ ] One strike hits all enemies in front, each once, and none behind
-- [ ] An enemy falls after 3 strikes
-- [ ] The hero can leave the reach of an enemy after it raises its weapon, by running
-- [ ] No more than 4 enemies attack at once
+- [x] One strike hits all enemies in front, each once, and none behind
+- [x] An enemy falls after 3 strikes
+- [x] A hero who only strikes loses to 20 enemies, and one who steps away from raised weapons wins
+- [x] The hero can leave the reach of an enemy after it raises its weapon, by running
+- [x] No more than 4 enemies attack at once
 - [ ] With 20 enemies, the fight holds 60 frames per second at 1080p on Matth's computer
 - [ ] Matth finds that the hits feel good
 

@@ -25,5 +25,7 @@
   "model": "Model",
   "animation": "Animation",
   "zoom": "Zoom",
-  "dragToTurn": "Drag the picture to turn around it."
+  "dragToTurn": "Drag the picture to turn around it.",
+  "health": "Health",
+  "fallen": "You have fallen. The fight starts again."
 }

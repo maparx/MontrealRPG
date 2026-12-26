@@ -1,14 +1,20 @@
 import { describe, expect, test } from "vitest";
-import numbers from "../content/balance/hero.json";
+import fightFile from "../content/balance/fight.json";
 import obstacleSizes from "../content/models/obstacles.json";
 import streetCorner from "../content/places/street-corner.json";
-import { keyDirection, stickDirection } from "../src/app/controls.ts";
-import { Game, type Stride } from "../src/app/game.ts";
+import { type Held, keyDirection, stickDirection } from "../src/app/controls.ts";
+import { type Look, strikeTime } from "../src/app/animate.ts";
+import { Game } from "../src/app/game.ts";
+import { project } from "../src/core/matrix.ts";
 import { type PlaceFile, readGround } from "../src/core/place.ts";
 import { CELL } from "../src/core/units.ts";
 import type { Camera } from "../src/engine/look.ts";
-import { type Hero, type Wish, stepHero } from "../src/rules/hero.ts";
+import { createView } from "../src/engine/view.ts";
+import type { FightNumbers } from "../src/rules/fight.ts";
 import { type Obstacles, type Spot, slide } from "../src/rules/obstacles.ts";
+import { type Walker, type Wish, stepWalker } from "../src/rules/walker.ts";
+
+const fightNumbers = fightFile as unknown as FightNumbers, numbers = fightNumbers.hero;
 
 // An open square of 12 by 12 cells with a house of 2 by 2 in the middle, and a barrel.
 const file = {
@@ -16,9 +22,9 @@ const file = {
   models: [{ model: "house", at: [5 * CELL, 5 * CELL] }], scatter: { seed: 1, wildSurfaces: [], rules: [] },
 } as PlaceFile;
 const obstacles: Obstacles = { grid: readGround(file, () => [2, 2]), round: [{ at: [3, 10], radius: 0.4 }] };
-const start: Hero = { at: [3, 3], turn: 0, speed: 0, walked: 0 };
-const run = (hero: Hero, wish: Wish, seconds: number, step = 1 / 60) => {
-  for (let i = 0; i < Math.round(seconds / step); i++) hero = stepHero(hero, wish, step, obstacles, numbers);
+const start: Walker = { at: [3, 3], turn: 0, speed: 0, walked: 0 };
+const run = (hero: Walker, wish: Wish, seconds: number, step = 1 / 60) => {
+  for (let i = 0; i < Math.round(seconds / step); i++) hero = stepWalker(hero, wish, step, obstacles, numbers);
   return hero;
 };
 
@@ -95,15 +101,16 @@ describe("obstacles", () => {
     expect(y).toBeCloseTo(7.5, 3);
   });
 
-  test("the hero of the street corner starts on a free spot", () => {
+  test("everyone at the street corner starts on a free spot", () => {
     const place = streetCorner as unknown as PlaceFile, sizes: Readonly<Record<string, number>> = obstacleSizes;
     const houses: Record<string, [number, number]> = {
       "row-house": [6, 6], "corner-house": [7, 6], "end-house": [5, 6], "side-house": [6, 7],
     };
     const round = place.models.flatMap(({ model, at }) => (sizes[model] ? [{ at, radius: sizes[model] }] : []));
-    const at = streetCorner.hero.at as [number, number];
-    const free = slide({ grid: readGround(place, (model) => houses[model]), round }, at, [0, 0], numbers.radius);
-    expect(free).toEqual(at);
+    const grid = readGround(place, (model) => houses[model]);
+    for (const at of [streetCorner.hero.at, ...streetCorner.enemies.at] as [number, number][]) {
+      expect(slide({ grid, round }, at, [0, 0], fightNumbers.enemy.radius)).toEqual(at);
+    }
   });
 });
 
@@ -122,12 +129,14 @@ describe("controls", () => {
 });
 
 describe("the game", () => {
-  const stride: Stride = {
-    figure: "knight", length: 0.8, speed: 3.15, foot: { length: 0.3, width: 0.2 }, sound: "step",
-    steps: [{ time: 0.16, side: 0.1 }, { time: 0.56, side: -0.1 }],
+  const look: Look = {
+    figure: "knight", runLength: 0.8, runSpeed: 3.15, foot: { length: 0.3, width: 0.2 },
+    steps: [{ time: 0.16, side: 0.1 }, { time: 0.56, side: -0.1 }], strikeAt: 0.58, attackLength: 1.1, flinches: true,
   };
   const view: Camera = { target: [0, 0, 0.6], distance: 23, pitch: 0.93, yaw: Math.PI / 4, fieldOfView: 0.5 };
-  const create = () => new Game({ at: [3, 3], turn: 0 }, obstacles, numbers, stride, view);
+  const create = (at: Spot = [3, 3], enemies: readonly Spot[] = []) => new Game(
+    { at, turn: 0, enemies, obstacles }, fightNumbers, { hero: look, enemy: look }, view,
+  );
   const play = (game: Game, seconds: number, held: Parameters<Game["advance"]>[1], frame = 1 / 60) => {
     let feet = 0;
     for (let i = 0; i < Math.round(seconds / frame); i++) feet += game.advance(frame, held, 1.6).length;
@@ -168,7 +177,7 @@ describe("the game", () => {
   });
 
   test("gives up on a goal inside a house", () => {
-    const game = new Game({ at: [5.5, 7.5], turn: 0 }, obstacles, numbers, stride, view);
+    const game = create([5.5, 7.5]);
     game.advance(1 / 60, { point: [-0.05, -0.2], tapped: true }, 1.6);
     play(game, 3, {});
     expect(game.hero.speed).toBeCloseTo(0, 3);
@@ -181,5 +190,68 @@ describe("the game", () => {
     expect(footprints).toHaveLength(feet);
     const sides = footprints.map(({ at }) => Math.sign(at[1] - at[0]));
     for (let i = 1; i < sides.length; i++) expect(sides[i]).toBe(-sides[i - 1]!);
+  });
+
+  /** The point of the picture where the middle of an enemy is. */
+  const pointAt = (game: Game, [x, y]: Spot): Spot => {
+    const [right, up] = project(createView(game.camera, 1.6).matrix, [x, y, 0.7]);
+    return [right, up];
+  };
+
+  test("a tap on an enemy runs to it and strikes once, and holding goes on until it falls", () => {
+    const heard = (hold: boolean) => {
+      const game = create([3, 3], [[5.5, 3]]), names: string[] = [];
+      const point = pointAt(game, [5.5, 3]);
+      const listen = (held: Held) => names.push(...game.advance(1 / 60, held, 1.6).map(({ name }) => name));
+      listen(hold ? { point } : { point, tapped: true });
+      for (let i = 0; i < 150; i++) listen(hold ? { point } : {});
+      return names.filter((name) => name === "hit" || name === "fall");
+    };
+    expect(heard(false)).toEqual(["hit"]);
+    expect(heard(true)).toEqual(["hit", "hit", "hit", "fall"]);
+  });
+
+  test("one strike that hits three enemies sounds once", () => {
+    const game = create([3, 3], [[4.2, 3], [3.9, 3.9], [3.9, 2.1]]);
+    let hits = 0;
+    for (const held of [{ strike: true }, ...Array<Held>(20).fill({})]) {
+      hits += game.advance(1 / 60, held, 1.6).filter(({ name }) => name === "hit").length;
+    }
+    expect(hits).toBe(1);
+    expect(game.enemyHealth(1.6)).toHaveLength(3);
+  });
+
+  test("a short press of the strike button is never lost, at any frame rate", () => {
+    for (const rate of [20, 60, 240]) {
+      const game = create([3, 3], []);
+      const swings = [{ strike: true }, ...Array<Held>(rate).fill({})]
+        .flatMap((held) => game.advance(1 / rate, held, 1.6)).filter(({ name }) => name === "swing");
+      expect(swings).toHaveLength(1);
+    }
+  });
+
+  test("starts again after the hero falls, and sends a new group after all enemies have fallen", () => {
+    const crowd: Spot[] = [[4.5, 3], [3, 4.5], [4, 4], [1.5, 3]], beaten = create([3, 3], crowd);
+    let lowest = 1;
+    for (let i = 0; i < 60 * 60 && beaten.heroHealth > 0; i++) {
+      beaten.advance(1 / 60, {}, 1.6);
+      lowest = Math.min(lowest, beaten.heroHealth);
+    }
+    expect(lowest).toBe(0);
+    play(beaten, fightNumbers.startsAgainAfter + 0.1, {});
+    expect(beaten.heroHealth).toBe(1);
+    expect(beaten.hero.at).toEqual([3, 3]);
+
+    const winning = create([3, 3], [[4.5, 3]]);
+    play(winning, 3, { strike: true });
+    expect(winning.enemiesLeft).toBe(0);
+    play(winning, fightNumbers.nextGroupAfter, {});
+    expect(winning.enemiesLeft).toBe(1);
+  });
+
+  test("the sword touches the enemy in the animation at the moment that the rules count the hit", () => {
+    const { strike } = fightNumbers.hero;
+    expect(strikeTime(strike.hitsAfter, strike, look)).toBeCloseTo(look.strikeAt);
+    expect(strikeTime(strike.length, strike, look)).toBeCloseTo(look.attackLength);
   });
 });

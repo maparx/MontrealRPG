@@ -60,3 +60,56 @@ body {
 #sound[aria-pressed="false"] .waves {
   display: none;
 }
+
+#health {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#health progress {
+  position: absolute;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  width: min(320px, 55vw);
+  height: 14px;
+  transform: translateX(-50%);
+  appearance: none;
+  border: 1px solid #e8e4da60;
+  border-radius: 7px;
+  background: #0d1117b0;
+  overflow: hidden;
+}
+
+#health progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+#health progress::-webkit-progress-value {
+  background: #b3261e;
+}
+
+#health progress::-moz-progress-bar {
+  background: #b3261e;
+}
+
+#health p {
+  position: absolute;
+  top: 30%;
+  width: 100%;
+  margin: 0;
+  font-size: 1.6em;
+  text-align: center;
+  text-shadow: 0 2px 8px #000;
+}
+
+.enemy-health {
+  position: absolute;
+  top: -3px;
+  left: -22px;
+  width: 44px;
+  height: 5px;
+  border: 1px solid #0d1117;
+  background: linear-gradient(to right, #d9512c calc(var(--health) * 100%), #0d1117b0 0);
+}

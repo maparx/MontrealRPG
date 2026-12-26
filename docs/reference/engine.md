@@ -67,6 +67,9 @@ moves the rules on in steps of 1/60 second, and draws the hero between the last 
 depend on the frame rate. `models/obstacles.json` gives the radius in metres of things that stop a body, and houses block their
 ground squares.
 
+`src/rules/fight.ts` holds the whole fight and reports each swing, hit and fall. `src/app/animate.ts` turns a fighter into
+animations, so that the weapon arrives when the rules count the hit. Add `?peaceful` to the address to walk without enemies.
+
 Still frames and the speed test show a figure that follows from the time instead, so they always repeat.
 
 ## Sound

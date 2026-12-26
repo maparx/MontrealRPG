@@ -1,4 +1,4 @@
-import heroNumbers from "../../content/balance/hero.json";
+import fightNumbers from "../../content/balance/fight.json";
 import surfaces from "../../content/ground/surfaces.json";
 import lamps from "../../content/looks/lamps.json";
 import winterDay from "../../content/looks/winter-day.json";
@@ -14,8 +14,10 @@ import type { FigureSource } from "../engine/figure-field.ts";
 import type { Camera, Detail } from "../engine/look.ts";
 import { type FrameReport, type Place, Renderer } from "../engine/renderer.ts";
 import type { SteadySound } from "../engine/sound-player.ts";
+import type { FightNumbers } from "../rules/fight.ts";
 import type { Obstacles } from "../rules/obstacles.ts";
-import { Game, type Stride } from "./game.ts";
+import type { Look } from "./animate.ts";
+import { type FightPlace, Game } from "./game.ts";
 import { type Gait, type StandIn, moveStandIn, standInFootprints } from "./stand-in.ts";
 
 export const CAMERA: Camera = {
@@ -66,15 +68,14 @@ export interface Street {
    */
   draw(time: number, width: number, height: number): FrameReport;
   /** Starts a game with the hero on their first spot. */
-  startGame(): Game;
+  startGame(withEnemies: boolean): Game;
 }
 
 export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail): Street {
   const place = preparePlace(models, streetCorner as unknown as PlaceFile);
   const renderer = new Renderer(canvas, models.pack, place, detail);
   const standIns = (streetCorner.standIns as unknown as StandIn[]).map((standIn) => {
-    const name = standIn.figure as keyof typeof figures;
-    const { attack, walk } = models.figures[name]!.figure.clips, { foot, clips } = figures[name];
+    const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.knight;
     const { speed: walkSpeed, steps } = clips.walk;
     const gait: Gait = {
       attackLength: clipLength(attack!), walkLength: clipLength(walk!), walkSpeed, steps, foot,
@@ -91,13 +92,20 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
       };
       return renderer.draw(CAMERA, moment, time, width, height);
     },
-    startGame() {
-      const { figure, at, turn } = streetCorner.hero, name = figure as keyof typeof figures;
-      const { foot, clips: { run } } = figures[name];
-      const length = clipLength(models.figures[name]!.figure.clips["run"]!);
-      const stride: Stride = { figure, length, speed: run.speed, steps: run.steps, foot, sound: run.sound };
-      return new Game({ at: at as [number, number], turn }, findObstacles(place), heroNumbers, stride, CAMERA);
+    startGame(withEnemies) {
+      const { hero, enemies } = streetCorner;
+      const start = { at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place) };
+      const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
+      return new Game(start as unknown as FightPlace, fightNumbers as unknown as FightNumbers, looks, CAMERA);
     },
+  };
+}
+
+function findLook(models: Models, name: string): Look {
+  const { foot, clips: { run, attack } } = figures[name as keyof typeof figures], { clips } = models.figures[name]!.figure;
+  return {
+    figure: name, runLength: clipLength(clips["run"]!), runSpeed: run.speed, steps: run.steps, foot,
+    strikeAt: attack.strike, attackLength: clipLength(clips["attack"]!), flinches: "hurt" in clips,
   };
 }
 

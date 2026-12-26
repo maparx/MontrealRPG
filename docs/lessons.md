@@ -5,6 +5,8 @@ into a rule, a skill or an automatic check, then note that here.
 
 | Date | Area | What happened | Cause | Do this |
 | --- | --- | --- | --- | --- |
+| 2026-12-26 | Tests | The browser test of the fight ran out of time on GitHub | It needs about 31 frames, and GitHub draws one in seconds, because it has no graphics card | Tests of controls use `skipDrawing`. Only tests with pictures draw |
+| 2026-12-26 | Balance | The first fight passed all its tests, but standing still and striking won without a scratch | Every hit cancelled the enemy's attack, and no test asked how a whole fight ends | Let simulated players of different skill play a whole fight, and test who should win |
 | 2026-12-26 | Tests | A new test failed twice on GitHub and never here. The first fix was a guess and changed nothing | GitHub draws frames more slowly, which showed two faults of the game: a slow click counted as a hold, and a lamp straight ahead stopped the hero | Replay the rules without a screen and explain the exact numbers before changing a test. Let browser tests print what happened |
 | 2026-12-24 | Engine | A wide view of the ground repainted tiles while drawing and hung the page | Every test used the same camera, which never needed more tiles than the engine keeps | Look at a new engine part from near, far and low, not only from the camera of the game |
 | 2026-12-24 | Git LFS | The first upload of a model failed in a cloud workspace | Its network blocked `lfs.github.com`, which Git LFS uses besides GitHub itself | Allow that host in any new workspace before adding assets |

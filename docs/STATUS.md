@@ -18,18 +18,19 @@
 - Checks on every pull request for the game, its look compared with approved pictures, its draw calls and download
   size, code folders, documents and licences.
 - The player moves the knight with mouse, finger, keyboard or gamepad, and the camera follows.
-
-There are no enemies yet, and the player cannot attack.
+- A test fight: 20 skeletons attack in groups, at most 4 at once, and each falls after 3 strikes. It has health bars,
+  sounds for hits, and starts again after a defeat or a victory.
 
 ## Next
 
-1. Add attacks and enemies to the [test fight](design/systems/combat.md) (phase 3).
-2. Decide whether we keep this engine, once Matth has played the fight.
+1. Measure the [test fight](design/systems/combat.md) in the speed test, and find the slowest frames (phase 3).
+2. Add sparks to the hits and light more lamps (phase 3).
+3. Decide whether we keep this engine, once Matth has played the fight.
 
 ## Waiting on Matth
 
 - The results of the speed test on their computer.
-- Whether running feels right.
+- How the test fight feels: running, hits, difficulty and sounds.
 - The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
 - Where the art comes from, needed in phase 3.
 
