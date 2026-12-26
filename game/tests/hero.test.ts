@@ -211,6 +211,16 @@ describe("the game", () => {
     expect(heard(true)).toEqual(["hit", "hit", "hit", "fall"]);
   });
 
+  test("one strike that hits three enemies sounds once", () => {
+    const game = create([3, 3], [[4.2, 3], [3.9, 3.9], [3.9, 2.1]]);
+    let hits = 0;
+    for (const held of [{ strike: true }, ...Array<Held>(20).fill({})]) {
+      hits += game.advance(1 / 60, held, 1.6).filter(({ name }) => name === "hit").length;
+    }
+    expect(hits).toBe(1);
+    expect(game.enemyHealth(1.6)).toHaveLength(3);
+  });
+
   test("a short press of the strike button is never lost, at any frame rate", () => {
     for (const rate of [20, 60, 240]) {
       const game = create([3, 3], []);

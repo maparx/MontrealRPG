@@ -31,15 +31,15 @@
   },
   "hit": {
     "layers": [
-      { "source": "triangle", "pitch": [170, 60], "loudness": 0.7, "length": 0.14 },
-      { "source": "high noise", "pitch": [2400, 900], "loudness": 0.3, "length": 0.08 },
-      { "source": "band noise", "pitch": [900, 300], "sharpness": 1, "loudness": 1.2, "length": 0.12 }
+      { "source": "triangle", "pitch": [170, 60], "loudness": 0.39, "length": 0.14 },
+      { "source": "high noise", "pitch": [2400, 900], "loudness": 0.17, "length": 0.08 },
+      { "source": "band noise", "pitch": [900, 300], "sharpness": 1, "loudness": 0.66, "length": 0.12 }
     ]
   },
   "hurt": {
     "layers": [
-      { "source": "sine", "pitch": [130, 45], "loudness": 0.8, "length": 0.26 },
-      { "source": "low noise", "pitch": [700, 200], "loudness": 0.9, "length": 0.2 }
+      { "source": "sine", "pitch": [130, 45], "loudness": 0.44, "length": 0.26 },
+      { "source": "low noise", "pitch": [700, 200], "loudness": 0.5, "length": 0.2 }
     ]
   },
   "fall": {

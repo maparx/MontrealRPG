@@ -127,7 +127,11 @@ export class Game {
       this.strikeWanted -= STEP;
       this.now = fight;
       this.time += STEP;
-      for (const event of events) sounds.push(this.react(event));
+      for (const event of events) {
+        const sound = this.react(event);
+        // One strike that hits a whole crowd is not louder than one that hits a single enemy.
+        if (!sounds.some(({ name }) => name === sound.name)) sounds.push(sound);
+      }
       this.leavePrints(sounds);
       this.startAgain();
     }
