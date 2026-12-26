@@ -2,19 +2,20 @@ import { clamp } from "../core/numbers.ts";
 import type { GroundGrid, GroundSurface } from "../core/place.ts";
 import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import { type Program, Target, type Texture, createBuffer, createTexture, updateMipmaps } from "./gl.ts";
+import { TILE, type TilePlace, planTiles } from "./ground-tiles.ts";
 import type { Detail } from "./look.ts";
 import { GROUND_PATTERNS, HARD_EDGE, MAX_SURFACES, PAVEMENT, type Programs } from "./shaders.ts";
-import { type View, groundInView, isInView } from "./view.ts";
+import type { View } from "./view.ts";
 
-const TILE = 8; // Ground squares along each side of a painted tile.
 const MARGIN = 16; // Extra pixels around each tile, so neighbours blend without a seam.
-const OUTSIDE = 3; // Tiles painted past the edge of the map.
 const SPARE = 4; // Tiles kept free for things that stand outside the view.
 const HEIGHTS = 64; // Heights kept per side of a tile, for placing things on the ground.
 
 interface Tile {
   readonly target: Target;
+  /** The graphics card delivers these a few frames after painting. */
   readonly heights: Uint8Array;
+  delivery: { readonly buffer: WebGLBuffer; readonly ready: WebGLSync } | undefined;
   lastUsed: number;
 }
 
@@ -34,6 +35,7 @@ export class Ground {
   private readonly reader: WebGLFramebuffer;
   private readonly capacity: number;
   private uses = 0;
+  private painted = 0;
 
   constructor(
     gl: WebGL2RenderingContext, programs: Programs, noise: Texture, grid: GroundGrid,
@@ -64,30 +66,28 @@ export class Ground {
   }
 
   /**
-   * Paints any new tiles in view. When they do not all fit in memory, the ones farthest from the camera are left out,
-   * where haze hides the ground. This changes the drawing target, so call it before the frame starts.
+   * Makes sure that the tiles in view are painted. A tile takes long to paint, so in a frame with nothing else to
+   * paint, one tile that may soon come into view gets its turn. When the tiles do not all fit in memory, the ones
+   * farthest from the camera are left out, where haze hides the ground. This changes the drawing target, so call it
+   * before the frame starts.
    */
-  prepare(view: View): readonly (readonly [number, number])[] {
-    const { low, high } = groundInView(view);
-    const range = (axis: 0 | 1, size: number) => [
-      Math.max(Math.floor(low[axis] / CELL / TILE), -OUTSIDE),
-      Math.min(Math.floor(high[axis] / CELL / TILE), Math.ceil(size / TILE) + OUTSIDE - 1),
-    ] as const;
-    const [left, right] = range(0, this.grid.width), [bottom, top] = range(1, this.grid.depth);
-    const visible: { readonly tile: readonly [number, number]; readonly away: number }[] = [];
-    for (let y = bottom; y <= top; y++) for (let x = left; x <= right; x++) {
-      const middle = [(x + 0.5) * TILE * CELL, (y + 0.5) * TILE * CELL, 0] as const;
-      if (isInView(view.matrix, middle, TILE * CELL * 0.8)) {
-        visible.push({ tile: [x, y], away: Math.hypot(middle[0] - view.eye[0], middle[1] - view.eye[1]) });
+  prepare(view: View): readonly TilePlace[] {
+    const { visible, soon } = planTiles(view, this.grid, this.capacity - SPARE), before = this.painted;
+    for (const [x, y] of visible) this.tile(x, y);
+    for (const [x, y] of soon) {
+      if (this.painted > before && !this.tiles.has(`${x},${y}`)) continue;
+      this.tile(x, y); // also keeps a painted tile from being thrown away
+    }
+    for (const tile of this.tiles.values()) {
+      if (tile.delivery && this.gl.getSyncParameter(tile.delivery.ready, this.gl.SYNC_STATUS) === this.gl.SIGNALED) {
+        this.receiveHeights(tile);
       }
     }
-    const kept = visible.sort((a, b) => a.away - b.away).slice(0, this.capacity - SPARE).map(({ tile }) => tile);
-    for (const [x, y] of kept) this.tile(x, y);
-    return kept;
+    return visible;
   }
 
   /** Returns the number of draw calls. */
-  draw(program: Program, tiles: readonly (readonly [number, number])[]): number {
+  draw(program: Program, tiles: readonly TilePlace[]): number {
     const { gl } = this;
     const edge = MARGIN / this.size;
     program.texture("uNoise", this.noise.handle).set("uPainted", [edge, edge, 1 - 2 * edge, 1 - 2 * edge]);
@@ -107,13 +107,19 @@ export class Ground {
     // The middle and four points around it, so a joint between two stones does not matter.
     for (const [dx, dy] of [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]] as const) {
       const u = (x + dx) / CELL / TILE, v = (y + dy) / CELL / TILE;
-      const { heights } = this.tile(Math.floor(u), Math.floor(v));
+      const tile = this.tile(Math.floor(u), Math.floor(v)), { heights } = tile;
+      this.receiveHeights(tile); // waits only when something stands on a tile that was painted just now
       const edge = MARGIN / this.size;
       const pixel = (share: number) =>
         clamp(Math.floor((edge + (share - Math.floor(share)) * (1 - 2 * edge)) * HEIGHTS), 0, HEIGHTS - 1);
       sum += ((heights[(pixel(v) * HEIGHTS + pixel(u)) * 4 + 2]! / 255) * 64 - 16) / UNITS_PER_METRE;
     }
     return sum / 5;
+  }
+
+  /** How many tiles were painted so far. */
+  get paintedTiles(): number {
+    return this.painted;
   }
 
   private tile(x: number, y: number): Tile {
@@ -127,12 +133,14 @@ export class Ground {
   private takeOldTarget(): Target | undefined {
     if (this.tiles.size < this.capacity) return undefined;
     const [key, tile] = [...this.tiles].reduce((a, b) => (a[1].lastUsed < b[1].lastUsed ? a : b));
+    this.receiveHeights(tile);
     this.tiles.delete(key);
     return tile.target;
   }
 
   private paint(x: number, y: number, oldTarget: Target | undefined): Tile {
     const { gl, size } = this;
+    this.painted++;
     const target = oldTarget ?? new Target(gl, [
       createTexture(gl, size, size, "colour", { mipmaps: true }),
       createTexture(gl, size, size, "colour", { mipmaps: true }),
@@ -151,14 +159,31 @@ export class Ground {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     for (const texture of target.textures) updateMipmaps(gl, texture);
 
-    // Read a small copy of the heights back.
-    const heights = new Uint8Array(HEIGHTS * HEIGHTS * 4);
+    // Ask for a small copy of the heights. Waiting for it here would stop the game until the card has drawn everything.
+    const heights = new Uint8Array(HEIGHTS * HEIGHTS * 4), buffer = gl.createBuffer();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, heights.byteLength, gl.STREAM_READ);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.reader);
     gl.framebufferTexture2D(
       gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.textures[1]!.handle, Math.log2(size / HEIGHTS),
     );
-    gl.readPixels(0, 0, HEIGHTS, HEIGHTS, gl.RGBA, gl.UNSIGNED_BYTE, heights);
-    return { target, heights, lastUsed: 0 };
+    gl.readPixels(0, 0, HEIGHTS, HEIGHTS, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    const ready = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
+    gl.flush();
+    return { target, heights, delivery: { buffer, ready }, lastUsed: 0 };
+  }
+
+  /** Takes over the heights of a tile, and waits for them if they are not there yet. */
+  private receiveHeights(tile: Tile): void {
+    if (!tile.delivery) return;
+    const { gl } = this, { buffer, ready } = tile.delivery;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, tile.heights);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.deleteBuffer(buffer);
+    gl.deleteSync(ready);
+    tile.delivery = undefined;
   }
 }
 

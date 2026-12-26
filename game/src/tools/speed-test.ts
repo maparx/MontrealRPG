@@ -1,14 +1,16 @@
 import { type Smoothness, measureSmoothness, median } from "../core/frame-times.ts";
+import type { Held } from "../app/controls.ts";
 import { chooseLanguage, text } from "../app/text.ts";
 import { type Models, loadModels, openStreet } from "../app/street.ts";
 import { GraphicsUnavailableError } from "../engine/gl.ts";
 import { type Detail, HIGH_DETAIL, LOW_DETAIL } from "../engine/look.ts";
 
-// Measures how fast the street corner is drawn. Every device draws pictures of the same size, so results compare.
+// Measures how fast the street corner is drawn, once quiet and once during a fight with a moving camera. Every device draws pictures of the same size, so results compare.
 
 interface Level {
   readonly name: "computerQuality" | "phoneQuality";
   readonly detail: Detail;
+  readonly fight: boolean;
   readonly size: readonly [number, number];
   /** Frames per second, from the budgets in docs/plans/custom-engine.md. */
   readonly target: number;
@@ -16,16 +18,17 @@ interface Level {
 
 interface Result extends Smoothness {
   readonly level: Level;
+  /** Milliseconds. One frame in a hundred keeps the processor busy this long or longer, without the graphics card. */
+  readonly slowWork: number;
   /** Milliseconds to draw one frame when nothing else waits. */
   readonly drawTime: number;
   readonly drawCalls: number;
   readonly card: string;
 }
 
-const LEVELS: readonly Level[] = [
-  { name: "phoneQuality", detail: LOW_DETAIL, size: [1600, 900], target: 30 },
-  { name: "computerQuality", detail: HIGH_DETAIL, size: [1920, 1080], target: 60 },
-];
+const PHONE = { name: "phoneQuality", detail: LOW_DETAIL, size: [1600, 900], target: 30 } as const;
+const COMPUTER = { name: "computerQuality", detail: HIGH_DETAIL, size: [1920, 1080], target: 60 } as const;
+const LEVELS: readonly Level[] = [PHONE, COMPUTER].flatMap((level) => [{ ...level, fight: false }, { ...level, fight: true }]);
 const FIRST_MOMENT = 10; // seconds. The figure walks past the fire and has left prints
 const FEWEST_FRAMES = 3;
 
@@ -34,32 +37,53 @@ const say = (key: Parameters<typeof text>[1]) => text(language, key);
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const button = find<HTMLButtonElement>("#start"), copy = find<HTMLButtonElement>("#copy");
 const stage = find("#stage"), status = find("#status"), report = find("#report");
-// `?seconds=1` makes the test shorter, for automatic checks.
-const seconds = Number(new URLSearchParams(location.search).get("seconds") ?? 8);
+// `?quick` draws a few small pictures only, for automatic checks.
+const isQuick = new URLSearchParams(location.search).has("quick");
+const seconds = isQuick ? 0.1 : 8, scale = isQuick ? 0.2 : 1;
 
 class InterruptedError extends Error {}
 
 const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
 
+/** Runs in circles and strikes every two seconds, so that enemies follow from all sides and new ground comes into view. */
+function playAlone(time: number): Held {
+  const angle = time * 0.8;
+  return { direction: [Math.cos(angle), Math.sin(angle)], strike: time % 2 < 0.6 };
+}
+
 async function measure(models: Models, level: Level): Promise<Result> {
   const canvas = document.createElement("canvas");
   stage.replaceChildren(canvas);
-  const { renderer, draw } = openStreet(canvas, models, level.detail);
+  const { renderer, draw, startGame } = openStreet(canvas, models, level.detail);
+  const [width, height] = level.size.map((length) => Math.round(length * scale)) as [number, number];
+  const game = level.fight ? startGame(true) : undefined;
+  let played = 0;
+  /** Draws the next frame and returns its number of draw calls. `passed` is in seconds. */
+  const step = (passed: number): number => {
+    played += passed;
+    const time = FIRST_MOMENT + played;
+    if (!game) return draw(time, width, height).drawCalls;
+    game.advance(passed, playAlone(played), width / height);
+    return renderer.draw(game.camera, game.moment(time), time, width, height).drawCalls;
+  };
   try {
     const frames = async (length: number) => {
-      const times: number[] = [], start = await nextFrame();
-      let before = start, drawCalls = 0;
+      const times: number[] = [], work: number[] = [], start = await nextFrame();
+      let before = start, drawCalls = 0, passed = 0;
       while (before - start < length * 1000 || times.length < FEWEST_FRAMES) {
-        drawCalls = draw(FIRST_MOMENT + (before - start) / 1000, ...level.size).drawCalls;
+        const begin = performance.now();
+        drawCalls = step(passed);
+        work.push(performance.now() - begin);
         const now = await nextFrame();
         if (document.hidden) throw new InterruptedError();
         times.push(now - before);
+        passed = (now - before) / 1000;
         before = now;
       }
-      return { times, drawCalls };
+      return { times, work, drawCalls };
     };
     await frames(seconds / 4); // the first frames prepare the ground and are slower
-    const { times, drawCalls } = await frames(seconds);
+    const { times, work, drawCalls } = await frames(seconds);
 
     // The screen limits the frame rate. To see how much room is left, time single frames from start to finish.
     const drawTimes: number[] = [], start = performance.now();
@@ -68,29 +92,33 @@ async function measure(models: Models, level: Level): Promise<Result> {
       if (document.hidden) throw new InterruptedError();
       renderer.finish();
       const begin = performance.now();
-      draw(FIRST_MOMENT + (begin - start) / 1000, ...level.size);
+      step(1 / 60);
       renderer.finish();
       drawTimes.push(performance.now() - begin);
     }
-    return { level, ...measureSmoothness(times), drawTime: median(drawTimes), drawCalls, card: renderer.card };
+    return {
+      level, ...measureSmoothness(times), slowWork: measureSmoothness(work).slowFrame, drawTime: median(drawTimes),
+      drawCalls, card: renderer.card,
+    };
   } finally {
     renderer.release();
   }
 }
 
-function describe({ level, framesPerSecond, slowFrame, drawTime, drawCalls }: Result): readonly (readonly [string, string])[] {
+function describe({ level, framesPerSecond, slowFrame, slowWork, drawTime, drawCalls }: Result): readonly (readonly [string, string])[] {
   const number = (value: number, digits: number) =>
     value.toLocaleString(language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return [
     [say("framesPerSecond"), `${number(framesPerSecond, 0)} (${say("target")} ${level.target})`],
     [say("slowFrame"), `${number(slowFrame, 1)} ms`],
+    [say("slowWork"), `${number(slowWork, 1)} ms`],
     [say("drawTime"), `${number(drawTime, 1)} ms`],
     [say("drawCalls"), number(drawCalls, 0)],
   ];
 }
 
 function show(results: readonly Result[]): void {
-  const heading = ({ level }: Result) => `${say(level.name)}, ${level.size.join(" × ")}`;
+  const heading = ({ level }: Result) => `${say(level.name)}, ${say(level.fight ? "withFight" : "withoutFight")}, ${level.size.join(" × ")}`;
   report.replaceChildren(...results.map((result) => {
     const section = document.createElement("section"), title = document.createElement("h2");
     const list = document.createElement("dl");

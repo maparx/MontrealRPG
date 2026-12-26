@@ -3,13 +3,12 @@ import { type Page, expect, test } from "@playwright/test";
 /** Letters look different on every computer, so they stay out of the approved pictures. */
 const hideControls = (page: Page) => page.addStyleTag({ content: "#controls { display: none }" });
 
-test("the speed test measures both qualities", async ({ page }) => {
-  test.setTimeout(300_000); // full-size pictures, drawn in software
-  await page.goto("/speed-test.html?seconds=0.1");
+test("the speed test measures both qualities, with and without a fight", async ({ page }) => {
+  await page.goto("/speed-test.html?quick");
   await page.getByRole("button", { name: "Start the test" }).click();
-  await expect(page.getByRole("status")).toHaveText("Finished", { timeout: 280_000 });
-  await expect(page.getByRole("heading", { name: "Phone quality, 1600 × 900" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Computer quality, 1920 × 1080" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Finished", { timeout: 110_000 });
+  await expect(page.getByRole("heading", { name: "Phone quality, quiet street, 1600 × 900" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Computer quality, fight, 1920 × 1080" })).toBeVisible();
   await expect(page.getByText(/^Graphics card: ./)).toBeVisible();
   await page.screenshot({ path: "test-results/speed-test.png", fullPage: true });
 });
