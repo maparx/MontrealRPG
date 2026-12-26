@@ -6,12 +6,15 @@ export interface Held {
   readonly point?: readonly [number, number];
   /** The mouse or finger was let go right after it was pressed. This shows once, together with the point. */
   readonly tapped?: boolean;
+  /** The button or key for striking. */
+  readonly strike?: boolean;
 }
 
 const KEYS: Readonly<Record<string, readonly [number, number]>> = {
   KeyW: [0, 1], KeyA: [-1, 0], KeyS: [0, -1], KeyD: [1, 0],
   ArrowUp: [0, 1], ArrowLeft: [-1, 0], ArrowDown: [0, -1], ArrowRight: [1, 0],
 };
+const STRIKE = "Space";
 const TAP = 250; // milliseconds. A longer press is a hold
 const DEAD_ZONE = 0.2; // how far a stick can rest from its middle
 
@@ -42,6 +45,8 @@ export class Controls {
   private pointer: number | undefined;
   private pressedAt = 0;
   private tapped = false;
+  /** Remembers a key press that ended before the next frame. */
+  private struck = false;
 
   constructor(canvas: HTMLCanvasElement) {
     const place = ({ clientX, clientY }: PointerEvent) => {
@@ -70,7 +75,10 @@ export class Controls {
     });
     // Physical places of keys, so that they also fit French keyboards.
     addEventListener("keydown", ({ code, ctrlKey, altKey, metaKey }) => {
-      if (code in KEYS && !ctrlKey && !altKey && !metaKey) this.down.add(code);
+      if ((code in KEYS || code === STRIKE) && !ctrlKey && !altKey && !metaKey) {
+        this.down.add(code);
+        if (code === STRIKE) this.struck = true;
+      }
     });
     addEventListener("keyup", ({ code }) => this.down.delete(code));
     addEventListener("blur", () => {
@@ -81,13 +89,14 @@ export class Controls {
 
   /** A short click counts once, even when it began and ended between two frames. */
   read(): Held {
-    const { point, tapped } = this;
+    const { point, tapped } = this, strike = this.struck || this.down.has(STRIKE) || readButton();
+    this.struck = false;
     if (this.pointer === undefined) {
       this.point = undefined;
       this.tapped = false;
     }
     const direction = keyDirection(this.down) ?? readStick();
-    return { ...(direction && { direction }), ...(point && { point, tapped }) };
+    return { ...(direction && { direction }), ...(point && { point, tapped }), ...(strike && { strike }) };
   }
 }
 
@@ -97,4 +106,8 @@ function readStick(): readonly [number, number] | undefined {
     if (direction) return direction;
   }
   return undefined;
+}
+
+function readButton(): boolean {
+  return navigator.getGamepads().some((pad) => pad?.buttons[0]?.pressed);
 }

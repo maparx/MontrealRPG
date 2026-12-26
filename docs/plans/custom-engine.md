@@ -61,7 +61,8 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 The [design of the fight](../design/systems/combat.md) holds the rules and numbers.
 
 - [x] Movement with mouse, finger, keyboard and gamepad, with a camera that follows
-- [ ] Attacks, enemy behaviour, hit effects and sound, with the rules tested without a screen
+- [x] Attacks, enemy behaviour and sound, with the rules tested without a screen
+- [ ] Sparks and other hit effects
 - [ ] Find the cause of the slowest frames, which the speed test measured on a phone
 - [ ] Light a scene with more than 20 lamps, and let chosen lamps cast shadows
 - [ ] Set the art source and the download limit for a district

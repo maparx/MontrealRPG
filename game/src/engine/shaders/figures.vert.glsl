@@ -6,10 +6,12 @@ layout(location = 3) in uvec4 aBones;
 layout(location = 4) in vec4 aWeights;
 layout(location = 5) in vec4 aPlace; // metres, then the turn
 layout(location = 6) in float aRow; // the row of uPoses that holds this copy's bones
+layout(location = 7) in float aFlash;
 uniform mat4 uView;
 uniform sampler2D uPoses; // three pixels per bone
 out vec3 vWorld, vNormal;
 out vec2 vPictureAt;
+flat out float vFlash;
 
 mat3x4 bone(uint number) {
   ivec2 at = ivec2(int(number) * 3, int(aRow));
@@ -29,5 +31,6 @@ void main() {
   vWorld = turn(vec4(aPoint, 1.0) * pose) + aPlace.xyz;
   vNormal = turn(vec4(aNormal, 0.0) * pose);
   vPictureAt = aPictureAt;
+  vFlash = aFlash;
   gl_Position = uView * vec4(vWorld, 1.0);
 }

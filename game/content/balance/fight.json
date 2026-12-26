@@ -1,0 +1,27 @@
+{
+  "hero": {
+    "speed": 4,
+    "startTime": 0.12,
+    "turnSpeed": 14,
+    "radius": 0.32,
+    "health": 100,
+    "strike": { "damage": [10, 12], "length": 0.55, "hitsAfter": 0.22, "reach": 1.7, "angle": 180 }
+  },
+  "enemy": {
+    "speed": 3,
+    "startTime": 0.2,
+    "turnSpeed": 9,
+    "radius": 0.34,
+    "health": 30,
+    "strike": { "damage": [6, 8], "length": 1.2, "hitsAfter": 0.6, "reach": 1.3, "angle": 90 },
+    "pause": [2, 3],
+    "notices": 9,
+    "waitsAt": 3,
+    "push": 0.6,
+    "hurtTime": 0.4
+  },
+  "attackersAtOnce": 4,
+  "bodyStays": 6,
+  "startsAgainAfter": 3,
+  "nextGroupAfter": 5
+}

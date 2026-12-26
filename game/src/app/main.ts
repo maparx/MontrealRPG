@@ -5,6 +5,7 @@ import { GraphicsUnavailableError } from "../engine/gl.ts";
 import { HIGH_DETAIL, LOW_DETAIL } from "../engine/look.ts";
 import { SoundPlayer } from "../engine/sound-player.ts";
 import { Controls } from "./controls.ts";
+import { HealthBars } from "./health-bars.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
 import { CAMERA, type Models, loadModels, openStreet, pictureSize } from "./street.ts";
 import { chooseLanguage, text } from "./text.ts";
@@ -17,7 +18,6 @@ const soundButton = document.querySelector<HTMLButtonElement>("#sound")!;
 const message = document.querySelector<HTMLElement>("#message")!;
 const isPhone = matchMedia("(pointer: coarse)").matches;
 
-
 function showMessage(key: "graphicsUnavailable" | "loadingFailed"): void {
   canvas.hidden = true;
   message.textContent = text(language, key);
@@ -28,24 +28,28 @@ function start(models: Models): void {
   const detail = isPhone ? LOW_DETAIL : HIGH_DETAIL;
   const street = openStreet(canvas, models, detail);
   // `?time=5` shows one still frame, so that tests and comparisons always get the same picture.
-  const stillTime = new URLSearchParams(location.search).get("time");
+  const options = new URLSearchParams(location.search), stillTime = options.get("time");
   if (stillTime !== null) {
     const { drawCalls } = street.draw(Number(stillTime), ...pictureSize(canvas, detail));
     canvas.dataset.drawCalls = String(drawCalls);
     return;
   }
-  const game = street.startGame(), controls = new Controls(canvas);
+  // `?peaceful` leaves the enemies out, to look around or to test walking alone.
+  const game = street.startGame(!options.has("peaceful")), controls = new Controls(canvas);
   const ear = (): Ear => ({ at: game.hero.at, right: CAMERA.yaw + Math.PI / 2 });
   const player = new SoundPlayer(sounds as unknown as Record<string, SoundRecipe>, street.steadySounds, ear());
   addSoundSwitch(soundButton, player, (key) => text(language, key));
+  const bars = new HealthBars(document.querySelector<HTMLElement>("#health")!, text(language, "health"), text(language, "fallen"));
   let before: number | undefined;
   const frame = (milliseconds: number) => {
     const time = milliseconds / 1000, [width, height] = pictureSize(canvas, detail);
-    const feet = game.advance(time - (before ?? time), controls.read(), width / height);
+    const heard = game.advance(time - (before ?? time), controls.read(), width / height);
     before = time;
     street.renderer.draw(game.camera, game.moment(time), time, width, height);
     player.listenAt(ear());
-    for (const at of feet) player.play(game.stride.sound, at);
+    for (const { name, at } of heard) player.play(name, at);
+    bars.show(game, width / height);
+    canvas.dataset.enemies = String(game.enemiesLeft);
     canvas.dataset.hero = game.hero.at.map((value) => value.toFixed(2)).join();
     requestAnimationFrame(frame);
   };

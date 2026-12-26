@@ -5,7 +5,7 @@ import type { Mat4, Vec3 } from "../core/matrix.ts";
 import { type Program, type Texture, createBuffer, createPicture, createTexture } from "./gl.ts";
 import { isInView } from "./view.ts";
 
-const FLOATS = 5; // place and turn, row of poses
+const FLOATS = 6; // place and turn, row of poses, flash
 const POSE_FLOATS = MAX_BONES * 12;
 
 export interface FigureSource {
@@ -23,6 +23,10 @@ export interface Actor {
   /** Radians, counterclockwise on the map. At 0 it faces x. */
   readonly turn: number;
   readonly motions: readonly Motion[];
+  /** Lights the whole figure up, from 0 to 1. */
+  readonly flash?: number;
+  /** How far it has sunk into the ground, in metres. */
+  readonly sunk?: number;
 }
 
 interface Kind {
@@ -73,13 +77,13 @@ export class FigureField {
     const poses = new Float32Array((actors.length + 1) * POSE_FLOATS);
     this.stillRow = actors.length;
     poses.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], this.stillRow * POSE_FLOATS);
-    actors.forEach(({ id, figure: name, at: [x, y], turn, motions }, row) => {
+    actors.forEach(({ id, figure: name, at: [x, y], turn, motions, flash = 0, sunk = 0 }, row) => {
       const kind = this.kinds.get(name);
       if (!kind) throw new Error(`There is no figure called "${name}"`);
       const pose = poses.subarray(row * POSE_FLOATS, (row + 1) * POSE_FLOATS);
       poseFigure(kind.figure, motions, pose);
-      const at: Vec3 = [x, y, heightAt(x, y)];
-      kind.copies.push({ at, numbers: [...at, turn, row] });
+      const at: Vec3 = [x, y, heightAt(x, y) - sunk];
+      kind.copies.push({ at, numbers: [...at, turn, row, flash] });
       if (kind.figure.cloths.length > 0) this.moveClothing(id, kind, pose, at, turn, time, wind);
     });
     const { gl } = this;
@@ -108,6 +112,7 @@ export class FigureField {
     gl.vertexAttrib4f(4, 1, 0, 0, 0);
     gl.vertexAttrib4f(5, 0, 0, 0, 0);
     gl.vertexAttrib1f(6, this.stillRow);
+    gl.vertexAttrib1f(7, 0);
     for (const { kind, sheets, at } of this.clothing.values()) {
       if (!isInView(matrix, at, kind.reach)) continue;
       program.texture("uPicture", kind.picture.handle);
@@ -189,9 +194,9 @@ export class FigureField {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
     gl.vertexAttribPointer(5, 4, gl.FLOAT, false, FLOATS * 4, 0);
     gl.vertexAttribPointer(6, 1, gl.FLOAT, false, FLOATS * 4, 16);
-    for (let slot = 0; slot < 7; slot++) gl.enableVertexAttribArray(slot);
-    gl.vertexAttribDivisor(5, 1);
-    gl.vertexAttribDivisor(6, 1);
+    gl.vertexAttribPointer(7, 1, gl.FLOAT, false, FLOATS * 4, 20);
+    for (let slot = 0; slot < 8; slot++) gl.enableVertexAttribArray(slot);
+    for (const slot of [5, 6, 7]) gl.vertexAttribDivisor(slot, 1);
     gl.bindVertexArray(null);
     return layout;
   }

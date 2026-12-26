@@ -48,11 +48,13 @@ export function isInView(matrix: Mat4, [x, y, z]: Vec3, radius: number): boolean
   return true;
 }
 
-/** The point on the ground, at height 0, under a point of the picture that goes from -1 to 1. */
-export function pointOnGround(view: View, [x, y]: readonly [number, number]): readonly [number, number] | undefined {
+/** The point at a height above the ground, in metres, under a point of the picture that goes from -1 to 1. */
+export function pointOnGround(
+  view: View, [x, y]: readonly [number, number], height = 0,
+): readonly [number, number] | undefined {
   const far = project(view.inverse, [x, y, 0.5]), drop = view.eye[2] - far[2];
   if (drop <= 0) return undefined; // the sky
-  const [groundX, groundY] = add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], view.eye[2] / drop);
+  const [groundX, groundY] = add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], (view.eye[2] - height) / drop);
   return [groundX, groundY];
 }
 

@@ -20,7 +20,21 @@
         "sound": "step", "steps": [{ "time": 0.233, "side": 0.135 }, { "time": 0.767, "side": -0.135 }] },
       "run": { "source": "Running_A", "loops": true, "speed": 3.15,
         "sound": "step", "steps": [{ "time": 0.16, "side": 0.135 }, { "time": 0.56, "side": -0.135 }] },
-      "attack": { "source": "1H_Melee_Attack_Chop", "loops": false, "sound": "swing", "strike": 0.5 }
+      "attack": { "source": "1H_Melee_Attack_Chop", "loops": false, "sound": "swing", "strike": 0.58 },
+      "fall": { "source": "Death_A", "loops": false }
+    }
+  },
+  "skeleton": {
+    "file": "third_party/kaykit_skeletons/skeleton_warrior.glb",
+    "scale": 0.8,
+    "foot": { "length": 0.3, "width": 0.15 },
+    "clips": {
+      "idle": { "source": "2H_Melee_Idle", "loops": true },
+      "run": { "source": "Running_A", "loops": true, "speed": 3.15,
+        "sound": "step", "steps": [{ "time": 0.16, "side": 0.135 }, { "time": 0.56, "side": -0.135 }] },
+      "attack": { "source": "1H_Melee_Attack_Chop", "loops": false, "sound": "swing", "strike": 0.58 },
+      "hurt": { "source": "Hit_A", "loops": false },
+      "fall": { "source": "Death_A", "loops": false }
     }
   }
 }
