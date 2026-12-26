@@ -1,7 +1,9 @@
+import heroNumbers from "../../content/balance/hero.json";
 import surfaces from "../../content/ground/surfaces.json";
 import lamps from "../../content/looks/lamps.json";
 import winterDay from "../../content/looks/winter-day.json";
 import figures from "../../content/models/figures.json";
+import obstacleSizes from "../../content/models/obstacles.json";
 import streetCorner from "../../content/places/street-corner.json";
 import { clipLength } from "../core/animation.ts";
 import { decodeFigure } from "../core/figure.ts";
@@ -12,7 +14,9 @@ import type { FigureSource } from "../engine/figure-field.ts";
 import type { Camera, Detail } from "../engine/look.ts";
 import { type FrameReport, type Place, Renderer } from "../engine/renderer.ts";
 import type { SteadySound } from "../engine/sound-player.ts";
-import { type Gait, type StandIn, moveStandIn, standInFootprints, standInSounds } from "./stand-in.ts";
+import type { Obstacles } from "../rules/obstacles.ts";
+import { Game, type Stride } from "./game.ts";
+import { type Gait, type StandIn, moveStandIn, standInFootprints } from "./stand-in.ts";
 
 export const CAMERA: Camera = {
   target: [14.5, 11.5, 0.625], distance: 23, pitch: 0.93, yaw: Math.PI / 4, fieldOfView: 0.5,
@@ -56,10 +60,13 @@ export interface Street {
   /** Sounds that never stop. */
   readonly steadySounds: readonly SteadySound[];
   readonly renderer: Renderer;
-  /** Draws the street as it is at this time in seconds. The size is in pixels. */
+  /**
+   * Draws the street with a figure that walks to and fro, as it is at this time in seconds. The same time always gives
+   * the same picture, for tests and speed measurements. The size is in pixels.
+   */
   draw(time: number, width: number, height: number): FrameReport;
-  /** The sounds that begin after one moment and up to another. */
-  soundsBetween(after: number, until: number): readonly { readonly name: string; readonly at: readonly [number, number] }[];
+  /** Starts a game with the hero on their first spot. */
+  startGame(): Game;
 }
 
 export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail): Street {
@@ -70,9 +77,9 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
     const { attack, walk } = models.figures[name]!.figure.clips, { foot, clips } = figures[name];
     const { speed: walkSpeed, steps } = clips.walk;
     const gait: Gait = {
-      attackLength: clipLength(attack!), strike: clips.attack.strike, walkLength: clipLength(walk!), walkSpeed, steps, foot,
+      attackLength: clipLength(attack!), walkLength: clipLength(walk!), walkSpeed, steps, foot,
     };
-    return { standIn, gait, sounds: { step: clips.walk.sound, strike: clips.attack.sound } };
+    return { standIn, gait };
   });
   return {
     steadySounds: findSteadySounds(models.pack, place),
@@ -84,11 +91,23 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
       };
       return renderer.draw(CAMERA, moment, time, width, height);
     },
-    soundsBetween(after, until) {
-      return standIns.flatMap(({ standIn, gait, sounds }) =>
-        standInSounds(standIn, gait, after, until).map(({ event, at }) => ({ name: sounds[event], at })));
+    startGame() {
+      const { figure, at, turn } = streetCorner.hero, name = figure as keyof typeof figures;
+      const { foot, clips: { run } } = figures[name];
+      const length = clipLength(models.figures[name]!.figure.clips["run"]!);
+      const stride: Stride = { figure, length, speed: run.speed, steps: run.steps, foot, sound: run.sound };
+      return new Game({ at: at as [number, number], turn }, findObstacles(place), heroNumbers, stride, CAMERA);
     },
   };
+}
+
+function findObstacles({ grid, placements }: Place): Obstacles {
+  const sizes: Readonly<Record<string, number>> = obstacleSizes;
+  const round = placements.flatMap(({ model, at }) => {
+    const radius = sizes[model];
+    return radius === undefined ? [] : [{ at, radius }];
+  });
+  return { grid, round };
 }
 
 /** The weather, and every lamp that makes a sound. */

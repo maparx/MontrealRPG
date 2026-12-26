@@ -18,6 +18,8 @@
       "idle": { "source": "Idle", "loops": true },
       "walk": { "source": "Walking_A", "loops": true, "speed": 0.67,
         "sound": "step", "steps": [{ "time": 0.233, "side": 0.135 }, { "time": 0.767, "side": -0.135 }] },
+      "run": { "source": "Running_A", "loops": true, "speed": 3.15,
+        "sound": "step", "steps": [{ "time": 0.16, "side": 0.135 }, { "time": 0.56, "side": -0.135 }] },
       "attack": { "source": "1H_Melee_Attack_Chop", "loops": false, "sound": "swing", "strike": 0.5 }
     }
   }

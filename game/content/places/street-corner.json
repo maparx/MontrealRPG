@@ -53,6 +53,7 @@
     { "model": "bollard", "at": [17.125, 17.875] },
     { "model": "bollard", "at": [21.625, 17.875] }
   ],
+  "hero": { "figure": "knight", "at": [14.5, 12.5], "turn": 0.6 },
   "standIns": [
     { "figure": "knight", "from": [14.0, 14.25], "to": [21.25, 11.5], "speed": 1.0 }
   ],

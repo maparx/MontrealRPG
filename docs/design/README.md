@@ -8,7 +8,8 @@ Creative documents and game systems, written with the `design-doc` skill.
 | World (`world.md`) | Not started |
 | Story (`story.md`) | Not started |
 | Art direction (`art-direction.md`) | Not started |
-| Game systems (`systems/`) | Not started |
+| [Combat](systems/combat.md) for the test fight | Draft |
+| Other game systems (`systems/`) | Not started |
 
 Matth is writing a new direction. The prototype's story and characters are not the basis for the game.
 

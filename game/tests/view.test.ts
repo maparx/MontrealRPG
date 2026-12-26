@@ -1,9 +1,20 @@
 import { expect, test } from "vitest";
 import type { Camera } from "../src/engine/look.ts";
-import { createView, groundInView, isInView } from "../src/engine/view.ts";
+import { project } from "../src/core/matrix.ts";
+import { createView, groundInView, isInView, pointOnGround } from "../src/engine/view.ts";
 
 const camera: Camera = { target: [10, 20, 0], distance: 20, pitch: 0.9, yaw: 0.8, fieldOfView: 0.5 };
 const view = createView(camera, 16 / 9);
+
+test("a point of the picture leads to the ground under it", () => {
+  const middle = pointOnGround(view, [0, 0])!;
+  expect(middle[0]).toBeCloseTo(10, 3);
+  expect(middle[1]).toBeCloseTo(20, 3);
+  const [x, y] = pointOnGround(view, [0.5, -0.4])!, back = project(view.matrix, [x, y, 0]);
+  expect(back[0]).toBeCloseTo(0.5, 3);
+  expect(back[1]).toBeCloseTo(-0.4, 3);
+  expect(pointOnGround(createView({ ...camera, pitch: 0.1 }, 16 / 9), [0, 1])).toBeUndefined();
+});
 
 test("things near the camera target are in view, and things far away are not", () => {
   expect(isInView(view.matrix, [10, 20, 0], 1)).toBe(true);

@@ -60,6 +60,15 @@ one bone. `game/src/core/cloth.ts` moves it with the bone, the wind and gravity.
 
 All copies of a figure are drawn in one draw call, each in its own pose. Each piece of cloth adds one. Every pose can blend several animations.
 
+## Playing
+
+`src/app/controls.ts` reads the mouse, a finger, the keyboard and a gamepad. `src/app/game.ts` turns that into a wish,
+moves the rules on in steps of 1/60 second, and draws the hero between the last two steps. Movement therefore does not
+depend on the frame rate. `models/obstacles.json` gives the radius in metres of things that stop a body, and houses block their
+ground squares.
+
+Still frames and the speed test show a figure that follows from the time instead, so they always repeat.
+
 ## Sound
 
 `game/src/core/synth.ts` computes every sound from its layers in `sounds.json` while the game loads. There are no sound
