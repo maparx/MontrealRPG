@@ -31,6 +31,8 @@ export interface Moment {
   readonly footprints: readonly Footprint[];
   /** Hits that throw sparks. */
   readonly hits?: readonly Hit[];
+  /** Opens a round view through everything in front of a place. Its size goes from 0 to 1. */
+  readonly opening?: { readonly at: Vec3; readonly size: number };
 }
 
 export interface Hit {
@@ -142,7 +144,7 @@ export class Renderer {
   }
 
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
-  draw(camera: Camera, { actors, footprints, hits = [] }: Moment, time: number, width: number, height: number): FrameReport {
+  draw(camera: Camera, { actors, footprints, hits = [], opening }: Moment, time: number, width: number, height: number): FrameReport {
     const { canvas, gl, look, programs } = this;
     if (canvas.width !== width || canvas.height !== height || !this.targets) {
       canvas.width = width;
@@ -169,7 +171,7 @@ export class Renderer {
     targets.surfaces.bind();
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawCalls += this.drawSolids(view.matrix, view.eye, time, false);
+    drawCalls += this.drawSolids(view.matrix, view.eye, time, false, opening);
     programs.ground.use().set("uView", view.matrix)
       .texture("uFootprints", this.footprints.map.handle).set("uFootprintArea", this.footprints.place);
     drawCalls += this.ground.draw(programs.ground, tiles);
@@ -192,14 +194,15 @@ export class Renderer {
     return calls;
   }
 
-  private drawSolids(matrix: Mat4, eye: Vec3, time: number, forShadows: boolean): number {
-    const { programs, look } = this;
-    const parts = (forShadows ? programs.partShadows : programs.parts).use();
+  private drawSolids(matrix: Mat4, eye: Vec3, time: number, forShadows: boolean, opening?: Moment["opening"]): number {
+    const { programs, look } = this, isOpen = opening !== undefined && opening.size > 0;
+    const cut = isOpen ? [...opening.at, opening.size] : [0, 0, 0, 0];
+    const parts = (forShadows ? programs.partShadows : isOpen ? programs.openParts : programs.parts).use();
     parts.set("uView", matrix).set("uEye", eye).set("uTime", time).set("uWind", look.wind);
-    parts.texture("uNoise", this.noise.handle);
+    parts.set("uOpening", cut).texture("uNoise", this.noise.handle);
     let calls = this.parts.draw(parts, matrix);
-    const pieces = (forShadows ? programs.pieceShadows : programs.pieces).use();
-    pieces.set("uView", matrix).set("uEye", eye).texture("uNoise", this.noise.handle);
+    const pieces = (forShadows ? programs.pieceShadows : isOpen ? programs.openPieces : programs.pieces).use();
+    pieces.set("uView", matrix).set("uEye", eye).set("uOpening", cut).texture("uNoise", this.noise.handle);
     calls += this.pieces.draw(pieces, matrix, forShadows);
     const figures = (forShadows ? programs.figureShadows : programs.figures).use().set("uView", matrix);
     calls += this.figures.draw(figures, matrix);

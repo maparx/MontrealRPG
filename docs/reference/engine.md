@@ -104,6 +104,9 @@ The picture is divided into 24 x 14 cells. `src/engine/lamp-lists.ts` lists the 
 only looks at a few of them. One picture shows up to 256 lamps, with at most 32 in a cell. In `lamps.json`, `castsShadow`
 decides which kinds of lamp cast shadows.
 
+When a building stands between the camera and the hero (`src/core/sight.ts`), the engine cuts a round opening into it.
+Shaders that can skip pixels are slower on many graphics cards, so the engine uses that version only while a house is open.
+
 Each ground tile is painted once, which takes long. `src/engine/ground-tiles.ts` therefore plans the tiles that may soon
 come into view, and the engine paints at most one of those per frame. The graphics card sends back the heights of a tile a
 few frames later, so the game does not wait for it. When more ground is in view than fits in memory, the engine leaves

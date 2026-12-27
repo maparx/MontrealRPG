@@ -5,6 +5,9 @@ flat in vec4 vColour, vSurface;
 flat in vec3 vSize;
 uniform int uShape;
 uniform vec3 uEye;
+#ifdef OPENING
+uniform vec4 uOpening; // the place to keep in sight, then the size of the opening from 0 to 1
+#endif
 layout(location = 0) out vec4 outColour;
 layout(location = 1) out vec4 outNormal;
 layout(location = 2) out vec4 outLight;
@@ -183,7 +186,21 @@ void settleSnow(inout Surface s, inout vec3 normal, vec3 point, vec3 patternNorm
   s.glow *= 1.0 - cover;
 }
 
+#ifdef OPENING
+// Cuts a round opening, with a grainy edge, into everything between the camera and one place.
+bool isCutAway() {
+  vec3 line = uOpening.xyz - uEye;
+  float share = dot(vWorld - uEye, line) / dot(line, line);
+  if (share > 1.0 - 0.4 / length(line)) return false;
+  float away = distance(vWorld, uEye + line * share) / max(share, 0.01);
+  return away < OPENING_SIZE * uOpening.w * (0.75 + 0.25 * pixelRandom(gl_FragCoord.xy));
+}
+#endif
+
 void main() {
+#ifdef OPENING
+  if (isCutAway()) discard;
+#endif
   int kind = int(vColour.w + 0.5);
   float seed = vSurface.z;
   vec3 normal = normalize(vNormal), point = vPattern, patternNormal = vPatternNormal;

@@ -18,7 +18,8 @@
   ([how](reference/commands.md#the-public-website)).
 - Checks on every pull request for the game, its look compared with approved pictures, its draw calls and download
   size, code folders, documents and licences.
-- The player moves the hero with mouse, finger, keyboard or gamepad, and the camera follows.
+- The player moves the hero with mouse, finger, keyboard or gamepad, and the camera follows. A house that hides
+  the hero opens.
 - A test fight: 20 fiends attack in groups, at most 4 at once, and each falls after 3 strikes. It has health bars,
   sounds and sparks for hits, and starts again after a defeat or a victory.
 

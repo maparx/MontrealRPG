@@ -176,6 +176,26 @@ describe("the game", () => {
     expect(held.hero.at).toEqual(at);
   });
 
+  test("a building that hides the hero opens smoothly and closes again", () => {
+    const isHidden = ([x]: readonly [number, number, number]) => x > 4;
+    const game = new Game(
+      { at: [3, 3], turn: 0, enemies: [], obstacles, isHidden }, fightNumbers, { hero: look, enemy: look }, view,
+    );
+    const size = () => game.moment(0).opening!.size;
+    play(game, 0.2, {});
+    expect(size()).toBe(0);
+    let before = 0, most = 0;
+    for (let i = 0; i < 90; i++) {
+      game.advance(1 / 60, { direction: [0, -1] }, 1.6);
+      most = Math.max(most, size() - before);
+      before = size();
+    }
+    expect(size()).toBe(1);
+    expect(most).toBeLessThan(0.1);
+    play(game, 2, { direction: [0, 1] });
+    expect(size()).toBe(0);
+  });
+
   test("gives up on a goal inside a house", () => {
     const game = create([5.5, 7.5]);
     game.advance(1 / 60, { point: [-0.05, -0.2], tapped: true }, 1.6);

@@ -1,4 +1,4 @@
-import { project } from "../core/matrix.ts";
+import { type Vec3, project } from "../core/matrix.ts";
 import { type Random, seededRandom } from "../core/random.ts";
 import type { Actor } from "../engine/figure-field.ts";
 import type { Footprint } from "../engine/footprints.ts";
@@ -26,6 +26,7 @@ const SHAKE_TIME = 0.22; // seconds
 const FLASH = 0.14; // seconds that a figure lights up when it is hit
 const SPARKS_AT = 1; // metres above the ground
 const KEEP_HITS = 1; // second, longer than any spark lasts
+const OPEN_TIME = 0.25; // seconds until a building that hides the hero has opened
 const SHOW_HEALTH = 4; // seconds that an enemy shows its health after a hit
 const REMEMBER = 0.25; // seconds that a press of the strike button counts, so one near the end of a strike is not lost
 const SINK_AFTER = 4; // seconds until a body starts to sink into the ground
@@ -36,6 +37,8 @@ export interface FightPlace {
   readonly turn: number;
   readonly enemies: readonly Spot[];
   readonly obstacles: Obstacles;
+  /** Whether a building stands between two points. */
+  readonly isHidden?: (from: Vec3, eye: Vec3) => boolean;
 }
 
 export interface GameSound {
@@ -78,6 +81,8 @@ export class Game {
   private aiming = false;
   private keep = false;
   private stuck = 0;
+  /** How far a building has opened, from 0 to 1. */
+  private open = 0;
   private middle: Spot;
   private readonly prints: Print[] = [];
   private hits: (Omit<Hit, "age"> & { readonly made: number })[] = [];
@@ -101,6 +106,11 @@ export class Game {
   /** From 0 to 1. */
   get heroHealth(): number {
     return this.now.hero.health / this.numbers.hero.health;
+  }
+
+  /** Whether a building is open so that the player sees the hero behind it. */
+  get isBuildingOpen(): boolean {
+    return this.open > 0;
   }
 
   get enemiesLeft(): number {
@@ -141,6 +151,8 @@ export class Game {
     }
     const { at } = this.hero, share = 1 - Math.exp(-FOLLOW * passed);
     this.middle = [this.middle[0] + (at[0] - this.middle[0]) * share, this.middle[1] + (at[1] - this.middle[1]) * share];
+    const { eye } = createView(this.camera, aspect), hidden = this.place.isHidden?.([at[0], at[1], CHEST], eye) ?? false;
+    this.open = Math.min(Math.max(this.open + (hidden ? passed : -passed) / OPEN_TIME, 0), 1);
     return sounds;
   }
 
@@ -160,6 +172,7 @@ export class Game {
         ...this.enemies().map((other, i) => draw(other, numbers.enemy, enemy, i * 0.37)),
       ],
       footprints: this.prints.map(({ made, ...print }) => ({ ...print, depth: Math.max(1 - (this.time - made) / FILL, 0) })),
+      opening: { at: [...this.hero.at, CHEST], size: this.open },
       hits: this.hits.map(({ made, ...hit }) => ({ ...hit, age: this.time + this.left - made })),
     };
   }
