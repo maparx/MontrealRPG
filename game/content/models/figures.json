@@ -18,9 +18,9 @@
       "tabard_front": {
         "seam": 1.05,
         "bodies": [
-          { "from": "thigh_l", "to": "thigh_r", "radius": 0.2 },
-          { "from": "thigh_l", "to": "calf_l", "radius": 0.21 },
-          { "from": "thigh_r", "to": "calf_r", "radius": 0.21 }
+          { "from": "thigh_l", "to": "thigh_r", "radius": 0.25 },
+          { "from": "thigh_l", "to": "calf_l", "radius": 0.26 },
+          { "from": "thigh_r", "to": "calf_r", "radius": 0.26 }
         ]
       },
       "tabard_back": {
