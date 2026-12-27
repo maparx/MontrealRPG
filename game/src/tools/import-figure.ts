@@ -1,5 +1,5 @@
 import type { ClothShape } from "../core/cloth.ts";
-import { CLIP_RATE, type Clip, type Figure, type FigureMesh, MAX_BONES } from "../core/figure.ts";
+import { CLIP_RATE, type Clip, type Figure, type FigureMesh, MAX_BONES, type PictureKind, type Pictures } from "../core/figure.ts";
 import { type Mat4, invert, multiply } from "../core/matrix.ts";
 
 export interface FigureRecipe {
@@ -46,6 +46,10 @@ interface Node {
   readonly scale?: readonly number[];
 }
 
+interface PictureLink {
+  readonly index: number;
+}
+
 /** The parts of a glTF 2.0 file that a figure uses. */
 interface Gltf {
   readonly extensionsRequired?: readonly string[];
@@ -64,6 +68,15 @@ interface Gltf {
     readonly samplers: readonly { readonly input: number; readonly output: number; readonly interpolation?: string }[];
   }[];
   readonly images?: readonly { readonly bufferView: number; readonly mimeType: string }[];
+  readonly textures?: readonly { readonly source: number }[];
+  readonly materials?: readonly {
+    readonly pbrMetallicRoughness?: {
+      readonly baseColorTexture?: PictureLink; readonly metallicRoughnessTexture?: PictureLink;
+    };
+    readonly normalTexture?: PictureLink;
+    readonly occlusionTexture?: PictureLink;
+    readonly emissiveTexture?: PictureLink;
+  }[];
   readonly accessors: readonly {
     readonly bufferView: number;
     readonly byteOffset?: number;
@@ -83,7 +96,8 @@ const JSON_CHUNK = 0x4e4f534a, DATA_CHUNK = 0x004e4942;
 const SIZES: Readonly<Record<string, number>> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
 /**
- * Reads a figure from a binary glTF file. The file must hold one skeleton without scaled bones and one colour picture.
+ * Reads a figure from a binary glTF file. The file must hold one skeleton without scaled bones and one colour picture. It
+ * can also hold one picture each for bumps, surface and glow.
  * Things that hang from a bone, such as a sword, become part of the figure. Bones that move nothing are dropped.
  */
 export function importFigure(file: Uint8Array, recipe: FigureRecipe): Figure {
@@ -91,8 +105,7 @@ export function importFigure(file: Uint8Array, recipe: FigureRecipe): Figure {
   const required = gltf.extensionsRequired ?? [];
   if (required.length > 0) throw new Error(`The importer cannot read ${required.join(", ")}`);
   if (gltf.skins?.length !== 1) throw new Error("A figure needs exactly one skeleton");
-  if (gltf.images?.length !== 1) throw new Error("A figure needs exactly one picture");
-  const skin = gltf.skins[0]!, image = gltf.images[0]!;
+  const skin = gltf.skins[0]!;
   const parentOf = new Map(gltf.nodes.flatMap(({ children }, i) => (children ?? []).map((child) => [child, i] as const)));
   const read = (accessor: number) => readNumbers(gltf, data, accessor);
   const restNumbers = read(skin.inverseBindMatrices);
@@ -135,16 +148,33 @@ export function importFigure(file: Uint8Array, recipe: FigureRecipe): Figure {
       bodies: bodies.map(({ from, to, radius }) => ({ from: find(from), to: find(to), radius })),
     };
   });
-  const view = gltf.bufferViews[image.bufferView]!;
-  const start = view.byteOffset ?? 0;
   return {
     parents: bones.map((node) => numberOf.get(parentOf.get(node) ?? -1) ?? -1),
     boneNames,
     inverseRest: Float32Array.from(bones.flatMap((node) => rowsOf(inverseRest.get(node)!))),
     mesh, clips, cloths,
-    picture: data.slice(start, start + view.byteLength),
-    pictureType: image.mimeType,
+    pictures: readPictures(gltf, data),
   };
+}
+
+function readPictures({ materials = [], textures = [], images = [], bufferViews }: Gltf, data: Uint8Array): Pictures {
+  const find = (kind: PictureKind, links: readonly (PictureLink | undefined)[]) => {
+    const used = new Set(links.flatMap((link) => (link ? [textures[link.index]!.source] : [])));
+    if (used.size > 1) throw new Error(`A figure needs exactly one picture for its ${kind}, and this one has ${used.size}`);
+    const [image] = [...used].map((source) => images[source]!);
+    if (!image) return {};
+    const { byteOffset = 0, byteLength } = bufferViews[image.bufferView]!;
+    return { [kind]: { bytes: data.slice(byteOffset, byteOffset + byteLength), type: image.mimeType } };
+  };
+  const pictures = {
+    ...find("colour", materials.map((one) => one.pbrMetallicRoughness?.baseColorTexture)),
+    ...find("bumps", materials.map((one) => one.normalTexture)),
+    // Openness to the sky shares the picture of roughness and metal.
+    ...find("surface", materials.flatMap((one) => [one.pbrMetallicRoughness?.metallicRoughnessTexture, one.occlusionTexture])),
+    ...find("glow", materials.map((one) => one.emissiveTexture)),
+  };
+  if (!("colour" in pictures)) throw new Error("A figure needs a colour picture");
+  return pictures as Pictures;
 }
 
 function openGlb(file: Uint8Array): { gltf: Gltf; data: Uint8Array<ArrayBuffer> } {

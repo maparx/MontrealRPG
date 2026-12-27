@@ -50,13 +50,17 @@ A new pattern of ground or kind of material needs shader code. A new place, hous
 `game/src/tools/import-figure.ts` reads one binary glTF file per figure. Export it with:
 
 - one skeleton of at most 64 bones that move something, all under one root bone, without scaled bones
-- one colour picture. Bump and roughness pictures are not read yet
+- one colour picture, and if wanted one picture each for bumps (tangent space, green up), surface (openness to the
+  sky, roughness and metal, as in glTF) and glow. All parts of the figure share them
 - animations with linear or stepped movement, which are stored at 30 poses per second
 - weapons and helmets either bent by the skeleton or hanging from a bone
 
 A cape or other loose piece can move like cloth. Name it under `cloth` in `figures.json`, with the height of its seam
 and the capsules between bones that keep it out of the body. It must be a separate thing in the file that hangs from
 one bone. `game/src/core/cloth.ts` moves it with the bone, the wind and gravity.
+
+A small constant light in `figures.frag.glsl` keeps figures readable in the shade. The warrior and the fiend are
+sculpted with code: see [Sculpted figures](sculpted-figures.md).
 
 All copies of a figure are drawn in one draw call, each in its own pose. Each piece of cloth adds one. Every pose can blend several animations.
 

@@ -6,7 +6,7 @@ import figures from "../../content/models/figures.json";
 import obstacleSizes from "../../content/models/obstacles.json";
 import streetCorner from "../../content/places/street-corner.json";
 import { clipLength } from "../core/animation.ts";
-import { decodeFigure } from "../core/figure.ts";
+import { type Picture, decodeFigure } from "../core/figure.ts";
 import { type ModelPack, decodePack } from "../core/model-pack.ts";
 import { type PlaceFile, readGround } from "../core/place.ts";
 import { scatter } from "../core/scatter.ts";
@@ -38,10 +38,13 @@ async function load(name: string): Promise<ArrayBuffer> {
 
 async function loadFigure(name: string): Promise<FigureSource> {
   const figure = decodeFigure(await load(name));
-  const file = new Blob([figure.picture], { type: figure.pictureType });
-  // Keep the colours exactly as they are in the file.
-  const picture = await createImageBitmap(file, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
-  return { figure, picture };
+  // Keep the numbers exactly as they are in the file.
+  const open = ({ bytes, type }: Picture) =>
+    createImageBitmap(new Blob([bytes], { type }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const pictures = await Promise.all(
+    Object.entries(figure.pictures).map(async ([kind, picture]) => [kind, await open(picture)] as const),
+  );
+  return { figure, pictures: Object.fromEntries(pictures) };
 }
 
 export async function loadModels(): Promise<Models> {
@@ -75,7 +78,7 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
   const place = preparePlace(models, streetCorner as unknown as PlaceFile);
   const renderer = new Renderer(canvas, models.pack, place, detail);
   const standIns = (streetCorner.standIns as unknown as StandIn[]).map((standIn) => {
-    const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.knight;
+    const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.warrior;
     const { speed: walkSpeed, steps } = clips.walk;
     const gait: Gait = {
       attackLength: clipLength(attack!), walkLength: clipLength(walk!), walkSpeed, steps, foot,

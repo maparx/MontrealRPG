@@ -39,7 +39,7 @@ describe.each(Object.entries(recipes))("the sound %s", (_, recipe) => {
 });
 
 test("every sound that the content names exists", () => {
-  const { walk, attack } = figures.knight.clips;
+  const { walk, attack } = figures.warrior.clips;
   const lampSounds = Object.values(lamps).flatMap((lamp) => ("sound" in lamp ? [lamp.sound] : []));
   for (const name of [winterDay.sound, walk.sound, attack.sound, ...lampSounds]) expect(recipes).toHaveProperty(name);
 });

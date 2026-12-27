@@ -1,7 +1,7 @@
 # Plan: custom engine
 
 - **Status:** Active
-- **Updated:** 2026-12-26
+- **Updated:** 2026-12-27
 
 ## Goal
 
@@ -41,7 +41,7 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 - [x] Turn each area's ground from drawing code into data
 - [x] Move the model generator into `game/src/models/` and run it before release, not in the player's browser
 - [x] Add colour textures, 64 bones per figure and recorded animation
-- [ ] Add bump and roughness textures, once there is a figure that has them
+- [x] Add bump and roughness textures, once there is a figure that has them
 - [x] Import one textured, animated figure from a model file, and prove Git LFS with it
 - [x] Add a gallery page that shows every model under the same light
 - [x] Check draw calls and download size automatically
@@ -56,7 +56,7 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 
 ### Phase 3: prove one fight
 
-**Result:** a hero fights 20 enemies, with stand-in characters and no story.
+**Result:** a hero fights 20 enemies, without a story.
 
 The [design of the fight](../design/systems/combat.md) holds the rules and numbers.
 
@@ -124,7 +124,7 @@ These are proposals until phases 2 and 3 measure them.
 
 ## Risks and open questions
 
-- **Art source:** free packs are enough until phase 3. After that Matth chooses between free, bought, AI-made and
-  commissioned art. Most bought packs cannot be in a public repository and would need private storage.
+- **Art source:** the warrior and the fiend are sculpted with code on a free body. After seeing them, Matth chooses between this way and
+  free, bought, AI-made or commissioned art. Most bought packs cannot be in a public repository and would need private storage.
 - Cloud workspaces have no graphics card, so speed and feel need a real computer.
 - The city's 3D data has not been downloaded or tested.

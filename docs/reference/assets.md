@@ -15,9 +15,17 @@ Anything else needs Matth's agreement first. That includes non-commercial, no-de
 
 ## Register
 
-The pack name matches its folder in `game/assets/third_party/`.
+The pack name matches its folder in `game/assets/third_party/`. It is empty now.
 
 | Pack | Author | Source | Licence | Credit text | Added |
 | --- | --- | --- | --- | --- | --- |
-| `kaykit_adventurers` | Kay Lousberg | [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) | `CC0-1.0` | Knight by Kay Lousberg (kaylousberg.com), not required | 2026-12-24 |
-| `kaykit_skeletons` | Kay Lousberg | [KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) | `CC0-1.0` | Skeleton by Kay Lousberg (kaylousberg.com), not required | 2026-12-26 |
+
+## What our own figures are made from
+
+The warrior and the fiend in `game/assets/original/` are our own sculptures. [How they are made](sculpted-figures.md)
+uses these free sources, which need no credit:
+
+| Source | Author | Licence | Used for | Added |
+| --- | --- | --- | --- | --- |
+| [MakeHuman base body](https://github.com/makehumancommunity/mpfb2), from the data folder of the Python package `anny` 0.6.2 | MakeHuman community | `CC0-1.0` | Body, skeleton and how the skin follows the bones | 2026-12-27 |
+| [Mesh2Motion assets](https://github.com/Mesh2Motion/mesh2motion-assets) | Mesh2Motion | `CC0-1.0` | All movements | 2026-12-27 |
