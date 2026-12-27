@@ -96,6 +96,27 @@ test("enemies come, and holding the strike key makes them fall", async ({ page }
   expect(errors).toEqual([]);
 });
 
+test("a house opens when the hero walks behind it", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 180 });
+  await skipDrawing(page);
+  await page.goto("/?peaceful");
+  const view = page.locator("#view");
+  await expect(view).toHaveAttribute("data-opening", "false", { timeout: 60_000 });
+  // Around the corner and up the lane, then along the edge of the map.
+  for (const [key, x, y] of [["a", 20, 3], ["w", 13.5, 2]] as const) {
+    await page.keyboard.down(key);
+    await expect.poll(async () => {
+      const [heroX, heroY] = (await view.getAttribute("data-hero"))!.split(",").map(Number) as [number, number];
+      return (key === "a" ? heroX > x : heroX < x) && heroY < y;
+    }, { intervals: [100], timeout: 60_000 }).toBe(true);
+    await page.keyboard.up(key);
+  }
+  await expect(view).toHaveAttribute("data-opening", "true");
+  expect(errors).toEqual([]);
+});
+
 test("the player can turn the sound on and off, and the game remembers it", async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (message) => {

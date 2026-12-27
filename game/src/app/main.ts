@@ -50,6 +50,7 @@ function start(models: Models): void {
     for (const { name, at } of heard) player.play(name, at);
     bars.show(game, width / height);
     canvas.dataset.enemies = String(game.enemiesLeft);
+    canvas.dataset.opening = String(game.isBuildingOpen);
     canvas.dataset.hero = game.hero.at.map((value) => value.toFixed(2)).join();
     requestAnimationFrame(frame);
   };

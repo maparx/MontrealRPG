@@ -9,7 +9,9 @@ import { clipLength } from "../core/animation.ts";
 import { type Picture, decodeFigure } from "../core/figure.ts";
 import { type ModelPack, decodePack } from "../core/model-pack.ts";
 import { type PlaceFile, readGround } from "../core/place.ts";
+import { type Building, createSight } from "../core/sight.ts";
 import { scatter } from "../core/scatter.ts";
+import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import type { FigureSource } from "../engine/figure-field.ts";
 import type { Camera, Detail } from "../engine/look.ts";
 import { type FrameReport, type Place, Renderer } from "../engine/renderer.ts";
@@ -77,6 +79,7 @@ export interface Street {
 export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail): Street {
   const place = preparePlace(models, streetCorner as unknown as PlaceFile);
   const renderer = new Renderer(canvas, models.pack, place, detail);
+  const isHidden = createSight(findBuildings(models.pack, place));
   const standIns = (streetCorner.standIns as unknown as StandIn[]).map((standIn) => {
     const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.warrior;
     const { speed: walkSpeed, steps } = clips.walk;
@@ -97,7 +100,7 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
     },
     startGame(withEnemies) {
       const { hero, enemies } = streetCorner;
-      const start = { at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place) };
+      const start = { at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place), isHidden };
       const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
       return new Game(start as unknown as FightPlace, fightNumbers as unknown as FightNumbers, looks, CAMERA);
     },
@@ -110,6 +113,16 @@ function findLook(models: Models, name: string): Look {
     figure: name, runLength: clipLength(clips["run"]!), runSpeed: run.speed, steps: run.steps, foot,
     strikeAt: attack.strike, attackLength: clipLength(clips["attack"]!), flinches: "hurt" in clips,
   };
+}
+
+/** The ground that each building covers, and its height. */
+function findBuildings(pack: ModelPack, { placements }: Place): Building[] {
+  return placements.flatMap(({ model, at: [x, y] }) => {
+    const { footprint, pieces } = pack.models[model]!;
+    if (!footprint) return [];
+    const top = pieces.reduce((most, { at }) => Math.max(most, at[2]), 0) / UNITS_PER_METRE;
+    return [{ low: [x, y, 0], high: [x + footprint[0] * CELL, y + footprint[1] * CELL, top] }];
+  });
 }
 
 function findObstacles({ grid, placements }: Place): Obstacles {

@@ -65,6 +65,7 @@ The [design of the fight](../design/systems/combat.md) holds the rules and numbe
 - [x] Hit effects: flash, push, short stop, camera shake and sparks
 - [x] The speed test includes the fight, and running into new ground no longer paints several tiles in one frame
 - [ ] Find the cause of the slowest frames, which the speed test measured on a phone
+- [x] A house that hides the hero opens, so the hero stays in sight
 - [x] Light a scene with more than 20 lamps, and let chosen lamps cast shadows
 - [ ] Set the art source and the download limit for a district
 

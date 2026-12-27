@@ -45,6 +45,8 @@ export const HARD_EDGE = 1, PAVEMENT = 2;
 export const FIRE_KINDS = [["smoke", 9], ["spark", 14], ["flame", 5]] as const;
 /** The most hits that can throw sparks at once, how many each throws, and for how many seconds. */
 export const MAX_HITS = 24, SPARKS_PER_HIT = 26, HIT_LASTS = 0.5;
+/** Metres from the middle to the edge of the opening in a house that hides the hero. */
+const OPENING_SIZE = 2.2;
 /** Sculpted pieces use the number after the last simple shape. */
 export const PIECE_SHAPE = PART_SHAPES.length;
 
@@ -60,6 +62,7 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     IS_SNOW: "0.34",
     ROCK_CUTS: 9,
     PALETTE_SIZE: paletteSize,
+    OPENING_SIZE: float(OPENING_SIZE),
     MAX_SURFACES, MAX_HITS, SPARKS_PER_HIT,
     HIT_LASTS: float(HIT_LASTS),
     F_HARD_EDGE: HARD_EDGE,
@@ -90,6 +93,9 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     parts: program(`${rock}\n${partsVertex}`, common, rock, surface),
     partShadows: program(`${rock}\n${partsVertex}`, shadow),
     pieces: program(piecesVertex, common, rock, surface),
+    // Graphics cards draw shaders that can skip pixels more slowly, so these are used only when needed.
+    openParts: program(`${rock}\n${partsVertex}`, "#define OPENING", common, rock, surface),
+    openPieces: program(piecesVertex, "#define OPENING", common, rock, surface),
     pieceShadows: program(piecesVertex, shadow),
     figures: program(figuresVertex, common, figuresFragment),
     figureShadows: program(figuresVertex, shadow),
