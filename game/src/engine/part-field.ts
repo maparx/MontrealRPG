@@ -4,10 +4,17 @@ import { type Model, PART_SHAPES, type Part, type PartShape } from "../core/mode
 import { TAU } from "../core/numbers.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
 import { type Program, createBuffer } from "./gl.ts";
-import { isInView } from "./view.ts";
+import { createViewTest } from "./view.ts";
 
 const FLOATS = 24; // six groups of four numbers
-const BLOCK = 15; // Metres. Parts are grouped in blocks, so whole groups outside the picture can be skipped.
+const BLOCK = 15; // Metres. Parts are drawn in blocks, so that whole blocks outside the picture can be skipped.
+
+/** A model in its place. */
+export interface Standing {
+  readonly model: Model;
+  readonly at: Vec3;
+  readonly turn: number;
+}
 
 interface ShapeMesh {
   readonly points: WebGLBuffer;
@@ -16,6 +23,7 @@ interface ShapeMesh {
 }
 
 interface Batch {
+  readonly numbers: WebGLBuffer;
   readonly shape: number;
   readonly layout: WebGLVertexArrayObject;
   readonly count: number;
@@ -27,59 +35,67 @@ interface Group {
   readonly batches: readonly Batch[];
 }
 
-/** Every loose part in a place: rods, balls, boxes, rocks and blades of grass. They never move after loading. */
+/** Every loose part near the camera: rods, balls, boxes, rocks and blades of grass. They never move after loading. */
 export class PartField {
   private readonly gl: WebGL2RenderingContext;
   private readonly meshes: readonly ShapeMesh[];
-  private readonly pending = new Map<string, number[][]>();
-  private groups: Group[] = [];
+  private readonly groups = new Map<string, readonly Group[]>();
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
     this.meshes = PART_SHAPES.map((shape) => createShape(gl, shape));
   }
 
-  /** Metres and radians. Call `finish` after the last one. */
-  add(model: Model, at: Vec3, turn: number): void {
-    const key = `${Math.floor(at[0] / BLOCK)},${Math.floor(at[1] / BLOCK)}`;
-    let lists = this.pending.get(key);
-    if (!lists) this.pending.set(key, (lists = PART_SHAPES.map(() => [])));
-    const move = at.map((value) => value * UNITS_PER_METRE) as unknown as Vec3;
-    model.parts.forEach((part, i) => {
-      const { material } = part;
-      const seed = part.seed ?? (i * 7.31 + ((move[0] * 0.13 + move[1] * 0.37) % 53)) % 97;
-      lists[PART_SHAPES.indexOf(part.shape)]!.push(
-        ...placeNumbers(part, move, turn),
-        ...material.colour, MATERIAL_KINDS.indexOf(material.kind), material.glow, material.snow, Math.abs(seed), 0,
-      );
-    });
+  /** Loads things under a name that removes them again. Metres and radians. */
+  add(name: string, things: readonly Standing[]): void {
+    const blocks = new Map<string, number[][]>();
+    for (const { model, at, turn } of things) {
+      const key = `${Math.floor(at[0] / BLOCK)},${Math.floor(at[1] / BLOCK)}`;
+      let lists = blocks.get(key);
+      if (!lists) blocks.set(key, (lists = PART_SHAPES.map(() => [])));
+      const move = at.map((value) => value * UNITS_PER_METRE) as unknown as Vec3;
+      model.parts.forEach((part, i) => {
+        const { material } = part;
+        const seed = part.seed ?? (i * 7.31 + ((move[0] * 0.13 + move[1] * 0.37) % 53)) % 97;
+        lists[PART_SHAPES.indexOf(part.shape)]!.push(
+          ...placeNumbers(part, move, turn),
+          ...material.colour, MATERIAL_KINDS.indexOf(material.kind), material.glow, material.snow, Math.abs(seed), 0,
+        );
+      });
+    }
+    this.groups.set(name, [...blocks.values()].map((lists) => this.createGroup(lists)));
   }
 
-  finish(): void {
-    this.groups = [...this.pending.values()].map((lists) => {
-      const batches: Batch[] = [];
-      const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
-      lists.forEach((numbers, shape) => {
-        if (numbers.length === 0) return;
-        for (let i = 0; i < numbers.length; i += FLOATS) for (let axis = 0; axis < 3; axis++) {
-          const value = numbers[i + axis]! / UNITS_PER_METRE;
-          low[axis] = Math.min(low[axis]!, value);
-          high[axis] = Math.max(high[axis]!, value);
-        }
-        batches.push({ shape, layout: this.createLayout(shape, numbers), count: numbers.length / FLOATS });
-      });
-      const centre = low.map((value, axis) => (value + high[axis]!) / 2) as unknown as Vec3;
-      const size = Math.hypot(...low.map((value, axis) => high[axis]! - value));
-      // Allow for parts that reach past their first point, such as the walls of a house.
-      return { centre, radius: size / 2 + 8, batches };
+  remove(name: string): void {
+    for (const { batches } of this.groups.get(name) ?? []) for (const { layout, numbers } of batches) {
+      this.gl.deleteVertexArray(layout);
+      this.gl.deleteBuffer(numbers);
+    }
+    this.groups.delete(name);
+  }
+
+  private createGroup(lists: readonly (readonly number[])[]): Group {
+    const batches: Batch[] = [];
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    lists.forEach((numbers, shape) => {
+      if (numbers.length === 0) return;
+      for (let i = 0; i < numbers.length; i += FLOATS) for (let axis = 0; axis < 3; axis++) {
+        const value = numbers[i + axis]! / UNITS_PER_METRE;
+        low[axis] = Math.min(low[axis]!, value);
+        high[axis] = Math.max(high[axis]!, value);
+      }
+      batches.push({ shape, ...this.createLayout(shape, numbers), count: numbers.length / FLOATS });
     });
-    this.pending.clear();
+    const centre = low.map((value, axis) => (value + high[axis]!) / 2) as unknown as Vec3;
+    const size = Math.hypot(...low.map((value, axis) => high[axis]! - value));
+    // Allow for parts that reach past their first point, such as the walls of a house.
+    return { centre, radius: size / 2 + 8, batches };
   }
 
   /** Returns the number of draw calls. */
   draw(program: Program, matrix: Mat4): number {
-    const { gl } = this;
-    const visible = this.groups.filter(({ centre, radius }) => isInView(matrix, centre, radius));
+    const { gl } = this, isSeen = createViewTest(matrix);
+    const visible = [...this.groups.values()].flat().filter(({ centre, radius }) => isSeen(centre, radius));
     let calls = 0;
     this.meshes.forEach((mesh, shape) => {
       program.set("uShape", shape);
@@ -93,12 +109,12 @@ export class PartField {
     return calls;
   }
 
-  private createLayout(shape: number, numbers: readonly number[]): WebGLVertexArrayObject {
+  private createLayout(shape: number, numbers: readonly number[]) {
     const { gl } = this;
     const mesh = this.meshes[shape]!;
     const layout = gl.createVertexArray();
     gl.bindVertexArray(layout);
-    createBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(numbers));
+    const buffer = createBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(numbers));
     for (let slot = 0; slot < 6; slot++) {
       gl.enableVertexAttribArray(2 + slot);
       gl.vertexAttribPointer(2 + slot, 4, gl.FLOAT, false, FLOATS * 4, slot * 16);
@@ -111,7 +127,7 @@ export class PartField {
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indices);
     gl.bindVertexArray(null);
-    return layout;
+    return { layout, numbers: buffer };
   }
 }
 

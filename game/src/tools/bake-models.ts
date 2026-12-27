@@ -11,7 +11,10 @@ import { PALETTE } from "../models/palette.ts";
 import { sculptPiece } from "../models/piece.ts";
 import { buildProps } from "../models/props.ts";
 import { STREET_PIECES } from "../models/street-pieces.ts";
+import streetCorner from "../../content/places/street-corner.json" with { type: "json" };
+import type { PlaceFile } from "../core/place.ts";
 import { type FigureRecipe, importFigure } from "./import-figure.ts";
+import { makeTestArea } from "./make-test-area.ts";
 
 // Builds every generated model into one file, and every imported figure into its own, so the player's browser never has to. It does nothing when
 // the files are up to date.
@@ -19,7 +22,7 @@ import { type FigureRecipe, importFigure } from "./import-figure.ts";
 const game = new URL("../../", import.meta.url);
 const folder = new URL("public/models/", game);
 const stamp = new URL("models.source", folder);
-const outputs = ["street", ...Object.keys(figures)].map((name) => new URL(`${name}.bin`, folder));
+const outputs = ["street.bin", "test-area.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
 
 const version = hashSources();
 if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.every((url) => existsSync(url))) {
@@ -36,16 +39,17 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
     meshes[roofName(name)] = roof;
   }
   mkdirSync(folder, { recursive: true });
-  save("street", encodePack({ palette: PALETTE, meshes, models }));
+  save("street.bin", encodePack({ palette: PALETTE, meshes, models }));
   for (const [name, recipe] of Object.entries(figures)) {
-    save(name, encodeFigure(importFigure(readFileSync(new URL(`assets/${recipe.file}`, game)), recipe as FigureRecipe)));
+    save(`${name}.bin`, encodeFigure(importFigure(readFileSync(new URL(`assets/${recipe.file}`, game)), recipe as FigureRecipe)));
   }
+  save("test-area.json", new TextEncoder().encode(JSON.stringify(makeTestArea(streetCorner.scatter as PlaceFile["scatter"]))));
   writeFileSync(stamp, version);
 }
 
 function hashSources(): string {
   const hash = createHash("sha256");
-  for (const source of ["src/core/", "src/models/", "src/tools/", "content/models/"]) {
+  for (const source of ["src/core/", "src/models/", "src/tools/", "content/models/", "content/places/"]) {
     const directory = new URL(source, game);
     for (const name of readdirSync(directory).sort()) hash.update(name).update(readFileSync(new URL(name, directory)));
   }
@@ -54,7 +58,7 @@ function hashSources(): string {
 }
 
 function save(name: string, bytes: Uint8Array): void {
-  writeFileSync(new URL(`${name}.bin`, folder), bytes);
+  writeFileSync(new URL(name, folder), bytes);
   const size = (count: number) => `${(count / 1e6).toFixed(2)} MB`;
-  console.log(`Built ${name}.bin: ${size(bytes.length)}, ${size(gzipSync(bytes).length)} zipped.`);
+  console.log(`Built ${name}: ${size(bytes.length)}, ${size(gzipSync(bytes).length)} zipped.`);
 }

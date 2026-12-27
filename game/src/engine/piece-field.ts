@@ -1,10 +1,11 @@
 import { MATERIAL_KINDS } from "../core/materials.ts";
 import type { Mat4, Vec3 } from "../core/matrix.ts";
-import type { MeshData, Model, ModelPack } from "../core/model-pack.ts";
+import type { MeshData, ModelPack } from "../core/model-pack.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
 import { type Program, createBuffer } from "./gl.ts";
+import type { Standing } from "./part-field.ts";
 import { PIECE_SHAPE } from "./shaders.ts";
-import { isInView } from "./view.ts";
+import { createViewTest } from "./view.ts";
 
 const FLOATS = 13; // place and turn, scale, seed, lit, wall colour, paint colour
 
@@ -20,13 +21,13 @@ interface Copy {
   readonly shadow: boolean;
 }
 
-/** Every sculpted piece in a place. All copies of one mesh are drawn together. */
+/** Every sculpted piece near the camera. All copies of one mesh are drawn together. */
 export class PieceField {
   private readonly gl: WebGL2RenderingContext;
   private readonly instances: WebGLBuffer;
   private readonly palette: { readonly colour: Float32Array; readonly surface: Float32Array };
   private readonly meshes = new Map<
-    string, { fine: Mesh; rough: Mesh; middle: Vec3; radius: number; copies: Copy[] }
+    string, { fine: Mesh; rough: Mesh; middle: Vec3; radius: number; copies: Map<string, Copy[]> }
   >();
 
   constructor(gl: WebGL2RenderingContext, pack: ModelPack) {
@@ -37,40 +38,48 @@ export class PieceField {
       surface: new Float32Array(pack.palette.flatMap(({ glow, snow }) => [glow, snow, 0, 0])),
     };
     for (const [name, { fine, rough }] of Object.entries(pack.meshes)) {
-      this.meshes.set(name, { fine: this.upload(fine), rough: this.upload(rough), ...measure(fine), copies: [] });
+      this.meshes.set(name, { fine: this.upload(fine), rough: this.upload(rough), ...measure(fine), copies: new Map() });
     }
   }
 
-  /** Metres and radians. */
-  add(model: Model, at: Vec3, turn: number): void {
-    const c = Math.cos(turn), s = Math.sin(turn);
-    for (const piece of model.pieces) {
-      const mesh = this.meshes.get(piece.mesh);
-      if (!mesh) throw new Error(`The model file has no mesh called "${piece.mesh}"`);
-      const [x, y, z] = piece.at.map((value) => value / UNITS_PER_METRE) as unknown as Vec3;
-      const place: Vec3 = [at[0] + x * c - y * s, at[1] + x * s + y * c, at[2] + z];
-      const whole = turn + piece.turn, scale = piece.scale / UNITS_PER_METRE;
-      const wc = Math.cos(whole), ws = Math.sin(whole);
-      const [mx, my, mz] = mesh.middle;
-      mesh.copies.push({
-        numbers: [...place, whole, piece.scale, piece.seed, piece.lit ? 1 : 0, ...piece.wall, ...piece.paint],
-        centre: [place[0] + (mx * wc - my * ws) * scale, place[1] + (mx * ws + my * wc) * scale, place[2] + mz * scale],
-        radius: mesh.radius * scale,
-        shadow: piece.shadow,
-      });
+  /** Loads things under a name that removes them again. Metres and radians. */
+  add(name: string, things: readonly Standing[]): void {
+    for (const { model, at, turn } of things) {
+      const c = Math.cos(turn), s = Math.sin(turn);
+      for (const piece of model.pieces) {
+        const mesh = this.meshes.get(piece.mesh);
+        if (!mesh) throw new Error(`The model file has no mesh called "${piece.mesh}"`);
+        const [x, y, z] = piece.at.map((value) => value / UNITS_PER_METRE) as unknown as Vec3;
+        const place: Vec3 = [at[0] + x * c - y * s, at[1] + x * s + y * c, at[2] + z];
+        const whole = turn + piece.turn, scale = piece.scale / UNITS_PER_METRE;
+        const wc = Math.cos(whole), ws = Math.sin(whole);
+        const [mx, my, mz] = mesh.middle;
+        let copies = mesh.copies.get(name);
+        if (!copies) mesh.copies.set(name, (copies = []));
+        copies.push({
+          numbers: [...place, whole, piece.scale, piece.seed, piece.lit ? 1 : 0, ...piece.wall, ...piece.paint],
+          centre: [place[0] + (mx * wc - my * ws) * scale, place[1] + (mx * ws + my * wc) * scale, place[2] + mz * scale],
+          radius: mesh.radius * scale,
+          shadow: piece.shadow,
+        });
+      }
     }
+  }
+
+  remove(name: string): void {
+    for (const { copies } of this.meshes.values()) copies.delete(name);
   }
 
   /** Returns the number of draw calls. */
   draw(program: Program, matrix: Mat4, forShadows: boolean): number {
-    const { gl } = this;
+    const { gl } = this, isSeen = createViewTest(matrix);
     const runs: { mesh: Mesh; first: number; count: number }[] = [];
     const numbers: number[] = [];
     for (const { fine, rough, copies } of this.meshes.values()) {
       const first = numbers.length;
-      for (const copy of copies) {
+      for (const group of copies.values()) for (const copy of group) {
         if (forShadows && !copy.shadow) continue;
-        if (isInView(matrix, copy.centre, copy.radius)) numbers.push(...copy.numbers);
+        if (isSeen(copy.centre, copy.radius)) numbers.push(...copy.numbers);
       }
       const count = (numbers.length - first) / FLOATS;
       if (count > 0) runs.push({ mesh: forShadows ? rough : fine, first, count });

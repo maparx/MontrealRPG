@@ -1,16 +1,16 @@
 import type { Mat4, Vec3 } from "../core/matrix.ts";
-import { add, mix, normalize } from "../core/matrix.ts";
+import { mix, normalize } from "../core/matrix.ts";
 import type { ModelPack } from "../core/model-pack.ts";
 import type { GroundGrid, GroundSurface, Placement } from "../core/place.ts";
-import { UNITS_PER_METRE } from "../core/units.ts";
+import { surfaceAt } from "../core/place.ts";
+import { landAt } from "../core/terrain.ts";
 import { type Actor, FigureField, type FigureSource } from "./figure-field.ts";
 import { type Footprint, Footprints } from "./footprints.ts";
 import { GraphicsUnavailableError, Target, type Texture, createTexture, updateMipmaps } from "./gl.ts";
 import { Ground } from "./ground.ts";
-import { type Lamp, LampField } from "./lamp-field.ts";
+import { LampField } from "./lamp-field.ts";
 import type { Camera, Detail, LampKind, Look } from "./look.ts";
-import { PartField } from "./part-field.ts";
-import { PieceField } from "./piece-field.ts";
+import { Scenery } from "./scenery.ts";
 import { FIRE_KINDS, HIT_LASTS, MAX_HITS, type Programs, SPARKS_PER_HIT, createPrograms } from "./shaders.ts";
 import { type View, createSunView, createView } from "./view.ts";
 
@@ -70,13 +70,13 @@ export class Renderer {
   private readonly noise: Texture;
   private readonly shadowMap: Target;
   private readonly empty: WebGLVertexArrayObject;
-  private readonly parts: PartField;
-  private readonly pieces: PieceField;
+  private readonly scenery: Scenery;
   private readonly figures: FigureField;
   private readonly ground: Ground;
   private readonly footprints: Footprints;
   private readonly lamps: LampField;
   private readonly look: Look;
+  private readonly place: Place;
   private targets: Targets | undefined;
 
   constructor(canvas: HTMLCanvasElement, pack: ModelPack, place: Place, detail: Detail) {
@@ -89,16 +89,16 @@ export class Renderer {
     this.canvas = canvas;
     this.gl = gl;
     this.look = place.look;
+    this.place = place;
     this.empty = gl.createVertexArray();
     this.programs = createPrograms(gl, detail, pack.palette.length);
     this.noise = this.createNoise();
     this.shadowMap = this.createShadowMap(detail.shadowSize);
     this.ground = new Ground(gl, this.programs, this.noise, place.grid, place.surfaces, place.look.snowCover, detail);
     this.footprints = new Footprints(gl, this.programs, this.noise, detail.footprintSize);
-    this.parts = new PartField(gl);
-    this.pieces = new PieceField(gl, pack);
     this.figures = new FigureField(gl, place.figures);
-    this.lamps = new LampField(gl, this.placeModels(pack, place));
+    this.lamps = new LampField(gl);
+    this.scenery = new Scenery(gl, pack, place.placements, place.lamps, this.ground.heights, place.grid);
   }
 
   /** The name of the graphics card, as far as the browser tells. */
@@ -119,30 +119,6 @@ export class Renderer {
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 
-  private placeModels(pack: ModelPack, { placements, lamps }: Place): Lamp[] {
-    const placed: Lamp[] = [];
-    for (const { model: name, at, turn } of placements) {
-      const model = pack.models[name];
-      if (!model) throw new Error(`There is no model called "${name}"`);
-      // Buildings stand on their own base. Things made of pieces rest on the paving or snow.
-      const rests = !model.footprint && model.pieces.length > 0;
-      const height = rests ? Math.max(0, this.ground.heightAt(at[0], at[1]) - 0.05) : 0;
-      const position: Vec3 = [at[0], at[1], height];
-      this.parts.add(model, position, turn);
-      this.pieces.add(model, position, turn);
-      const c = Math.cos(turn), s = Math.sin(turn);
-      for (const light of model.lights) {
-        const kind = lamps[light.kind];
-        if (!kind) throw new Error(`There is no kind of lamp called "${light.kind}"`);
-        const [x, y, z] = light.at;
-        const lampAt = add(position, [x * c - y * s, x * s + y * c, z], 1 / UNITS_PER_METRE);
-        placed.push({ ...kind, at: lampAt, phase: placed.length * 2.4 });
-      }
-    }
-    this.parts.finish();
-    return placed;
-  }
-
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
   draw(camera: Camera, { actors, footprints, hits = [], opening }: Moment, time: number, width: number, height: number): FrameReport {
     const { canvas, gl, look, programs } = this;
@@ -153,11 +129,12 @@ export class Renderer {
     }
     const targets = this.targets!;
     const view = createView(camera, width / height);
-    this.lamps.prepare(view, camera.target, time);
+    this.scenery.prepare(camera);
+    this.lamps.prepare(this.scenery.lamps, view, camera.target, time);
     const tiles = this.ground.prepare(view);
     const { velocity } = look.snowfall;
     const wind: Vec3 = [velocity[0] * look.wind, velocity[1] * look.wind, 0];
-    this.figures.prepare(actors, time, wind, (x, y) => this.ground.heightAt(x, y));
+    this.figures.prepare(actors, time, wind, (x, y) => this.standingHeight(x, y));
 
     let drawCalls = this.footprints.prepare(footprints, camera.target);
 
@@ -165,7 +142,7 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
     const half = camera.distance * 0.725;
-    const sunView = createSunView(look.sun.direction, add(camera.target, [-1.5, -1.5, 0]), half, this.shadowMap.width);
+    const sunView = createSunView(look.sun.direction, [camera.target[0] - 1.5, camera.target[1] - 1.5, this.landUnder(camera)], half, this.shadowMap.width);
     drawCalls += this.drawShadows(sunView, time);
 
     targets.surfaces.bind();
@@ -181,6 +158,16 @@ export class Renderer {
     drawCalls += this.drawAir(targets, view, camera, hits, time);
     drawCalls += this.finishPicture(targets, time);
     return { drawCalls, width, height };
+  }
+
+  /** How high a body stands at a point: on the land, and on stones and snow or stairs. */
+  private standingHeight(x: number, y: number): number {
+    const { grid, surfaces } = this.place, { lift } = surfaces[surfaceAt(grid, x, y)]!;
+    return landAt(grid, x, y) + (lift ?? this.ground.heights.heightAt(x, y));
+  }
+
+  private landUnder({ target }: Camera): number {
+    return landAt(this.place.grid, target[0], target[1]);
   }
 
   private drawShadows(sunView: Mat4, time: number): number {
@@ -199,11 +186,12 @@ export class Renderer {
     const cut = isOpen ? [...opening.at, opening.size] : [0, 0, 0, 0];
     const parts = (forShadows ? programs.partShadows : isOpen ? programs.openParts : programs.parts).use();
     parts.set("uView", matrix).set("uEye", eye).set("uTime", time).set("uWind", look.wind);
-    parts.set("uOpening", cut).texture("uNoise", this.noise.handle);
-    let calls = this.parts.draw(parts, matrix);
+    parts.set("uOpening", cut).texture("uLand", this.ground.land.handle).texture("uNoise", this.noise.handle);
+    let calls = this.scenery.parts.draw(parts, matrix);
     const pieces = (forShadows ? programs.pieceShadows : isOpen ? programs.openPieces : programs.pieces).use();
     pieces.set("uView", matrix).set("uEye", eye).set("uOpening", cut).texture("uNoise", this.noise.handle);
-    calls += this.pieces.draw(pieces, matrix, forShadows);
+    pieces.texture("uLand", this.ground.land.handle);
+    calls += this.scenery.pieces.draw(pieces, matrix, forShadows);
     const figures = (forShadows ? programs.figureShadows : programs.figures).use().set("uView", matrix);
     calls += this.figures.draw(figures, matrix);
     return calls;
@@ -229,6 +217,7 @@ export class Renderer {
       .texture("uColours", colours.handle).texture("uNormals", normals.handle).texture("uLightInfo", lightInfo.handle)
       .texture("uDepth", depth.handle).texture("uContact", targets.contactBlur.textures[0]!.handle)
       .texture("uShadowMap", this.shadowMap.textures[0]!.handle)
+      .texture("uLand", this.ground.land.handle).set("uLandHeight", this.landUnder(camera))
       .set("uInverseView", view.inverse).set("uView", view.matrix).set("uSunView", sunView).set("uEye", view.eye)
       .set("uSunDirection", normalize(look.sun.direction)).set("uSunColour", look.sun.colour)
       .set("uSkyColour", look.skyColour).set("uGroundColour", look.groundColour).set("uFogColour", look.fog.colour)
@@ -280,7 +269,7 @@ export class Renderer {
       const colour = airColour.map((value) => value * 1.5);
       programs.snowfall.use().texture("uDepth", depth)
         .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
-        .set("uTarget", camera.target).set("uRight", view.right).set("uUp", view.up)
+        .set("uTarget", camera.target).set("uLandHeight", this.landUnder(camera)).set("uRight", view.right).set("uUp", view.up)
         .set("uWind", velocity).set("uTime", time).set("uColour", colour);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, flakes);
       calls++;

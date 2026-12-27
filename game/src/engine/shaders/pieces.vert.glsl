@@ -10,7 +10,7 @@ uniform vec4 uPaletteColour[PALETTE_SIZE];
 uniform vec4 uPaletteSurface[PALETTE_SIZE];
 uniform mat4 uView;
 out vec3 vWorld, vNormal, vPattern, vPatternNormal, vAcross;
-out float vShade;
+out float vShade, vAboveLand;
 flat out vec4 vColour, vSurface;
 flat out vec3 vSize;
 
@@ -42,5 +42,6 @@ void main() {
   vAcross = vec3(0.0);
   vShade = float(aMaterial.y) / 255.0;
   vSize = vec3(4.0);
+  vAboveLand = vWorld.z - landAt(vWorld.xy);
   gl_Position = uView * vec4(vWorld, 1.0);
 }

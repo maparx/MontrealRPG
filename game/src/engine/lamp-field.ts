@@ -2,7 +2,7 @@ import type { Vec3 } from "../core/matrix.ts";
 import { type Program, type Texture, createTexture } from "./gl.ts";
 import { LAMPS_PER_CELL, LIST_COLUMNS, LIST_ROWS, listLamps } from "./lamp-lists.ts";
 import type { LampKind } from "./look.ts";
-import { type View, isInView } from "./view.ts";
+import { type View, createViewTest } from "./view.ts";
 
 /** The most lamps that one picture can show. The ones farthest from the middle are left out. */
 const MOST = 256;
@@ -18,7 +18,6 @@ export interface Lamp extends LampKind {
 /** Hands the lamps in view to the shaders, with a short list for each part of the picture, so that many cost little. */
 export class LampField {
   private readonly gl: WebGL2RenderingContext;
-  private readonly lamps: readonly Lamp[];
   private readonly numbers: Texture;
   private readonly lists: Texture;
   private readonly rows = new Float32Array(MOST * ROW_COUNT * 4);
@@ -26,18 +25,18 @@ export class LampField {
   halos = 0;
   fires = 0;
 
-  constructor(gl: WebGL2RenderingContext, lamps: readonly Lamp[]) {
+  constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
-    this.lamps = lamps;
     this.numbers = createTexture(gl, MOST, ROW_COUNT, "numbers", { nearest: true });
     this.lists = createTexture(gl, LAMPS_PER_CELL / 4, LIST_COLUMNS * LIST_ROWS, "numbers", { nearest: true });
   }
 
   /** Call it once per frame, before drawing. */
-  prepare(view: View, target: Vec3, time: number): void {
+  prepare(lamps: readonly Lamp[], view: View, target: Vec3, time: number): void {
     const away = ({ at }: Lamp) => (at[0] - target[0]) ** 2 + (at[1] - target[1]) ** 2;
-    const seen = this.lamps.map((lamp) => ({ ...lamp, at: lightOf(lamp) }))
-      .filter(({ at, reach }) => isInView(view.matrix, at, reach)).sort((a, b) => away(a) - away(b)).slice(0, MOST);
+    const isSeen = createViewTest(view.matrix);
+    const seen = lamps.map((lamp) => ({ ...lamp, at: lightOf(lamp) }))
+      .filter(({ at, reach }) => isSeen(at, reach)).sort((a, b) => away(a) - away(b)).slice(0, MOST);
     const put = (row: number, column: number, numbers: readonly number[]) => this.rows.set(numbers, (row * MOST + column) * 4);
     this.halos = this.fires = 0;
     seen.forEach(({ at, reach, colour, strength, flicker, phase, castsShadow, halo, flames }, i) => {

@@ -7,7 +7,7 @@ import { SoundPlayer } from "../engine/sound-player.ts";
 import { Controls } from "./controls.ts";
 import { HealthBars } from "./health-bars.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
-import { CAMERA, type Models, loadModels, openStreet, pictureSize } from "./street.ts";
+import { CAMERA, type Models, type PlayableFile, loadModels, loadTestArea, openStreet, pictureSize } from "./street.ts";
 import { chooseLanguage, text } from "./text.ts";
 
 const language = chooseLanguage(navigator.languages);
@@ -24,9 +24,9 @@ function showMessage(key: "graphicsUnavailable" | "loadingFailed"): void {
   message.hidden = false;
 }
 
-function start(models: Models): void {
+function start(models: Models, file?: PlayableFile): void {
   const detail = isPhone ? LOW_DETAIL : HIGH_DETAIL;
-  const street = openStreet(canvas, models, detail);
+  const street = openStreet(canvas, models, detail, file);
   // `?time=5` shows one still frame, so that tests and comparisons always get the same picture.
   const options = new URLSearchParams(location.search), stillTime = options.get("time");
   if (stillTime !== null) {
@@ -58,7 +58,9 @@ function start(models: Models): void {
 }
 
 try {
-  start(await loadModels());
+  // `?place=test-area` opens the large map.
+  const isLarge = new URLSearchParams(location.search).get("place") === "test-area";
+  start(...await Promise.all([loadModels(), isLarge ? loadTestArea() : undefined]));
 } catch (error) {
   showMessage(error instanceof GraphicsUnavailableError ? "graphicsUnavailable" : "loadingFailed");
   if (!(error instanceof GraphicsUnavailableError)) throw error;

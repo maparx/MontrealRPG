@@ -18,7 +18,7 @@ const SPACE = 5; // ground squares from one small thing to the next
 const GAP = 6; // ground squares between buildings
 const EDGE = 8; // ground squares around everything
 
-/** Sets out every model on flat paving: buildings in the first row, then small things, then room for figures. */
+/** Sets out every model on flat paving: buildings in the first row, then room for figures, then small things. */
 export function layOutGallery(pack: ModelPack, figures: readonly string[]): {
   readonly file: PlaceFile; readonly exhibits: readonly Exhibit[];
 } {
@@ -35,7 +35,8 @@ export function layOutGallery(pack: ModelPack, figures: readonly string[]): {
     column += width + GAP;
     deepest = Math.max(deepest, depth);
   }
-  const small = [...names.filter((name) => !isBuilding(name)), ...figures], first = EDGE + deepest + GAP;
+  // Figures come first, so a new model does not move them and change their approved pictures.
+  const small = [...figures, ...names.filter((name) => !isBuilding(name))], first = EDGE + deepest + GAP;
   small.forEach((name, i) => {
     const at: [number, number] = [
       (EDGE + (i % PER_ROW) * SPACE + 0.5) * CELL, (first + Math.floor(i / PER_ROW) * SPACE + 0.5) * CELL,

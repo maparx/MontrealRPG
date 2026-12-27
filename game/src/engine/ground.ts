@@ -1,21 +1,16 @@
-import { clamp } from "../core/numbers.ts";
 import type { GroundGrid, GroundSurface } from "../core/place.ts";
-import { CELL, UNITS_PER_METRE } from "../core/units.ts";
+import { CELL } from "../core/units.ts";
 import { type Program, Target, type Texture, createBuffer, createTexture, updateMipmaps } from "./gl.ts";
-import { TILE, type TilePlace, planTiles } from "./ground-tiles.ts";
+import { GroundHeights } from "./ground-heights.ts";
+import { TILE, type TilePlace, type TiledLand, measureTiles, planTiles } from "./ground-tiles.ts";
 import type { Detail } from "./look.ts";
 import { GROUND_PATTERNS, HARD_EDGE, MAX_SURFACES, PAVEMENT, type Programs } from "./shaders.ts";
 import type { View } from "./view.ts";
 
 const MARGIN = 16; // Extra pixels around each tile, so neighbours blend without a seam.
-const SPARE = 4; // Tiles kept free for things that stand outside the view.
-const HEIGHTS = 64; // Heights kept per side of a tile, for placing things on the ground.
 
 interface Tile {
   readonly target: Target;
-  /** The graphics card delivers these a few frames after painting. */
-  readonly heights: Uint8Array;
-  delivery: { readonly buffer: WebGLBuffer; readonly ready: WebGLSync } | undefined;
   lastUsed: number;
 }
 
@@ -26,14 +21,17 @@ export class Ground {
   private readonly noise: Texture;
   private readonly grid: GroundGrid;
   private readonly map: Texture;
+  /** The height of the land, for `land.glsl`. */
+  readonly land: Texture;
+  private readonly tiled: TiledLand;
   private readonly size: number;
   private readonly tiles = new Map<string, Tile>();
   private readonly mesh: { readonly layout: WebGLVertexArrayObject; readonly count: number };
   private readonly surface = new Float32Array(MAX_SURFACES * 4);
   private readonly tint = new Float32Array(MAX_SURFACES * 4);
   private readonly snowCover: number;
-  private readonly reader: WebGLFramebuffer;
   private readonly capacity: number;
+  readonly heights: GroundHeights;
   private uses = 0;
   private painted = 0;
 
@@ -48,7 +46,6 @@ export class Ground {
     this.snowCover = snowCover;
     this.size = detail.groundSize;
     this.capacity = Math.floor(22 * 1024 / detail.groundSize);
-    this.reader = gl.createFramebuffer();
     if (grid.surfaces.length > MAX_SURFACES) throw new RangeError(`A place can use at most ${MAX_SURFACES} surfaces`);
     grid.surfaces.forEach((name, i) => {
       const surface = surfaces[name];
@@ -62,7 +59,10 @@ export class Ground {
     const pixels = new Uint8Array(grid.width * grid.depth * 4);
     grid.surface.forEach((value, i) => pixels.set([value, grid.blocked[i]!, 0, 255], i * 4));
     this.map = createTexture(gl, grid.width, grid.depth, "colour", { data: pixels, nearest: true });
+    this.land = createTexture(gl, grid.width + 1, grid.depth + 1, "height", { data: grid.heights, nearest: true });
+    this.tiled = measureTiles(grid);
     this.mesh = createGrid(gl, detail.groundSteps);
+    this.heights = new GroundHeights(gl, (area) => this.paintArea(area));
   }
 
   /**
@@ -72,16 +72,11 @@ export class Ground {
    * before the frame starts.
    */
   prepare(view: View): readonly TilePlace[] {
-    const { visible, soon } = planTiles(view, this.grid, this.capacity - SPARE), before = this.painted;
+    const { visible, soon } = planTiles(view, this.tiled, this.capacity), before = this.painted;
     for (const [x, y] of visible) this.tile(x, y);
     for (const [x, y] of soon) {
       if (this.painted > before && !this.tiles.has(`${x},${y}`)) continue;
       this.tile(x, y); // also keeps a painted tile from being thrown away
-    }
-    for (const tile of this.tiles.values()) {
-      if (tile.delivery && this.gl.getSyncParameter(tile.delivery.ready, this.gl.SYNC_STATUS) === this.gl.SIGNALED) {
-        this.receiveHeights(tile);
-      }
     }
     return visible;
   }
@@ -90,7 +85,7 @@ export class Ground {
   draw(program: Program, tiles: readonly TilePlace[]): number {
     const { gl } = this;
     const edge = MARGIN / this.size;
-    program.texture("uNoise", this.noise.handle).set("uPainted", [edge, edge, 1 - 2 * edge, 1 - 2 * edge]);
+    program.texture("uNoise", this.noise.handle).texture("uLand", this.land.handle).set("uPainted", [edge, edge, 1 - 2 * edge, 1 - 2 * edge]);
     gl.bindVertexArray(this.mesh.layout);
     for (const [x, y] of tiles) {
       const [colour, shape] = this.tile(x, y).target.textures as [Texture, Texture];
@@ -99,22 +94,6 @@ export class Ground {
       gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_SHORT, 0);
     }
     return tiles.length;
-  }
-
-  /** Height of the paving or snow at a point, in metres. Paints the tile if needed. */
-  heightAt(x: number, y: number): number {
-    let sum = 0;
-    // The middle and four points around it, so a joint between two stones does not matter.
-    for (const [dx, dy] of [[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]] as const) {
-      const u = (x + dx) / CELL / TILE, v = (y + dy) / CELL / TILE;
-      const tile = this.tile(Math.floor(u), Math.floor(v)), { heights } = tile;
-      this.receiveHeights(tile); // waits only when something stands on a tile that was painted just now
-      const edge = MARGIN / this.size;
-      const pixel = (share: number) =>
-        clamp(Math.floor((edge + (share - Math.floor(share)) * (1 - 2 * edge)) * HEIGHTS), 0, HEIGHTS - 1);
-      sum += ((heights[(pixel(v) * HEIGHTS + pixel(u)) * 4 + 2]! / 255) * 64 - 16) / UNITS_PER_METRE;
-    }
-    return sum / 5;
   }
 
   /** How many tiles were painted so far. */
@@ -133,7 +112,6 @@ export class Ground {
   private takeOldTarget(): Target | undefined {
     if (this.tiles.size < this.capacity) return undefined;
     const [key, tile] = [...this.tiles].reduce((a, b) => (a[1].lastUsed < b[1].lastUsed ? a : b));
-    this.receiveHeights(tile);
     this.tiles.delete(key);
     return tile.target;
   }
@@ -147,43 +125,23 @@ export class Ground {
     ]);
     const margin = (TILE * MARGIN) / (size - 2 * MARGIN);
     target.bind();
+    this.paintArea([x * TILE - margin, y * TILE - margin, TILE + 2 * margin, TILE + 2 * margin]);
+    for (const texture of target.textures) updateMipmaps(gl, texture);
+    return { target, lastUsed: 0 };
+  }
+
+  /** Paints a part of the ground into the target in use. The area holds a corner and a size, in ground squares. */
+  private paintArea(area: readonly number[]): void {
+    const { gl } = this;
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     this.programs.groundPaint.use()
-      .texture("uNoise", this.noise.handle).texture("uMap", this.map.handle)
-      .set("uArea", [x * TILE - margin, y * TILE - margin, TILE + 2 * margin, TILE + 2 * margin])
+      .texture("uNoise", this.noise.handle).texture("uMap", this.map.handle).set("uArea", area)
       .set("uMapSize", [this.grid.width, this.grid.depth])
       .set("uSnow", this.snowCover).set("uOutside", this.grid.outside)
       .set("uSurface", this.surface).set("uTint", this.tint);
     gl.bindVertexArray(this.mesh.layout);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    for (const texture of target.textures) updateMipmaps(gl, texture);
-
-    // Ask for a small copy of the heights. Waiting for it here would stop the game until the card has drawn everything.
-    const heights = new Uint8Array(HEIGHTS * HEIGHTS * 4), buffer = gl.createBuffer();
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, heights.byteLength, gl.STREAM_READ);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.reader);
-    gl.framebufferTexture2D(
-      gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.textures[1]!.handle, Math.log2(size / HEIGHTS),
-    );
-    gl.readPixels(0, 0, HEIGHTS, HEIGHTS, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    const ready = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!;
-    gl.flush();
-    return { target, heights, delivery: { buffer, ready }, lastUsed: 0 };
-  }
-
-  /** Takes over the heights of a tile, and waits for them if they are not there yet. */
-  private receiveHeights(tile: Tile): void {
-    if (!tile.delivery) return;
-    const { gl } = this, { buffer, ready } = tile.delivery;
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, tile.heights);
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    gl.deleteBuffer(buffer);
-    gl.deleteSync(ready);
-    tile.delivery = undefined;
   }
 }
 

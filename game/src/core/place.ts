@@ -1,4 +1,5 @@
 import type { Vec3 } from "./matrix.ts";
+import { type Terrain, steepnessOf } from "./terrain.ts";
 import { CELL } from "./units.ts";
 
 /** What the ground is made of. Each one uses a pattern that the engine can draw, with its own settings. */
@@ -16,6 +17,8 @@ export interface GroundSurface {
   readonly hardEdge: boolean;
   /** Lays paving, a kerb and a gutter along the buildings. */
   readonly pavement: boolean;
+  /** Metres above the land at which a body stands. Without it, the body stands on the painted stones and snow. */
+  readonly lift?: number;
 }
 
 export interface Placement {
@@ -41,6 +44,8 @@ export interface PlaceFile {
     readonly outside: string;
     /** One letter per ground square. The first row is the top of the map, where y is highest. */
     readonly rows: readonly string[];
+    /** The height of each corner of the squares in centimetres, with the top of the map first. Without it, the map is flat. */
+    readonly heights?: readonly (readonly number[])[];
   };
   readonly models: readonly { readonly model: string; readonly at: readonly [number, number]; readonly turn?: number }[];
   readonly scatter: {
@@ -51,9 +56,7 @@ export interface PlaceFile {
 }
 
 /** The ground as a grid of squares. Square 0 has its corner at the origin. */
-export interface GroundGrid {
-  readonly width: number;
-  readonly depth: number;
+export interface GroundGrid extends Terrain {
   /** Names of the surfaces, in the order of the numbers in `surface`. */
   readonly surfaces: readonly string[];
   readonly surface: Uint8Array;
@@ -70,6 +73,7 @@ export function readGround(
   const surfaces = [...new Set([...Object.values(legend), outside])];
   const width = rows[0]?.length ?? 0, depth = rows.length;
   if (width === 0) throw new RangeError("The map is empty");
+  const heights = readHeights(file.ground.heights, width, depth);
   const surface = new Uint8Array(width * depth), blocked = new Uint8Array(width * depth);
   rows.forEach((row, fromTop) => {
     if (row.length !== width) throw new RangeError(`Map row ${fromTop + 1} has ${row.length} squares instead of ${width}`);
@@ -88,10 +92,27 @@ export function readGround(
     }
     for (let y = bottom; y < bottom + footprint[1]; y++) for (let x = left; x < left + footprint[0]; x++) {
       if (x < 0 || y < 0 || x >= width || y >= depth) throw new RangeError(`"${model}" reaches past the edge of the map`);
+      if (steepnessOf({ width, depth, heights }, x, y) > 0) throw new RangeError(`"${model}" must stand on level ground`);
       blocked[y * width + x] = 1;
     }
   }
-  return { width, depth, surfaces, surface, blocked, outside: surfaces.indexOf(outside) };
+  return { width, depth, heights, surfaces, surface, blocked, outside: surfaces.indexOf(outside) };
+}
+
+function readHeights(rows: PlaceFile["ground"]["heights"], width: number, depth: number): Float32Array {
+  const heights = new Float32Array((width + 1) * (depth + 1));
+  if (!rows) return heights;
+  if (rows.length !== depth + 1 || rows.some((row) => row.length !== width + 1)) {
+    throw new RangeError(`A map of ${width} by ${depth} squares needs ${width + 1} by ${depth + 1} heights`);
+  }
+  rows.forEach((row, fromTop) => heights.set(row.map((value) => value / 100), (depth - fromTop) * (width + 1)));
+  return heights;
+}
+
+/** Also blocks the squares that are too steep to walk on. `steepest` is in metres per metre. */
+export function blockSteepLand(grid: GroundGrid, steepest: number): GroundGrid {
+  const isSteep = (_: number, i: number) => steepnessOf(grid, i % grid.width, Math.floor(i / grid.width)) > steepest;
+  return { ...grid, blocked: grid.blocked.map((value, i) => (value || isSteep(value, i) ? 1 : 0)) };
 }
 
 /** Whether something stands at this point, or it lies outside the map. */

@@ -11,7 +11,7 @@ uniform mat4 uView;
 uniform int uShape;
 uniform float uTime, uWind;
 out vec3 vWorld, vNormal, vPattern, vPatternNormal, vAcross;
-out float vShade;
+out float vShade, vAboveLand;
 flat out vec4 vColour, vSurface;
 flat out vec3 vSize;
 
@@ -67,5 +67,6 @@ void main() {
     point = a0.xyz + rotate(a2, vPattern);
   }
   vWorld = point / UNITS_PER_METRE;
+  vAboveLand = vWorld.z - landAt(vWorld.xy);
   gl_Position = uView * vec4(vWorld, 1.0);
 }

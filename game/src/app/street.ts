@@ -8,16 +8,17 @@ import streetCorner from "../../content/places/street-corner.json";
 import { clipLength } from "../core/animation.ts";
 import { type Picture, decodeFigure } from "../core/figure.ts";
 import { type ModelPack, decodePack } from "../core/model-pack.ts";
-import { type PlaceFile, readGround } from "../core/place.ts";
+import { type PlaceFile, blockSteepLand, readGround } from "../core/place.ts";
 import { type Building, createSight } from "../core/sight.ts";
 import { scatter } from "../core/scatter.ts";
+import { landAt } from "../core/terrain.ts";
 import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import type { FigureSource } from "../engine/figure-field.ts";
 import type { Camera, Detail } from "../engine/look.ts";
 import { type FrameReport, type Place, Renderer } from "../engine/renderer.ts";
 import type { SteadySound } from "../engine/sound-player.ts";
 import type { FightNumbers } from "../rules/fight.ts";
-import type { Obstacles } from "../rules/obstacles.ts";
+import type { Obstacles, Spot } from "../rules/obstacles.ts";
 import type { Look } from "./animate.ts";
 import { type FightPlace, Game } from "./game.ts";
 import { type Gait, type StandIn, moveStandIn, standInFootprints } from "./stand-in.ts";
@@ -32,14 +33,37 @@ export interface Models {
   readonly figures: Readonly<Record<string, FigureSource>>;
 }
 
-async function load(name: string): Promise<ArrayBuffer> {
-  const response = await fetch(`${import.meta.env.BASE_URL}models/${name}.bin`);
-  if (!response.ok) throw new Error(`${name}.bin did not load: ${response.status}`);
-  return response.arrayBuffer();
+async function load(name: string): Promise<Response> {
+  const response = await fetch(`${import.meta.env.BASE_URL}models/${name}`);
+  if (!response.ok) throw new Error(`${name} did not load: ${response.status}`);
+  return response;
+}
+
+const loadBytes = async (name: string) => (await load(`${name}.bin`)).arrayBuffer();
+
+/** A map with the people who start on it. */
+export interface PlayableFile extends PlaceFile {
+  readonly hero: Start;
+  readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
+  readonly standIns?: readonly StandIn[];
+}
+
+interface Start {
+  readonly figure: string;
+  readonly at: Spot;
+  readonly turn: number;
+}
+
+const STREET_CORNER = streetCorner as unknown as PlayableFile;
+
+/** 500 by 500 metres of streets, made by `src/tools/make-test-area.ts`. */
+export async function loadTestArea(): Promise<PlayableFile> {
+  const file = await (await load("test-area.json")).json() as PlaceFile;
+  return { ...file, hero: { ...STREET_CORNER.hero, at: [203, 203] } };
 }
 
 async function loadFigure(name: string): Promise<FigureSource> {
-  const figure = decodeFigure(await load(name));
+  const figure = decodeFigure(await loadBytes(name));
   // Keep the numbers exactly as they are in the file.
   const open = ({ bytes, type }: Picture) =>
     createImageBitmap(new Blob([bytes], { type }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
@@ -51,7 +75,7 @@ async function loadFigure(name: string): Promise<FigureSource> {
 
 export async function loadModels(): Promise<Models> {
   const names = Object.keys(figures);
-  const [pack, ...sources] = await Promise.all([load("street").then(decodePack), ...names.map(loadFigure)]);
+  const [pack, ...sources] = await Promise.all([loadBytes("street").then(decodePack), ...names.map(loadFigure)]);
   return { pack, figures: Object.fromEntries(names.map((name, i) => [name, sources[i]!])) };
 }
 
@@ -76,11 +100,11 @@ export interface Street {
   startGame(withEnemies: boolean): Game;
 }
 
-export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail): Street {
-  const place = preparePlace(models, streetCorner as unknown as PlaceFile);
+export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail, file = STREET_CORNER): Street {
+  const place = preparePlace(models, file);
   const renderer = new Renderer(canvas, models.pack, place, detail);
   const isHidden = createSight(findBuildings(models.pack, place));
-  const standIns = (streetCorner.standIns as unknown as StandIn[]).map((standIn) => {
+  const standIns = (file.standIns ?? []).map((standIn) => {
     const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.warrior;
     const { speed: walkSpeed, steps } = clips.walk;
     const gait: Gait = {
@@ -99,10 +123,13 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
       return renderer.draw(CAMERA, moment, time, width, height);
     },
     startGame(withEnemies) {
-      const { hero, enemies } = streetCorner;
-      const start = { at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place), isHidden };
+      const { hero, enemies = { figure: "fiend", at: [] } } = file;
+      const start: FightPlace = {
+        at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place),
+        landAt: (x, y) => landAt(place.grid, x, y), isHidden,
+      };
       const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
-      return new Game(start as unknown as FightPlace, fightNumbers as unknown as FightNumbers, looks, CAMERA);
+      return new Game(start, fightNumbers as unknown as FightNumbers, looks, CAMERA);
     },
   };
 }
@@ -116,12 +143,13 @@ function findLook(models: Models, name: string): Look {
 }
 
 /** The ground that each building covers, and its height. */
-function findBuildings(pack: ModelPack, { placements }: Place): Building[] {
+function findBuildings(pack: ModelPack, { grid, placements }: Place): Building[] {
   return placements.flatMap(({ model, at: [x, y] }) => {
     const { footprint, pieces } = pack.models[model]!;
     if (!footprint) return [];
     const top = pieces.reduce((most, { at }) => Math.max(most, at[2]), 0) / UNITS_PER_METRE;
-    return [{ low: [x, y, 0], high: [x + footprint[0] * CELL, y + footprint[1] * CELL, top] }];
+    const land = landAt(grid, x, y);
+    return [{ low: [x, y, land], high: [x + footprint[0] * CELL, y + footprint[1] * CELL, land + top] }];
   });
 }
 
@@ -131,7 +159,7 @@ function findObstacles({ grid, placements }: Place): Obstacles {
     const radius = sizes[model];
     return radius === undefined ? [] : [{ at, radius }];
   });
-  return { grid, round };
+  return { grid: blockSteepLand(grid, fightNumbers.steepest), round };
 }
 
 /** The weather, and every lamp that makes a sound. */

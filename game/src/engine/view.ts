@@ -1,4 +1,5 @@
 import { type Mat4, type Vec3, add, invert, lookAt, multiply, normalize, orthographic, perspective, project } from "../core/matrix.ts";
+import { meetLand } from "../core/terrain.ts";
 import type { Camera } from "./look.ts";
 
 /** What the camera sees in one frame. */
@@ -29,8 +30,7 @@ export function createView({ target, distance, pitch, yaw, fieldOfView }: Camera
 
 /** The scene as the sun sees it: a square around the target, `half` metres from the middle to each side. */
 export function createSunView(direction: Vec3, target: Vec3, half: number, pixels: number): Mat4 {
-  const centre: Vec3 = [target[0], target[1], 0];
-  const pose = [...lookAt(add(centre, normalize(direction), 30), centre)];
+  const pose = [...lookAt(add(target, normalize(direction), 30), target)];
   // Move in whole shadow pixels, so shadows do not shimmer when the camera moves.
   const pixel = (half * 2) / pixels;
   pose[12] = Math.round(pose[12]! / pixel) * pixel;
@@ -38,32 +38,47 @@ export function createSunView(direction: Vec3, target: Vec3, half: number, pixel
   return multiply(orthographic(half, 1, 75), pose);
 }
 
-/** Whether a ball touches the part of the world that the matrix shows. */
-export function isInView(matrix: Mat4, [x, y, z]: Vec3, radius: number): boolean {
+/** Creates a quick test that tells whether a ball touches the part of the world that the matrix shows. */
+export function createViewTest(matrix: Mat4): (centre: Vec3, radius: number) => boolean {
+  const planes = new Float64Array(24);
+  let at = 0;
   for (let axis = 0; axis < 3; axis++) for (const side of [1, -1]) {
     const plane = [0, 1, 2, 3].map((column) => matrix[column * 4 + 3]! + side * matrix[column * 4 + axis]!);
-    const [a, b, c, d] = plane as [number, number, number, number];
-    if (a * x + b * y + c * z + d < -radius * Math.hypot(a, b, c)) return false;
+    const length = Math.hypot(plane[0]!, plane[1]!, plane[2]!);
+    for (const value of plane) planes[at++] = value / length;
   }
-  return true;
+  return (centre, radius) => {
+    const x = centre[0], y = centre[1], z = centre[2];
+    for (let i = 0; i < 24; i += 4) {
+      if (planes[i]! * x + planes[i + 1]! * y + planes[i + 2]! * z + planes[i + 3]! < -radius) return false;
+    }
+    return true;
+  };
 }
 
-/** The point at a height above the ground, in metres, under a point of the picture that goes from -1 to 1. */
+/** The same for a single ball. */
+export function isInView(matrix: Mat4, centre: Vec3, radius: number): boolean {
+  return createViewTest(matrix)(centre, radius);
+}
+
+/** The point where the ground shows at a point of the picture that goes from -1 to 1. Metres. */
 export function pointOnGround(
-  view: View, [x, y]: readonly [number, number], height = 0,
+  view: View, [x, y]: readonly [number, number], heightAt: (x: number, y: number) => number = () => 0,
 ): readonly [number, number] | undefined {
-  const far = project(view.inverse, [x, y, 0.5]), drop = view.eye[2] - far[2];
-  if (drop <= 0) return undefined; // the sky
-  const [groundX, groundY] = add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], (view.eye[2] - height) / drop);
-  return [groundX, groundY];
+  const far = project(view.inverse, [x, y, 1]), line: Vec3 = [far[0] - view.eye[0], far[1] - view.eye[1], far[2] - view.eye[2]];
+  return meetLand(heightAt, view.eye, normalize(line), Math.hypot(...line));
 }
 
-/** The box of ground, at height 0, that shows in the picture. */
-export function groundInView(view: View): { low: readonly [number, number]; high: readonly [number, number] } {
-  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => {
+/** The box around all points that show in the picture and lie between two heights in metres. */
+export function groundInView(
+  view: View, lowest = 0, highest = 0,
+): { low: readonly [number, number]; high: readonly [number, number] } {
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([sx, sy]) => {
     const far = project(view.inverse, [sx!, sy!, 0.5]);
-    const share = view.eye[2] / (view.eye[2] - far[2]);
-    return add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], share);
+    return [lowest, highest].map((height) => {
+      const share = (view.eye[2] - height) / (view.eye[2] - far[2]);
+      return add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], share);
+    });
   });
   const xs = corners.map((corner) => corner[0]), ys = corners.map((corner) => corner[1]);
   return { low: [Math.min(...xs), Math.min(...ys)], high: [Math.max(...xs), Math.max(...ys)] };

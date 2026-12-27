@@ -1,10 +1,10 @@
-import { type Vec3, project } from "../core/matrix.ts";
+import { type Vec3, mix, project } from "../core/matrix.ts";
 import { type Random, seededRandom } from "../core/random.ts";
 import type { Actor } from "../engine/figure-field.ts";
 import type { Footprint } from "../engine/footprints.ts";
 import type { Camera } from "../engine/look.ts";
 import type { Hit, Moment } from "../engine/renderer.ts";
-import { createView, pointOnGround } from "../engine/view.ts";
+import { type View, createView, pointOnGround } from "../engine/view.ts";
 import {
   type Enemy, type Fight, type FightEvent, type FightNumbers, type Fighter, type HeroWish, startFight, stepFight,
 } from "../rules/fight.ts";
@@ -25,6 +25,7 @@ const SHAKE = 0.09; // metres that the camera moves at first after a hit
 const SHAKE_TIME = 0.22; // seconds
 const FLASH = 0.14; // seconds that a figure lights up when it is hit
 const SPARKS_AT = 1; // metres above the ground
+const BAR_AT = 1.9; // metres above the ground
 const KEEP_HITS = 1; // second, longer than any spark lasts
 const OPEN_TIME = 0.25; // seconds until a building that hides the hero has opened
 const SHOW_HEALTH = 4; // seconds that an enemy shows its health after a hit
@@ -37,6 +38,8 @@ export interface FightPlace {
   readonly turn: number;
   readonly enemies: readonly Spot[];
   readonly obstacles: Obstacles;
+  /** The height of the land in metres. Without it, the place is flat. */
+  readonly landAt?: (x: number, y: number) => number;
   /** Whether a building stands between two points. */
   readonly isHidden?: (from: Vec3, eye: Vec3) => boolean;
 }
@@ -83,7 +86,7 @@ export class Game {
   private stuck = 0;
   /** How far a building has opened, from 0 to 1. */
   private open = 0;
-  private middle: Spot;
+  private middle: Vec3;
   private readonly prints: Print[] = [];
   private hits: (Omit<Hit, "age"> & { readonly made: number })[] = [];
   private hitCount = 0;
@@ -95,7 +98,7 @@ export class Game {
     this.view = view;
     this.random = seededRandom(seed);
     this.now = this.before = startFight(place.at, place.turn, place.enemies, numbers);
-    this.middle = place.at;
+    this.middle = this.above(place.at);
   }
 
   /** Where the hero is drawn: between the last two steps of the rules, so it moves evenly at any frame rate. */
@@ -118,8 +121,8 @@ export class Game {
   }
 
   get camera(): Camera {
-    const [x, y] = this.middle, strength = SHAKE * Math.max(1 - this.shaken / SHAKE_TIME, 0) ** 2;
-    const height = this.view.target[2];
+    const [x, y, land] = this.middle, strength = SHAKE * Math.max(1 - this.shaken / SHAKE_TIME, 0) ** 2;
+    const height = land + this.view.target[2];
     if (strength === 0) return { ...this.view, target: [x, y, height] };
     const shift = (speed: number) => Math.sin(this.shaken * speed) * strength;
     return { ...this.view, target: [x + shift(95), y + shift(-80), height + shift(110)] };
@@ -150,8 +153,8 @@ export class Game {
       this.startAgain();
     }
     const { at } = this.hero, share = 1 - Math.exp(-FOLLOW * passed);
-    this.middle = [this.middle[0] + (at[0] - this.middle[0]) * share, this.middle[1] + (at[1] - this.middle[1]) * share];
-    const { eye } = createView(this.camera, aspect), hidden = this.place.isHidden?.([at[0], at[1], CHEST], eye) ?? false;
+    this.middle = mix(this.middle, this.above(at), share);
+    const { eye } = createView(this.camera, aspect), hidden = this.place.isHidden?.(this.above(at, CHEST), eye) ?? false;
     this.open = Math.min(Math.max(this.open + (hidden ? passed : -passed) / OPEN_TIME, 0), 1);
     return sounds;
   }
@@ -172,7 +175,7 @@ export class Game {
         ...this.enemies().map((other, i) => draw(other, numbers.enemy, enemy, i * 0.37)),
       ],
       footprints: this.prints.map(({ made, ...print }) => ({ ...print, depth: Math.max(1 - (this.time - made) / FILL, 0) })),
-      opening: { at: [...this.hero.at, CHEST], size: this.open },
+      opening: { at: this.above(this.hero.at, CHEST), size: this.open },
       hits: this.hits.map(({ made, ...hit }) => ({ ...hit, age: this.time + this.left - made })),
     };
   }
@@ -182,7 +185,7 @@ export class Game {
     const { matrix } = createView(this.camera, aspect);
     return this.enemies().filter(({ health, hurt = Infinity }) => health > 0 && hurt < SHOW_HEALTH)
       .map(({ id, health, at }) => {
-        const [x, y] = project(matrix, [at[0], at[1], 1.9]);
+        const [x, y] = project(matrix, this.above(at, BAR_AT));
         return { id, health: health / this.numbers.enemy.health, point: [x, y] };
       });
   }
@@ -210,7 +213,7 @@ export class Game {
       this.shaken = 0;
       this.hits = this.hits.filter(({ made }) => this.time - made < KEEP_HITS);
       // The blow lands on the near side of the body.
-      const place = [at[0] - Math.cos(heading) * 0.3, at[1] - Math.sin(heading) * 0.3, SPARKS_AT] as const;
+      const place = this.above([at[0] - Math.cos(heading) * 0.3, at[1] - Math.sin(heading) * 0.3], SPARKS_AT);
       this.hits.push({ at: place, turn: heading, seed: this.hitCount++ % 100, made: this.time });
       if (!isHero) this.frozen = FREEZE;
     }
@@ -222,7 +225,7 @@ export class Game {
     this.quiet = enemies.some(({ health }) => health > 0) || place.enemies.length === 0 ? 0 : this.quiet + STEP;
     if ((hero.fallen ?? 0) > numbers.startsAgainAfter) {
       this.now = this.before = startFight(place.at, place.turn, place.enemies, numbers);
-      this.middle = place.at;
+      this.middle = this.above(place.at);
       this.goal = this.target = undefined;
     } else if (this.quiet > numbers.nextGroupAfter) {
       const next = startFight(hero.at, hero.turn, place.enemies, numbers);
@@ -260,9 +263,18 @@ export class Game {
     this.stuck = 0;
     if (begins) this.target = undefined;
     const isAlive = this.now.enemies.some(({ id, health }) => id === this.target && health > 0);
-    if (begins || (this.aiming && !isAlive)) this.target = this.enemyAt(pointOnGround(view, point, CHEST));
+    if (begins || (this.aiming && !isAlive)) this.target = this.enemyAt(this.pointAt(view, point, CHEST));
     if (begins) this.aiming = this.target !== undefined;
-    this.goal = this.aiming ? undefined : pointOnGround(view, point) ?? this.goal;
+    this.goal = this.aiming ? undefined : this.pointAt(view, point, 0) ?? this.goal;
+  }
+
+  /** A point some metres above the land. */
+  private above([x, y]: Spot, height = 0): Vec3 {
+    return [x, y, (this.place.landAt?.(x, y) ?? 0) + height];
+  }
+
+  private pointAt(view: View, point: Spot, height: number): Spot | undefined {
+    return pointOnGround(view, point, (x, y) => this.above([x, y], height)[2]);
   }
 
   private enemyAt(spot: Spot | undefined): string | undefined {
