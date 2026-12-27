@@ -23,13 +23,13 @@
 
 ## Next
 
-1. Measure the [test fight](design/systems/combat.md) in the speed test, and find the slowest frames (phase 3).
+1. Find the cause of the slowest frames, once a phone and a computer have run the new speed test (phase 3).
 2. Add sparks to the hits and light more lamps (phase 3).
 3. Decide whether we keep this engine, once Matth has played the fight.
 
 ## Waiting on Matth
 
-- The results of the speed test on their computer.
+- The results of the new speed test, which includes the fight, on their computer and phone.
 - How the test fight feels: running, hits, difficulty and sounds.
 - The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
 - Where the art comes from, needed in phase 3.

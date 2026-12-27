@@ -102,6 +102,7 @@ test("the player can turn the sound on and off, and the game remembers it", asyn
     if (message.text().includes("Sound is not available")) problems.push(message.text());
   });
   await page.setViewportSize({ width: 320, height: 180 });
+  await skipDrawing(page);
   await page.goto("/");
   const button = page.getByRole("button", { name: "Sound" });
   await expect(button).toHaveAttribute("aria-pressed", "false", { timeout: 60_000 });
