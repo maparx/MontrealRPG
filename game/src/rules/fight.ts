@@ -78,6 +78,8 @@ export interface FightEvent {
   /** Who swings, or who is hit or falls. */
   readonly id: string;
   readonly at: Spot;
+  /** The direction of the blow, for a hit. */
+  readonly heading?: number;
 }
 
 const PUSH_TIME = 0.15; // seconds
@@ -127,19 +129,21 @@ export function stepFight(
     heroLands && isUp(enemy) && reaches(hero, enemy, numbers.hero.strike, numbers.enemy.radius));
   const hitsOnHero = isUp(hero) ? enemies.filter((enemy, i) => lands(fight.enemies[i]!, enemy, numbers.enemy.strike)
     && reaches(enemy, hero, numbers.enemy.strike, numbers.hero.radius)) : [];
-  const hurt = <T extends Fighter>(fighter: T, damage: Range): T => {
+  const hurt = <T extends Fighter>(fighter: T, damage: Range, heading: number): T => {
     const amount = Math.round(pick(damage, random)), health = Math.max(fighter.health - amount, 0);
-    events.push({ kind: "hit", id: fighter.id, at: fighter.at });
+    events.push({ kind: "hit", id: fighter.id, at: fighter.at, heading });
     if (health > 0) return { ...fighter, health, hurt: 0 };
     events.push({ kind: "fall", id: fighter.id, at: fighter.at });
     const { strike: _, ...rest } = fighter;
     return { ...rest, health, hurt: 0, fallen: 0, speed: 0 } as T;
   };
-  for (const _ of hitsOnHero) if (isUp(hero)) hero = hurt(hero, numbers.enemy.strike.damage);
+  for (const enemy of hitsOnHero) {
+    if (isUp(hero)) hero = hurt(hero, numbers.enemy.strike.damage, headingTo(enemy, hero));
+  }
   enemies = enemies.map((enemy) => {
     if (!hitEnemies.includes(enemy)) return enemy;
     const heading = headingTo(hero, enemy);
-    const after = { ...hurt(enemy, numbers.hero.strike.damage), awake: true, speed: 0 };
+    const after = { ...hurt(enemy, numbers.hero.strike.damage, heading), awake: true, speed: 0 };
     // A raised weapon comes down all the same. Otherwise a hero who keeps striking would never be in danger.
     return { ...after, pushed: after.strike === undefined ? [Math.cos(heading), Math.sin(heading)] : [0, 0] };
   });

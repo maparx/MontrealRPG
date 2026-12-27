@@ -7,9 +7,13 @@ uniform mat4 uInverseView, uView, uSunView;
 uniform vec3 uEye, uSunDirection, uSunColour, uSkyColour, uGroundColour, uFogColour;
 uniform vec3 uFog; // where haze starts, how fast it thickens, and how much ground mist
 uniform float uTime, uShadowBlur;
-uniform int uLampCount;
-uniform vec4 uLampPlace[MAX_LAMPS]; // position, reach
-uniform vec4 uLampColour[MAX_LAMPS]; // colour, then 1 for a lamp that casts shadows
+uniform sampler2D uLamps, uLampLists;
+
+// The number of a lamp that can change this part of the picture, or a negative number after the last one.
+int lampAt(int place) {
+  ivec2 cell = min(ivec2(vUv * vec2(LIST_COLUMNS, LIST_ROWS)), ivec2(LIST_COLUMNS, LIST_ROWS) - 1);
+  return int(texelFetch(uLampLists, ivec2(place / 4, cell.y * LIST_COLUMNS + cell.x), 0)[place % 4]);
+}
 
 vec3 worldAt(vec2 uv, float depth) {
   vec4 p = uInverseView * vec4(vec3(uv, depth) * 2.0 - 1.0, 1.0);
@@ -77,9 +81,12 @@ vec3 lightPoint(vec3 point, vec3 toEye) {
   result += skyAlong(reflect(-toEye, normal), rough) * (shine + (max(vec3(1.0 - rough), shine) - shine) * grazing) *
     pow(1.0 - rough * 0.82, 1.6) * 1.6 * open * mix(0.35, 1.0, sunlit);
 
-  for (int i = 0; i < uLampCount; i++) {
-    vec3 toLamp = uLampPlace[i].xyz - point;
-    float squared = dot(toLamp, toLamp), reach = uLampPlace[i].w;
+  for (int i = 0; i < LAMPS_PER_CELL; i++) {
+    int lamp = lampAt(i);
+    if (lamp < 0) break;
+    vec4 place = texelFetch(uLamps, ivec2(lamp, L_PLACE), 0); // position, reach
+    vec3 toLamp = place.xyz - point;
+    float squared = dot(toLamp, toLamp), reach = place.w;
     if (squared > reach * reach) continue;
     float size = sqrt(squared);
     toLamp /= size;
@@ -87,9 +94,10 @@ vec3 lightPoint(vec3 point, vec3 toEye) {
     if (snow) angle = angle * 0.85 + 0.15;
     if (angle <= 0.0) continue;
     float fade = 1.0 - squared * squared / (reach * reach * reach * reach);
+    vec4 light = texelFetch(uLamps, ivec2(lamp, L_COLOUR), 0); // colour, then 1 for a lamp that casts shadows
     float strength = fade * fade / (squared + 1.406);
-    if (uLampColour[i].w > 0.5) strength *= lampShadow(point, toLamp, min(size, 6.25), normal);
-    result += (matt * angle + highlight(normal, toEye, toLamp, max(rough, 0.14), shine) * 1.2) * uLampColour[i].rgb *
+    if (light.w > 0.5) strength *= lampShadow(point, toLamp, min(size, 6.25), normal);
+    result += (matt * angle + highlight(normal, toEye, toLamp, max(rough, 0.14), shine) * 1.2) * light.rgb *
       strength * mix(0.4, 1.0, open);
   }
   if (snow) {
@@ -118,13 +126,16 @@ void main() {
   colour = mix(colour, uFogColour * (0.75 + 0.5 * wisps), air);
 
   // Lamps light up the mist between them and the camera.
-  for (int i = 0; i < uLampCount; i++) {
-    vec3 fromLamp = uEye - uLampPlace[i].xyz;
-    float reach = uLampPlace[i].w, along = dot(direction, fromLamp);
+  for (int i = 0; i < LAMPS_PER_CELL; i++) {
+    int lamp = lampAt(i);
+    if (lamp < 0) break;
+    vec4 place = texelFetch(uLamps, ivec2(lamp, L_PLACE), 0); // position, reach
+    vec3 fromLamp = uEye - place.xyz;
+    float reach = place.w, along = dot(direction, fromLamp);
     float closest = sqrt(max(dot(fromLamp, fromLamp) - along * along, 0.019));
     float amount = (atan((distance(point, uEye) + along) / closest) - atan(along / closest)) / closest;
     amount *= smoothstep(reach, reach * 0.15, closest);
-    colour += uLampColour[i].rgb * max(amount, 0.0) * uFog.z * 0.016;
+    colour += texelFetch(uLamps, ivec2(lamp, L_COLOUR), 0).rgb * max(amount, 0.0) * uFog.z * 0.016;
   }
   result = vec4(max(colour, 0.0), 1.0);
 }

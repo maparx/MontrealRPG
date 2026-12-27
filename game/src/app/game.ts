@@ -3,7 +3,7 @@ import { type Random, seededRandom } from "../core/random.ts";
 import type { Actor } from "../engine/figure-field.ts";
 import type { Footprint } from "../engine/footprints.ts";
 import type { Camera } from "../engine/look.ts";
-import type { Moment } from "../engine/renderer.ts";
+import type { Hit, Moment } from "../engine/renderer.ts";
 import { createView, pointOnGround } from "../engine/view.ts";
 import {
   type Enemy, type Fight, type FightEvent, type FightNumbers, type Fighter, type HeroWish, startFight, stepFight,
@@ -24,6 +24,8 @@ const FREEZE = 0.05; // seconds that everything stops when the hero hits, so tha
 const SHAKE = 0.09; // metres that the camera moves at first after a hit
 const SHAKE_TIME = 0.22; // seconds
 const FLASH = 0.14; // seconds that a figure lights up when it is hit
+const SPARKS_AT = 1; // metres above the ground
+const KEEP_HITS = 1; // second, longer than any spark lasts
 const SHOW_HEALTH = 4; // seconds that an enemy shows its health after a hit
 const REMEMBER = 0.25; // seconds that a press of the strike button counts, so one near the end of a strike is not lost
 const SINK_AFTER = 4; // seconds until a body starts to sink into the ground
@@ -78,6 +80,8 @@ export class Game {
   private stuck = 0;
   private middle: Spot;
   private readonly prints: Print[] = [];
+  private hits: (Omit<Hit, "age"> & { readonly made: number })[] = [];
+  private hitCount = 0;
 
   constructor(place: FightPlace, numbers: FightNumbers, looks: { hero: Look; enemy: Look }, view: Camera, seed = 1) {
     this.place = place;
@@ -156,6 +160,7 @@ export class Game {
         ...this.enemies().map((other, i) => draw(other, numbers.enemy, enemy, i * 0.37)),
       ],
       footprints: this.prints.map(({ made, ...print }) => ({ ...print, depth: Math.max(1 - (this.time - made) / FILL, 0) })),
+      hits: this.hits.map(({ made, ...hit }) => ({ ...hit, age: this.time + this.left - made })),
     };
   }
 
@@ -181,7 +186,7 @@ export class Game {
     };
   }
 
-  private react({ kind, id, at }: FightEvent): GameSound {
+  private react({ kind, id, at, heading = 0 }: FightEvent): GameSound {
     const isHero = id === "hero";
     // A tap on an enemy is worth one strike.
     if (kind === "swing" && isHero) {
@@ -190,6 +195,10 @@ export class Game {
     }
     if (kind === "hit") {
       this.shaken = 0;
+      this.hits = this.hits.filter(({ made }) => this.time - made < KEEP_HITS);
+      // The blow lands on the near side of the body.
+      const place = [at[0] - Math.cos(heading) * 0.3, at[1] - Math.sin(heading) * 0.3, SPARKS_AT] as const;
+      this.hits.push({ at: place, turn: heading, seed: this.hitCount++ % 100, made: this.time });
       if (!isHero) this.frozen = FREEZE;
     }
     return { name: kind === "hit" && isHero ? "hurt" : kind, at };

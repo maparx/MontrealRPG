@@ -1,7 +1,7 @@
 // Smoke, sparks and flames. Each one follows from the time alone, so nothing has to be remembered between frames.
 uniform mat4 uView;
 uniform vec3 uEye, uRight, uUp, uWind;
-uniform vec4 uFire[MAX_LAMPS]; // the foot of the flames, then their height
+uniform sampler2D uLamps;
 uniform int uKind, uPerFire;
 uniform float uTime;
 out vec2 vCorner;
@@ -13,7 +13,7 @@ float random(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 
 void main() {
   vCorner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-  vec4 fire = uFire[gl_InstanceID / uPerFire];
+  vec4 fire = texelFetch(uLamps, ivec2(gl_InstanceID / uPerFire, L_FIRE), 0); // the foot of the flames, then their height
   float number = float(gl_InstanceID), size = fire.w, offset = random(number + 0.7);
   if (uKind == FLAME) {
     float angle = number * 2.4, away = offset * 0.42 * size;
