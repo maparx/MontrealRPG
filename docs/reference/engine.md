@@ -119,6 +119,11 @@ A map can have a height for each corner of its ground squares (`heights` in the 
 Buildings need level ground. Stairs are a model on an even slope: the ground under them uses the surface `steps`, which
 lies too low to show, and its `lift` says how high a body stands.
 
+Water and glass are drawn over the lit picture, water first. A place file lists sheets of `water` with a level, and the
+land below that level is the bed. Panes are blades made of the material `glass`. Water and glass do not show in each
+other, cast no shadow and mirror only the sky, the sun and the lamps. `lighting.glsl` holds the light that they share
+with solid surfaces.
+
 Each ground tile is painted once, which takes long. `src/engine/ground-tiles.ts` therefore plans the tiles that may soon
 come into view, and the engine paints at most one of those per frame. `src/engine/ground-heights.ts` paints
 smaller pictures for the heights, and the graphics card sends them back a few frames later, so the game does not wait. When more ground is in view than fits in memory, the engine leaves

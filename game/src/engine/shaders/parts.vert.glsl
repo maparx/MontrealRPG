@@ -45,6 +45,7 @@ void main() {
     vNormal = flatNormal;
     vPattern = vec3(across * length(a1.xyz - a0.xyz), a2.w * 7.3, up * length(left));
     vPatternNormal = vec3(0.0, 1.0, 0.0);
+    vAcross = vec3(across, up, 0.0);
     vSize = vec3(1.0);
   } else {
     vec3 corner = aPoint;

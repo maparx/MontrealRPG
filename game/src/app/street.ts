@@ -8,7 +8,7 @@ import streetCorner from "../../content/places/street-corner.json";
 import { clipLength } from "../core/animation.ts";
 import { type Picture, decodeFigure } from "../core/figure.ts";
 import { type ModelPack, decodePack } from "../core/model-pack.ts";
-import { type PlaceFile, blockSteepLand, readGround } from "../core/place.ts";
+import { type PlaceFile, blockWildLand, readGround } from "../core/place.ts";
 import { type Building, createSight } from "../core/sight.ts";
 import { scatter } from "../core/scatter.ts";
 import { landAt } from "../core/terrain.ts";
@@ -84,7 +84,7 @@ export function preparePlace({ pack, figures: sources }: Models, file: PlaceFile
   const grid = readGround(file, (model) => pack.models[model]?.footprint);
   const placements = file.models.map(({ model, at, turn }) => ({ model, at, turn: turn ?? 0 }));
   placements.push(...scatter(grid, file.scatter));
-  return { grid, placements, surfaces, lamps, look: winterDay, figures: sources } as unknown as Place;
+  return { grid, placements, water: file.water ?? [], surfaces, lamps, look: winterDay, figures: sources } as unknown as Place;
 }
 
 export interface Street {
@@ -153,13 +153,13 @@ function findBuildings(pack: ModelPack, { grid, placements }: Place): Building[]
   });
 }
 
-function findObstacles({ grid, placements }: Place): Obstacles {
+function findObstacles({ grid, placements, water }: Place): Obstacles {
   const sizes: Readonly<Record<string, number>> = obstacleSizes;
   const round = placements.flatMap(({ model, at }) => {
     const radius = sizes[model];
     return radius === undefined ? [] : [{ at, radius }];
   });
-  return { grid: blockSteepLand(grid, fightNumbers.steepest), round };
+  return { grid: blockWildLand(grid, water, fightNumbers), round };
 }
 
 /** The weather, and every lamp that makes a sound. */

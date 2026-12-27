@@ -1,5 +1,5 @@
 import { type Vec3, add } from "../core/matrix.ts";
-import type { ModelPack } from "../core/model-pack.ts";
+import type { ModelPack, Part } from "../core/model-pack.ts";
 import type { Placement } from "../core/place.ts";
 import { type Terrain, landAt } from "../core/terrain.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
@@ -12,9 +12,13 @@ import { type NumberedPlacement, type Square, divideIntoSquares, planSquares } f
 
 const TILES_PER_FRAME = 1; // tiles of ground whose heights are asked for in one frame
 
+const isGlass = ({ material }: Part) => material.kind === "glass";
+
 /** Everything that stands in a place and never moves. Only the squares of the map around the camera are loaded. */
 export class Scenery {
   readonly parts: PartField;
+  /** Panes, which can be seen through. */
+  readonly glass: PartField;
   readonly pieces: PieceField;
   private readonly pack: ModelPack;
   private readonly kinds: Readonly<Record<string, LampKind>>;
@@ -36,6 +40,7 @@ export class Scenery {
     this.heights = heights;
     this.terrain = terrain;
     this.parts = new PartField(gl);
+    this.glass = new PartField(gl);
     this.pieces = new PieceField(gl, pack);
     this.squares = divideIntoSquares(placements);
     let lamps = 0;
@@ -55,6 +60,7 @@ export class Scenery {
     let changed = false;
     for (const { square } of [...this.loaded.values()]) if (isFar(square)) {
       this.parts.remove(square.key);
+      this.glass.remove(square.key);
       this.pieces.remove(square.key);
       this.loaded.delete(square.key);
       changed = true;
@@ -89,7 +95,8 @@ export class Scenery {
       const height = landAt(this.terrain, x, y) + rest;
       return { model: this.find(placement.model), at: [x, y, height] as Vec3, turn: placement.turn, placement };
     });
-    this.parts.add(square.key, placed);
+    this.parts.add(square.key, placed, (part) => !isGlass(part));
+    this.glass.add(square.key, placed, isGlass);
     this.pieces.add(square.key, placed);
     this.loaded.set(square.key, { square, lamps: placed.flatMap(({ at, placement }) => this.findLamps(placement, at)) });
   }

@@ -21,6 +21,7 @@
     "hurtTime": 0.4
   },
   "steepest": 0.6,
+  "deepestWade": 0.45,
   "attackersAtOnce": 4,
   "bodyStays": 6,
   "startsAgainAfter": 3,

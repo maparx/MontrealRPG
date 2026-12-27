@@ -81,7 +81,7 @@ The [design of the fight](../design/systems/combat.md) holds the rules and numbe
 
 - [x] A 500 m test area, whose things load in squares of 15 m as the player moves
 - [x] Slopes and stairs, with collision
-- [ ] See-through surfaces, such as water and glass
+- [x] See-through surfaces, such as water and glass
 
 **Exit criteria**
 

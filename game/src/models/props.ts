@@ -15,6 +15,7 @@ const EMBERS = ["#ff5a18", "#ff8a2a", "#c23a10"].map((hex) => material("glow", h
 const CHARCOAL = material("stone", "#1c1a19");
 const IRON = material("iron", "#3a3d40");
 const STEP_STONE = material("stone", "#6d6f71", { snow: 0.55 });
+const GLASS = material("glass", "#6f8a86");
 const WALL: Vec3 = [0.2, 0.198, 0.195], PAINT: Vec3 = [0.05, 0.06, 0.055];
 
 /** Small models that a scene can place by name. */
@@ -27,6 +28,7 @@ export function buildProps(): Record<string, Model> {
     },
   };
   models["fire-basket"] = fireBasket();
+  models["glass-pavilion"] = glassPavilion();
   models["stone-stairs"] = stoneStairs();
   for (const mesh of ["barrel", "crate", "bollard", "bench", "tree"]) models[mesh] = single(mesh);
   for (let i = 1; i <= 6; i++) {
@@ -49,6 +51,24 @@ function single(mesh: string): Model {
     mesh, at: [0, 0, 0], turn: 0, scale: 1, wall: WALL, paint: PAINT, seed: 0, lit: false, shadow: true,
   };
   return { parts: [], pieces: [piece], lights: [] };
+}
+
+/** Eight glass walls and a pointed glass roof on an iron frame, with a lamp inside. */
+function glassPavilion(): Model {
+  const sides = 8, radius = 1.3 * UNITS_PER_METRE, base = 14, eaves = 2.1 * UNITS_PER_METRE, top = 2.9 * UNITS_PER_METRE;
+  const corner = (i: number, z: number, size = radius): Vec3 =>
+    [Math.cos(((i + 0.5) / sides) * TAU) * size, Math.sin(((i + 0.5) / sides) * TAU) * size, z];
+  const peak: Vec3 = [0, 0, top], tip = 6;
+  const parts: Part[] = [ball([0, 0, top + 3], 4, IRON), rod([0, 0, 0], [0, 0, 46], 2, 1.4, IRON), ball([0, 0, 50], [5, 5, 6], FLAME)];
+  for (let i = 0; i < sides; i++) {
+    const middle = corner(i + 0.5, 0, radius * Math.cos(Math.PI / sides)), length = 2 * radius * Math.sin(Math.PI / sides);
+    parts.push(box(middle, [7, length + 5, base], STEP_STONE, [((i + 1) / sides) * TAU, 0, 0]));
+    parts.push(rod(corner(i, base), corner(i, eaves), 1.4, 1.4, IRON), rod(corner(i, eaves), peak, 1.1, 1.1, IRON));
+    for (const z of [base + 1, (base + eaves) / 2, eaves]) parts.push(rod(corner(i, z), corner(i + 1, z), 1, 1, IRON));
+    parts.push(blade([corner(i, base), corner(i + 1, base), corner(i + 1, eaves), corner(i, eaves)], GLASS, i));
+    parts.push(blade([corner(i, eaves), corner(i + 1, eaves), corner(i + 1, top, tip), corner(i, top, tip)], GLASS, i + sides));
+  }
+  return { parts, pieces: [], lights: [{ kind: "lamp", at: [0, 0, 50] }] };
 }
 
 /** Stairs that climb 2.5 m over 5 m along y, between two low walls. The land under them rises evenly. */

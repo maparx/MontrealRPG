@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import fightNumbers from "../content/balance/fight.json";
 import houses from "../content/models/houses.json";
-import { type PlaceFile, blockSteepLand, readGround } from "../src/core/place.ts";
+import { type PlaceFile, blockWildLand, readGround } from "../src/core/place.ts";
 import { landAt, meetLand } from "../src/core/terrain.ts";
 import { CELL } from "../src/core/units.ts";
 import { measureTiles, planTiles } from "../src/engine/ground-tiles.ts";
@@ -19,7 +19,7 @@ const slope: PlaceFile = { ground: { ...ground, heights: [[100, 100, 100], [0, 0
 const file = makeTestArea(scatter);
 const sizes: Readonly<Record<string, { readonly bays: readonly number[] }>> = houses;
 const area = readGround(file, (model) => sizes[model]?.bays as [number, number] | undefined);
-const walkable = blockSteepLand(area, fightNumbers.steepest);
+const walkable = blockWildLand(area, file.water!, fightNumbers);
 const stairs = file.models.filter(({ model }) => model === "stone-stairs");
 
 function walk(from: Spot, direction: Spot, seconds: number): Spot {
@@ -47,8 +47,23 @@ test("a map with the wrong number of heights, or a house on a slope, is refused"
 
 test("only land that is too steep stops a body", () => {
   const grid = readGround(slope, () => undefined);
-  expect([...blockSteepLand(grid, 0.79).blocked]).toEqual([0, 0, 1, 1]);
-  expect([...blockSteepLand(grid, 0.81).blocked]).toEqual([0, 0, 0, 0]);
+  expect([...blockWildLand(grid, [], { steepest: 0.79, deepestWade: 1 }).blocked]).toEqual([0, 0, 1, 1]);
+  expect([...blockWildLand(grid, [], { steepest: 0.81, deepestWade: 1 }).blocked]).toEqual([0, 0, 0, 0]);
+});
+
+test("a body wades through shallow water, and deep water stops it", () => {
+  const grid = readGround(slope, () => undefined), water = [{ at: [0, 0], size: [CELL, 2 * CELL], level: 0.8 }] as const;
+  expect([...blockWildLand(grid, water, { steepest: 1, deepestWade: 0.9 }).blocked]).toEqual([0, 0, 0, 0]);
+  expect([...blockWildLand(grid, water, { steepest: 1, deepestWade: 0.4 }).blocked]).toEqual([1, 0, 0, 0]);
+});
+
+test("the hero cannot cross a pond, but can step into it", () => {
+  expect(file.water!.length).toBe(36);
+  for (const { at: [x, y], size: [width, depth], level } of file.water!) {
+    const stopped = walk([x + width / 2, y - 1], [0, 1], 6);
+    expect(stopped[1]).toBeLessThan(y + depth / 2);
+    expect(landAt(area, ...stopped)).toBeLessThan(level);
+  }
 });
 
 test("a line of sight stops at the first hill", () => {
@@ -60,7 +75,7 @@ test("a line of sight stops at the first hill", () => {
 test("the hero climbs every flight of stairs, and the bank beside it stops them", () => {
   expect(stairs.length).toBe(144);
   for (const { at: [x, y] } of stairs) {
-    const top = walk([x, y + 1], [0, -1], 2);
+    const top = walk([x, y + 1], [0, -1], 1.65);
     expect(landAt(area, ...top) - landAt(area, x, y + 1)).toBeCloseTo(2.5);
     expect(walk([x + 2 * CELL + 0.1, y + 1], [0, -1], 3)[1]).toBeGreaterThan(y - 3 * CELL);
   }

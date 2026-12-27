@@ -51,6 +51,6 @@ function solid(centre: Vec3, half: Vec3, turn: Turn = STRAIGHT): number[] {
     cr * sp * cy + sr * cp * sy,
     cr * cp * sy - sr * sp * cy,
     cr * cp * cy + sr * sp * sy,
-  ];
+  ].map((value) => value + 0); // turns -0 into 0, which files can hold
   return [...centre, 0, ...half.map((value) => Math.max(0.1, value)), 0, ...quaternion, 0, 0, 0, 0];
 }

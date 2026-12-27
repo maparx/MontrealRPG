@@ -25,16 +25,21 @@ import haloFragment from "./shaders/halo.frag.glsl?raw";
 import haloVertex from "./shaders/halo.vert.glsl?raw";
 import hitSparks from "./shaders/hit-sparks.vert.glsl?raw";
 import land from "./shaders/land.glsl?raw";
+import glass from "./shaders/glass.frag.glsl?raw";
+import lighting from "./shaders/lighting.glsl?raw";
 import light from "./shaders/light.frag.glsl?raw";
 import noise from "./shaders/noise.frag.glsl?raw";
 import partsVertex from "./shaders/parts.vert.glsl?raw";
 import piecesVertex from "./shaders/pieces.vert.glsl?raw";
 import rock from "./shaders/rock.glsl?raw";
+import seeThrough from "./shaders/see-through.glsl?raw";
 import shadow from "./shaders/shadow.frag.glsl?raw";
 import smoothEdges from "./shaders/smooth-edges.frag.glsl?raw";
 import snowfallFragment from "./shaders/snowfall.frag.glsl?raw";
 import snowfallVertex from "./shaders/snowfall.vert.glsl?raw";
 import surface from "./shaders/surface.frag.glsl?raw";
+import waterFragment from "./shaders/water.frag.glsl?raw";
+import waterVertex from "./shaders/water.vert.glsl?raw";
 
 /** The ground patterns that `ground-paint.frag.glsl` can draw. Data picks them by name. */
 export const GROUND_PATTERNS = [
@@ -106,7 +111,9 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     ground: program(`${land}\n${groundVertex}`, common, groundFragment),
     contact: program(fullscreen, contact),
     contactBlur: program(fullscreen, contactBlur),
-    light: program(fullscreen, common, land, light),
+    light: program(fullscreen, common, lighting, land, light),
+    water: program(waterVertex, common, lighting, seeThrough, waterFragment),
+    glass: program(landParts, common, lighting, seeThrough, glass),
     halo: program(haloVertex, haloFragment),
     fire: program(fireVertex, common, fireFragment),
     hitSparks: program(hitSparks, common, fireFragment),

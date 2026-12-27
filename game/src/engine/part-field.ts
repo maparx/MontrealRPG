@@ -47,7 +47,7 @@ export class PartField {
   }
 
   /** Loads things under a name that removes them again. Metres and radians. */
-  add(name: string, things: readonly Standing[]): void {
+  add(name: string, things: readonly Standing[], wanted: (part: Part) => boolean): void {
     const blocks = new Map<string, number[][]>();
     for (const { model, at, turn } of things) {
       const key = `${Math.floor(at[0] / BLOCK)},${Math.floor(at[1] / BLOCK)}`;
@@ -55,6 +55,7 @@ export class PartField {
       if (!lists) blocks.set(key, (lists = PART_SHAPES.map(() => [])));
       const move = at.map((value) => value * UNITS_PER_METRE) as unknown as Vec3;
       model.parts.forEach((part, i) => {
+        if (!wanted(part)) return;
         const { material } = part;
         const seed = part.seed ?? (i * 7.31 + ((move[0] * 0.13 + move[1] * 0.37) % 53)) % 97;
         lists[PART_SHAPES.indexOf(part.shape)]!.push(
