@@ -38,14 +38,27 @@ export function createSunView(direction: Vec3, target: Vec3, half: number, pixel
   return multiply(orthographic(half, 1, 75), pose);
 }
 
-/** Whether a ball touches the part of the world that the matrix shows. */
-export function isInView(matrix: Mat4, [x, y, z]: Vec3, radius: number): boolean {
+/** Creates a quick test that tells whether a ball touches the part of the world that the matrix shows. */
+export function createViewTest(matrix: Mat4): (centre: Vec3, radius: number) => boolean {
+  const planes = new Float64Array(24);
+  let at = 0;
   for (let axis = 0; axis < 3; axis++) for (const side of [1, -1]) {
     const plane = [0, 1, 2, 3].map((column) => matrix[column * 4 + 3]! + side * matrix[column * 4 + axis]!);
-    const [a, b, c, d] = plane as [number, number, number, number];
-    if (a * x + b * y + c * z + d < -radius * Math.hypot(a, b, c)) return false;
+    const length = Math.hypot(plane[0]!, plane[1]!, plane[2]!);
+    for (const value of plane) planes[at++] = value / length;
   }
-  return true;
+  return (centre, radius) => {
+    const x = centre[0], y = centre[1], z = centre[2];
+    for (let i = 0; i < 24; i += 4) {
+      if (planes[i]! * x + planes[i + 1]! * y + planes[i + 2]! * z + planes[i + 3]! < -radius) return false;
+    }
+    return true;
+  };
+}
+
+/** The same for a single ball. */
+export function isInView(matrix: Mat4, centre: Vec3, radius: number): boolean {
+  return createViewTest(matrix)(centre, radius);
 }
 
 /** The point at a height above the ground, in metres, under a point of the picture that goes from -1 to 1. */

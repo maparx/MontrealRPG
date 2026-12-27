@@ -1,0 +1,102 @@
+import { type Vec3, add } from "../core/matrix.ts";
+import type { ModelPack } from "../core/model-pack.ts";
+import type { Placement } from "../core/place.ts";
+import { UNITS_PER_METRE } from "../core/units.ts";
+import type { GroundHeights } from "./ground-heights.ts";
+import type { Lamp } from "./lamp-field.ts";
+import type { Camera, LampKind } from "./look.ts";
+import { PartField } from "./part-field.ts";
+import { PieceField } from "./piece-field.ts";
+import { type NumberedPlacement, type Square, divideIntoSquares, planSquares } from "./squares.ts";
+
+const TILES_PER_FRAME = 1; // tiles of ground whose heights are asked for in one frame
+
+/** Everything that stands in a place and never moves. Only the squares of the map around the camera are loaded. */
+export class Scenery {
+  readonly parts: PartField;
+  readonly pieces: PieceField;
+  private readonly pack: ModelPack;
+  private readonly kinds: Readonly<Record<string, LampKind>>;
+  private readonly heights: GroundHeights;
+  private readonly squares: readonly Square[];
+  /** For each placement, how many lamps come before it. Lamps flicker by their number, wherever loading starts. */
+  private readonly lampsBefore: Uint32Array;
+  private readonly loaded = new Map<string, { readonly square: Square; readonly lamps: readonly Lamp[] }>();
+  /** The lamps of all loaded squares. */
+  lamps: readonly Lamp[] = [];
+
+  constructor(
+    gl: WebGL2RenderingContext, pack: ModelPack, placements: readonly Placement[],
+    kinds: Readonly<Record<string, LampKind>>, heights: GroundHeights,
+  ) {
+    this.pack = pack;
+    this.kinds = kinds;
+    this.heights = heights;
+    this.parts = new PartField(gl);
+    this.pieces = new PieceField(gl, pack);
+    this.squares = divideIntoSquares(placements);
+    let lamps = 0;
+    this.lampsBefore = Uint32Array.from(placements, ({ model }) => {
+      const before = lamps;
+      lamps += this.find(model).lights.length;
+      return before;
+    });
+  }
+
+  /**
+   * Loads what the picture needs. In a frame with nothing else to load, it prepares one square that may soon come
+   * near. This changes the drawing target, so call it before the frame starts.
+   */
+  prepare(camera: Camera): void {
+    const { needed, soon, isFar } = planSquares(this.squares, camera);
+    let changed = false;
+    for (const { square } of [...this.loaded.values()]) if (isFar(square)) {
+      this.parts.remove(square.key);
+      this.pieces.remove(square.key);
+      this.loaded.delete(square.key);
+      changed = true;
+    }
+    const missing = needed.filter(({ key }) => !this.loaded.has(key)), next = soon.find(({ key }) => !this.loaded.has(key));
+    for (const square of missing) this.load(square);
+    if (missing.length === 0 && next) {
+      const resting = next.placements.filter((placement) => this.rests(placement)).map(({ at }) => at);
+      if (this.heights.request(resting, TILES_PER_FRAME)) {
+        this.load(next);
+        changed = true;
+      }
+    }
+    if (changed || missing.length > 0) this.lamps = [...this.loaded.values()].flatMap(({ lamps }) => lamps);
+  }
+
+  private find(name: string) {
+    const model = this.pack.models[name];
+    if (!model) throw new Error(`There is no model called "${name}"`);
+    return model;
+  }
+
+  /** Buildings stand on their own base. Things made of pieces rest on the paving or snow. */
+  private rests({ model }: Placement): boolean {
+    const { footprint, pieces } = this.find(model);
+    return !footprint && pieces.length > 0;
+  }
+
+  private load(square: Square): void {
+    const placed = square.placements.map((placement) => {
+      const [x, y] = placement.at, height = this.rests(placement) ? Math.max(0, this.heights.heightAt(x, y) - 0.05) : 0;
+      return { model: this.find(placement.model), at: [x, y, height] as Vec3, turn: placement.turn, placement };
+    });
+    this.parts.add(square.key, placed);
+    this.pieces.add(square.key, placed);
+    this.loaded.set(square.key, { square, lamps: placed.flatMap(({ at, placement }) => this.findLamps(placement, at)) });
+  }
+
+  private findLamps({ model, turn, number }: NumberedPlacement, position: Vec3): Lamp[] {
+    const c = Math.cos(turn), s = Math.sin(turn);
+    return this.find(model).lights.map((light, i) => {
+      const kind = this.kinds[light.kind];
+      if (!kind) throw new Error(`There is no kind of lamp called "${light.kind}"`);
+      const [x, y, z] = light.at, at = add(position, [x * c - y * s, x * s + y * c, z], 1 / UNITS_PER_METRE);
+      return { ...kind, at, phase: (this.lampsBefore[number]! + i) * 2.4 };
+    });
+  }
+}

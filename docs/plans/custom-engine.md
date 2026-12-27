@@ -52,7 +52,7 @@ feels good. The reasons are in [decision 0005](../decisions/0005-custom-engine.m
 
 - [x] The street corner matches the prototype side by side, and Matth agrees
 - [x] The imported figure walks and attacks in the same light, shadow and fog
-- [ ] Speed is measured on Matth's computer and on a phone
+- [x] Speed is measured on a phone. Matth dropped the measurement on a computer
 
 ### Phase 3: prove one fight
 
@@ -71,19 +71,21 @@ The [design of the fight](../design/systems/combat.md) holds the rules and numbe
 
 **Exit criteria. This is the point to continue or change engine.**
 
-- [ ] The fight holds 60 frames per second at 1080p on Matth's computer, at a fixed resolution
-- [ ] Matth judges the look and the feel of the hits to be close enough to the reference video
+- [x] The fight runs very well on Matth's phone. Matth dropped the measurement on a computer
+  ([decision 0007](../decisions/0007-keep-custom-engine.md))
+- [x] Matth judges the look and the feel of the hits to be close enough to the reference video
 
 ### Phase 4: build the large world
 
 **Result:** a figure walks across a 500 m test area with slopes and stairs.
 
-- [ ] Maps in 32 m squares that load as the player moves, with height and collision
+- [x] A 500 m test area, whose things load in squares of 15 m as the player moves
+- [ ] Slopes and stairs, with collision
 - [ ] See-through surfaces, such as water and glass
 
 **Exit criteria**
 
-- [ ] No frame takes longer than 33 ms while a square loads, on Matth's computer
+- [ ] No frame takes longer than 33 ms while a square loads, on Matth's phone
 
 ### Phase 5: prove Montreal
 

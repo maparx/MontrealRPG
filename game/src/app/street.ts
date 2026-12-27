@@ -17,7 +17,7 @@ import type { Camera, Detail } from "../engine/look.ts";
 import { type FrameReport, type Place, Renderer } from "../engine/renderer.ts";
 import type { SteadySound } from "../engine/sound-player.ts";
 import type { FightNumbers } from "../rules/fight.ts";
-import type { Obstacles } from "../rules/obstacles.ts";
+import type { Obstacles, Spot } from "../rules/obstacles.ts";
 import type { Look } from "./animate.ts";
 import { type FightPlace, Game } from "./game.ts";
 import { type Gait, type StandIn, moveStandIn, standInFootprints } from "./stand-in.ts";
@@ -32,14 +32,37 @@ export interface Models {
   readonly figures: Readonly<Record<string, FigureSource>>;
 }
 
-async function load(name: string): Promise<ArrayBuffer> {
-  const response = await fetch(`${import.meta.env.BASE_URL}models/${name}.bin`);
-  if (!response.ok) throw new Error(`${name}.bin did not load: ${response.status}`);
-  return response.arrayBuffer();
+async function load(name: string): Promise<Response> {
+  const response = await fetch(`${import.meta.env.BASE_URL}models/${name}`);
+  if (!response.ok) throw new Error(`${name} did not load: ${response.status}`);
+  return response;
+}
+
+const loadBytes = async (name: string) => (await load(`${name}.bin`)).arrayBuffer();
+
+/** A map with the people who start on it. */
+export interface PlayableFile extends PlaceFile {
+  readonly hero: Start;
+  readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
+  readonly standIns?: readonly StandIn[];
+}
+
+interface Start {
+  readonly figure: string;
+  readonly at: Spot;
+  readonly turn: number;
+}
+
+const STREET_CORNER = streetCorner as unknown as PlayableFile;
+
+/** 500 by 500 metres of streets, made by `src/tools/make-test-area.ts`. */
+export async function loadTestArea(): Promise<PlayableFile> {
+  const file = await (await load("test-area.json")).json() as PlaceFile;
+  return { ...file, hero: { ...STREET_CORNER.hero, at: [203, 203] } };
 }
 
 async function loadFigure(name: string): Promise<FigureSource> {
-  const figure = decodeFigure(await load(name));
+  const figure = decodeFigure(await loadBytes(name));
   // Keep the numbers exactly as they are in the file.
   const open = ({ bytes, type }: Picture) =>
     createImageBitmap(new Blob([bytes], { type }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
@@ -51,7 +74,7 @@ async function loadFigure(name: string): Promise<FigureSource> {
 
 export async function loadModels(): Promise<Models> {
   const names = Object.keys(figures);
-  const [pack, ...sources] = await Promise.all([load("street").then(decodePack), ...names.map(loadFigure)]);
+  const [pack, ...sources] = await Promise.all([loadBytes("street").then(decodePack), ...names.map(loadFigure)]);
   return { pack, figures: Object.fromEntries(names.map((name, i) => [name, sources[i]!])) };
 }
 
@@ -76,11 +99,11 @@ export interface Street {
   startGame(withEnemies: boolean): Game;
 }
 
-export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail): Street {
-  const place = preparePlace(models, streetCorner as unknown as PlaceFile);
+export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail, file = STREET_CORNER): Street {
+  const place = preparePlace(models, file);
   const renderer = new Renderer(canvas, models.pack, place, detail);
   const isHidden = createSight(findBuildings(models.pack, place));
-  const standIns = (streetCorner.standIns as unknown as StandIn[]).map((standIn) => {
+  const standIns = (file.standIns ?? []).map((standIn) => {
     const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.warrior;
     const { speed: walkSpeed, steps } = clips.walk;
     const gait: Gait = {
@@ -99,10 +122,10 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
       return renderer.draw(CAMERA, moment, time, width, height);
     },
     startGame(withEnemies) {
-      const { hero, enemies } = streetCorner;
-      const start = { at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place), isHidden };
+      const { hero, enemies = { figure: "fiend", at: [] } } = file;
+      const start: FightPlace = { at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place), isHidden };
       const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
-      return new Game(start as unknown as FightPlace, fightNumbers as unknown as FightNumbers, looks, CAMERA);
+      return new Game(start, fightNumbers as unknown as FightNumbers, looks, CAMERA);
     },
   };
 }

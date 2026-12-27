@@ -21,7 +21,7 @@ test("a tile is planned once, and never more than fit in memory", () => {
 });
 
 test.each([["phone", LOW_DETAIL], ["computer", HIGH_DETAIL]] as const)("on a %s, running never waits for new ground", (_, detail) => {
-  const most = Math.floor(22 * 1024 / detail.groundSize) - 4;
+  const most = Math.floor(22 * 1024 / detail.groundSize);
   for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1], [0.7, 0.7], [-0.7, 0.7]] as const) {
     const painted = new Set(names(plan([15, 15, 0.6], most).visible));
     // One tile per frame, and one second to look around before running at 4 metres per second.

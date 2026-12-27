@@ -1,6 +1,6 @@
 # Status
 
-**Phase:** custom engine, phase 3 of 7 ([plan](plans/custom-engine.md))
+**Phase:** custom engine, phase 4 of 7 ([plan](plans/custom-engine.md))
 
 ## Works today
 
@@ -22,20 +22,21 @@
   the hero opens.
 - A test fight: 20 fiends attack in groups, at most 4 at once, and each falls after 3 strikes. It has health bars,
   sounds and sparks for hits, and starts again after a defeat or a victory.
+- A [test area](https://maparx.github.io/MontrealRPG/?place=test-area&peaceful) of 500 by 500 metres that loads as the
+  hero walks.
 
 ## Next
 
-1. Find the cause of the slowest frames, once a phone and a computer have run the new speed test (phase 3).
-2. Decide whether we keep this engine, once Matth has played the fight.
+1. Slopes and stairs in the test area (phase 4).
+2. Water and glass (phase 4).
 
 ## Waiting on Matth
 
-- The results of the new speed test, which includes the fight, on their computer and phone.
-- How the test fight feels: running, hits, difficulty and sounds.
+- Whether walking through the test area is smooth on their phone. The speed test measures it too.
 - The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
 - How the warrior and the fiend look, and whether further characters are made the same way.
 
 ## Not proven yet
 
-- Frame rate on a computer. A phone passes: see the [measurements](reference/engine.md#measured-speed).
+- Frame rate on a computer, which Matth does not need. A phone passes: see the [measurements](reference/engine.md#measured-speed).
 - How the sounds are to listen to, now that the steps are quieter. Matth found them too loud on 24 December.

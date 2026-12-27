@@ -107,17 +107,24 @@ decides which kinds of lamp cast shadows.
 When a building stands between the camera and the hero (`src/core/sight.ts`), the engine cuts a round opening into it.
 Shaders that can skip pixels are slower on many graphics cards, so the engine uses that version only while a house is open.
 
+Everything that stands on a map is divided into squares of 15 m. `src/engine/squares.ts` plans which squares the camera
+needs now, and which it may need soon. `src/engine/scenery.ts` loads at most one of the later ones per frame, and removes
+squares far away. The list of things and the ground itself stay in memory for the whole map, because they are small: the
+test area of 500 by 500 metres takes 0.04 MB to download.
+
+`src/tools/make-test-area.ts` lays out that test area. Add `?place=test-area` to the address to walk in it.
+
 Each ground tile is painted once, which takes long. `src/engine/ground-tiles.ts` therefore plans the tiles that may soon
-come into view, and the engine paints at most one of those per frame. The graphics card sends back the heights of a tile a
-few frames later, so the game does not wait for it. When more ground is in view than fits in memory, the engine leaves
+come into view, and the engine paints at most one of those per frame. `src/engine/ground-heights.ts` paints
+smaller pictures for the heights, and the graphics card sends them back a few frames later, so the game does not wait. When more ground is in view than fits in memory, the engine leaves
 out the tiles farthest from the camera.
 
 ## Pages for making the game
 
 - `gallery.html` shows every model and figure in the light of the game. `gallery.html#tree` opens one of them, and new
   models appear by themselves.
-- `speed-test.html` draws the street corner at 1600 x 900 and 1920 x 1080, once quiet and once during a fight with 20
-  enemies and a moving camera. It reports the frame rate, the slowest frames and the time that one frame needs. When the
+- `speed-test.html` draws the street corner at 1600 x 900 and 1920 x 1080, quiet and during a fight with 20
+  enemies, and then a trip across the test area. It reports the frame rate, the slowest frames and the time that one frame needs. When the
   slowest frames are long but their processor time is short, the graphics card or the browser is the cause. The time per frame shows how much room is left when the screen limits the
   frame rate.
 
