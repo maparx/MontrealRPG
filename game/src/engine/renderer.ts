@@ -7,10 +7,11 @@ import { type Actor, FigureField, type FigureSource } from "./figure-field.ts";
 import { type Footprint, Footprints } from "./footprints.ts";
 import { GraphicsUnavailableError, Target, type Texture, createTexture, updateMipmaps } from "./gl.ts";
 import { Ground } from "./ground.ts";
+import { type Lamp, LampField } from "./lamp-field.ts";
 import type { Camera, Detail, LampKind, Look } from "./look.ts";
 import { PartField } from "./part-field.ts";
 import { PieceField } from "./piece-field.ts";
-import { FIRE_KINDS, type Programs, createPrograms } from "./shaders.ts";
+import { FIRE_KINDS, HIT_LASTS, MAX_HITS, type Programs, SPARKS_PER_HIT, createPrograms } from "./shaders.ts";
 import { type View, createSunView, createView } from "./view.ts";
 
 const GLOW_LEVELS = 5;
@@ -28,17 +29,24 @@ export interface Place {
 export interface Moment {
   readonly actors: readonly Actor[];
   readonly footprints: readonly Footprint[];
+  /** Hits that throw sparks. */
+  readonly hits?: readonly Hit[];
+}
+
+export interface Hit {
+  readonly at: Vec3;
+  /** The direction of the blow. */
+  readonly turn: number;
+  /** Seconds since the hit. */
+  readonly age: number;
+  /** Any number. Hits with different seeds throw their sparks differently. */
+  readonly seed: number;
 }
 
 export interface FrameReport {
   readonly drawCalls: number;
   readonly width: number;
   readonly height: number;
-}
-
-interface Lamp extends LampKind {
-  readonly at: Vec3;
-  readonly phase: number;
 }
 
 interface Targets {
@@ -56,7 +64,6 @@ interface Targets {
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
-  private readonly detail: Detail;
   private readonly programs: Programs;
   private readonly noise: Texture;
   private readonly shadowMap: Target;
@@ -66,7 +73,7 @@ export class Renderer {
   private readonly figures: FigureField;
   private readonly ground: Ground;
   private readonly footprints: Footprints;
-  private readonly lamps: readonly Lamp[];
+  private readonly lamps: LampField;
   private readonly look: Look;
   private targets: Targets | undefined;
 
@@ -79,7 +86,6 @@ export class Renderer {
     gl.getExtension("EXT_color_buffer_float") ?? gl.getExtension("EXT_color_buffer_half_float");
     this.canvas = canvas;
     this.gl = gl;
-    this.detail = detail;
     this.look = place.look;
     this.empty = gl.createVertexArray();
     this.programs = createPrograms(gl, detail, pack.palette.length);
@@ -90,7 +96,7 @@ export class Renderer {
     this.parts = new PartField(gl);
     this.pieces = new PieceField(gl, pack);
     this.figures = new FigureField(gl, place.figures);
-    this.lamps = this.placeModels(pack, place);
+    this.lamps = new LampField(gl, this.placeModels(pack, place));
   }
 
   /** The name of the graphics card, as far as the browser tells. */
@@ -136,7 +142,7 @@ export class Renderer {
   }
 
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
-  draw(camera: Camera, { actors, footprints }: Moment, time: number, width: number, height: number): FrameReport {
+  draw(camera: Camera, { actors, footprints, hits = [] }: Moment, time: number, width: number, height: number): FrameReport {
     const { canvas, gl, look, programs } = this;
     if (canvas.width !== width || canvas.height !== height || !this.targets) {
       canvas.width = width;
@@ -145,7 +151,7 @@ export class Renderer {
     }
     const targets = this.targets!;
     const view = createView(camera, width / height);
-    const lamps = this.nearestLamps(camera.target, time);
+    this.lamps.prepare(view, camera.target, time);
     const tiles = this.ground.prepare(view);
     const { velocity } = look.snowfall;
     const wind: Vec3 = [velocity[0] * look.wind, velocity[1] * look.wind, 0];
@@ -169,8 +175,8 @@ export class Renderer {
     drawCalls += this.ground.draw(programs.ground, tiles);
 
     gl.disable(gl.DEPTH_TEST);
-    drawCalls += this.drawLight(targets, view, sunView, half, camera, lamps, time);
-    drawCalls += this.drawAir(targets, view, camera, lamps, time);
+    drawCalls += this.drawLight(targets, view, sunView, half, camera, time);
+    drawCalls += this.drawAir(targets, view, camera, hits, time);
     drawCalls += this.finishPicture(targets, time);
     return { drawCalls, width, height };
   }
@@ -201,7 +207,7 @@ export class Renderer {
   }
 
   private drawLight(
-    targets: Targets, view: View, sunView: Mat4, sunHalf: number, camera: Camera, lamps: LampFrame, time: number,
+    targets: Targets, view: View, sunView: Mat4, sunHalf: number, camera: Camera, time: number,
   ): number {
     const { programs, look } = this;
     const [colours, normals, lightInfo, depth] = targets.surfaces.textures as [Texture, Texture, Texture, Texture];
@@ -215,7 +221,7 @@ export class Renderer {
     this.fillPicture();
 
     targets.light.bind();
-    programs.light.use()
+    this.lamps.use(programs.light.use())
       .texture("uNoise", this.noise.handle)
       .texture("uColours", colours.handle).texture("uNormals", normals.handle).texture("uLightInfo", lightInfo.handle)
       .texture("uDepth", depth.handle).texture("uContact", targets.contactBlur.textures[0]!.handle)
@@ -224,40 +230,48 @@ export class Renderer {
       .set("uSunDirection", normalize(look.sun.direction)).set("uSunColour", look.sun.colour)
       .set("uSkyColour", look.skyColour).set("uGroundColour", look.groundColour).set("uFogColour", look.fog.colour)
       .set("uFog", [look.fog.start * camera.distance, look.fog.density, look.fog.mist])
-      .set("uTime", time).set("uShadowBlur", 0.045 / sunHalf)
-      .set("uLampCount", lamps.count).set("uLampPlace", lamps.places).set("uLampColour", lamps.colours);
+      .set("uTime", time).set("uShadowBlur", 0.045 / sunHalf);
     this.fillPicture();
     return 3;
   }
 
   /** Halos, fires and falling snow, drawn over the lit picture. */
-  private drawAir(targets: Targets, view: View, camera: Camera, lamps: LampFrame, time: number): number {
-    const { gl, programs, look } = this;
+  private drawAir(targets: Targets, view: View, camera: Camera, hits: readonly Hit[], time: number): number {
+    const { gl, programs, look, lamps } = this;
     const depth = targets.surfaces.textures[3]!.handle;
     let calls = 0;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(this.empty);
     if (lamps.halos > 0) {
-      programs.halo.use().texture("uDepth", depth)
+      lamps.use(programs.halo.use()).texture("uDepth", depth)
         .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
-        .set("uRight", view.right).set("uUp", view.up)
-        .set("uPlace", lamps.haloPlaces).set("uColour", lamps.haloColours);
+        .set("uRight", view.right).set("uUp", view.up);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lamps.halos);
       calls++;
     }
     const { flakes, velocity } = look.snowfall;
     const airColour = mix(look.skyColour, look.sun.colour, 0.25);
     if (lamps.fires > 0) {
-      programs.fire.use().texture("uDepth", depth).texture("uNoise", this.noise.handle)
+      lamps.use(programs.fire.use()).texture("uDepth", depth).texture("uNoise", this.noise.handle)
         .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
         .set("uRight", view.right).set("uUp", view.up).set("uWind", velocity).set("uTime", time)
-        .set("uFire", lamps.firePlaces).set("uColour", airColour.map((value) => value * 0.45));
+        .set("uColour", airColour.map((value) => value * 0.45));
       FIRE_KINDS.forEach(([, perFire], kind) => {
         programs.fire.set("uKind", kind).set("uPerFire", perFire);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lamps.fires * perFire);
         calls++;
       });
+    }
+    const sparking = hits.filter(({ age }) => age < HIT_LASTS).slice(-MAX_HITS);
+    if (sparking.length > 0) {
+      programs.hitSparks.use().texture("uDepth", depth)
+        .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
+        .set("uKind", FIRE_KINDS.findIndex(([kind]) => kind === "spark"))
+        .set("uHit", sparking.flatMap(({ at, age }) => [...at, age]))
+        .set("uAway", sparking.flatMap(({ turn, seed }) => [turn, seed]));
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sparking.length * SPARKS_PER_HIT);
+      calls++;
     }
     if (flakes > 0) {
       const colour = airColour.map((value) => value * 1.5);
@@ -307,32 +321,6 @@ export class Renderer {
     return GLOW_LEVELS + (GLOW_LEVELS - 1) + 2;
   }
 
-  /** The lamps closest to what the camera looks at, up to the number that the shader can hold. */
-  private nearestLamps(target: Vec3, time: number): LampFrame {
-    const away = ({ at }: Lamp) => (at[0] - target[0]) ** 2 + (at[1] - target[1]) ** 2;
-    const nearest = [...this.lamps].sort((a, b) => away(a) - away(b)).slice(0, this.detail.lamps);
-    const most = this.detail.lamps;
-    const frame = {
-      count: nearest.length, halos: 0, fires: 0,
-      places: new Float32Array(most * 4), colours: new Float32Array(most * 4),
-      haloPlaces: new Float32Array(most * 4), haloColours: new Float32Array(most * 3),
-      firePlaces: new Float32Array(most * 4),
-    };
-    nearest.forEach(({ at, reach, colour, strength, flicker, phase, castsShadow, halo, flames }, i) => {
-      const waver = 0.5 + 0.5 * Math.sin(time * 11 + phase * 7) * Math.sin(time * 6.3 + phase);
-      const brightness = 1 - flicker * waver;
-      // A fire shines from the middle of its flames.
-      frame.places.set([at[0], at[1], at[2] + flames, reach], i * 4);
-      frame.colours.set([...colour.map((value) => value * strength * brightness), castsShadow ? 1 : 0], i * 4);
-      if (flames > 0) frame.firePlaces.set([...at, flames], frame.fires++ * 4);
-      if (halo === 0) return;
-      frame.haloPlaces.set([...at, halo], frame.halos * 4);
-      frame.haloColours.set(colour.map((value) => value * 0.7 * brightness), frame.halos * 3);
-      frame.halos++;
-    });
-    return frame;
-  }
-
   private fillPicture(): void {
     this.gl.bindVertexArray(this.empty);
     this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
@@ -380,15 +368,4 @@ export class Renderer {
       glowUp: glow(GLOW_LEVELS - 1),
     };
   }
-}
-
-interface LampFrame {
-  readonly count: number;
-  readonly halos: number;
-  readonly fires: number;
-  readonly places: Float32Array;
-  readonly colours: Float32Array;
-  readonly haloPlaces: Float32Array;
-  readonly haloColours: Float32Array;
-  readonly firePlaces: Float32Array;
 }

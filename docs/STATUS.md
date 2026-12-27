@@ -20,13 +20,12 @@
   size, code folders, documents and licences.
 - The player moves the hero with mouse, finger, keyboard or gamepad, and the camera follows.
 - A test fight: 20 fiends attack in groups, at most 4 at once, and each falls after 3 strikes. It has health bars,
-  sounds for hits, and starts again after a defeat or a victory.
+  sounds and sparks for hits, and starts again after a defeat or a victory.
 
 ## Next
 
 1. Find the cause of the slowest frames, once a phone and a computer have run the new speed test (phase 3).
-2. Add sparks to the hits and light more lamps (phase 3).
-3. Decide whether we keep this engine, once Matth has played the fight.
+2. Decide whether we keep this engine, once Matth has played the fight.
 
 ## Waiting on Matth
 

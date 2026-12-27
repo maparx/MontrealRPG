@@ -2,6 +2,8 @@ import { MATERIAL_KINDS } from "../core/materials.ts";
 import { PART_SHAPES } from "../core/model-pack.ts";
 import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import { Program } from "./gl.ts";
+import { LAMP_ROWS } from "./lamp-field.ts";
+import { LAMPS_PER_CELL, LIST_COLUMNS, LIST_ROWS } from "./lamp-lists.ts";
 import type { Detail } from "./look.ts";
 import common from "./shaders/common.glsl?raw";
 import contactBlur from "./shaders/contact-blur.frag.glsl?raw";
@@ -21,6 +23,7 @@ import groundFragment from "./shaders/ground.frag.glsl?raw";
 import groundVertex from "./shaders/ground.vert.glsl?raw";
 import haloFragment from "./shaders/halo.frag.glsl?raw";
 import haloVertex from "./shaders/halo.vert.glsl?raw";
+import hitSparks from "./shaders/hit-sparks.vert.glsl?raw";
 import light from "./shaders/light.frag.glsl?raw";
 import noise from "./shaders/noise.frag.glsl?raw";
 import partsVertex from "./shaders/parts.vert.glsl?raw";
@@ -40,6 +43,8 @@ export const MAX_SURFACES = 16;
 export const HARD_EDGE = 1, PAVEMENT = 2;
 /** What `fire.vert.glsl` draws, in the order that it has to be drawn, and how many each fire has. */
 export const FIRE_KINDS = [["smoke", 9], ["spark", 14], ["flame", 5]] as const;
+/** The most hits that can throw sparks at once, how many each throws, and for how many seconds. */
+export const MAX_HITS = 24, SPARKS_PER_HIT = 26, HIT_LASTS = 0.5;
 /** Sculpted pieces use the number after the last simple shape. */
 export const PIECE_SHAPE = PART_SHAPES.length;
 
@@ -55,10 +60,12 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     IS_SNOW: "0.34",
     ROCK_CUTS: 9,
     PALETTE_SIZE: paletteSize,
-    MAX_SURFACES,
+    MAX_SURFACES, MAX_HITS, SPARKS_PER_HIT,
+    HIT_LASTS: float(HIT_LASTS),
     F_HARD_EDGE: HARD_EDGE,
     F_PAVEMENT: PAVEMENT,
-    MAX_LAMPS: detail.lamps,
+    LIST_COLUMNS, LIST_ROWS, LAMPS_PER_CELL,
+    ...Object.fromEntries(Object.entries(LAMP_ROWS).map(([row, i]) => [`L_${row.toUpperCase()}`, i])),
     SHADOW_SAMPLES: detail.shadowSamples,
     SHADOW_STEPS: detail.shadowSteps,
     PIECE: PIECE_SHAPE,
@@ -94,6 +101,7 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     light: program(fullscreen, common, light),
     halo: program(haloVertex, haloFragment),
     fire: program(fireVertex, common, fireFragment),
+    hitSparks: program(hitSparks, common, fireFragment),
     snowfall: program(snowfallVertex, snowfallFragment),
     glowDown: program(fullscreen, glowDown),
     glowUp: program(fullscreen, glowUp),

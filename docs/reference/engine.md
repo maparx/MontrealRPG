@@ -90,7 +90,7 @@ have no sound and no sound button.
 1. Paint new ground tiles, once each. The ones used last are kept. Then press the footprints near the camera into a map.
 2. Draw the scene from the sun, for shadows.
 3. Store colour, normals and roughness of everything in view, without light.
-4. Light the whole picture at once: sun, sky and up to 20 lamps, then haze and mist.
+4. Light the whole picture at once: sun, sky and lamps, then haze and mist.
 5. Add halos, smoke, sparks, flames and snow, then glow, colour mood and smooth edges.
 
 Pictures larger than 1920 x 1080 pixels in total are drawn at that size and enlarged. Phones use 1600 x 900.
@@ -99,6 +99,10 @@ the figures and footprints anew for every frame. Cloth is the exception: it move
 finds it by the `id` of its figure. When cloth first appears, it is given a moment to settle, so still frames repeat.
 
 Add `?time=5` to the address for one still frame, so that two pictures can be compared.
+
+The picture is divided into 24 x 14 cells. `src/engine/lamp-lists.ts` lists the lamps that can reach each cell, so a pixel
+only looks at a few of them. One picture shows up to 256 lamps, with at most 32 in a cell. In `lamps.json`, `castsShadow`
+decides which kinds of lamp cast shadows.
 
 Each ground tile is painted once, which takes long. `src/engine/ground-tiles.ts` therefore plans the tiles that may soon
 come into view, and the engine paints at most one of those per frame. The graphics card sends back the heights of a tile a

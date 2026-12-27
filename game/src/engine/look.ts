@@ -55,7 +55,6 @@ export interface Camera {
 
 /** Settings that trade detail for speed. */
 export interface Detail {
-  readonly lamps: number;
   readonly shadowSamples: number;
   readonly shadowSteps: number;
   readonly shadowSize: number;
@@ -70,10 +69,10 @@ export interface Detail {
 }
 
 export const HIGH_DETAIL: Detail = {
-  lamps: 20, shadowSamples: 14, shadowSteps: 20, shadowSize: 2048, groundSize: 1024, groundSteps: 72,
+  shadowSamples: 14, shadowSteps: 20, shadowSize: 2048, groundSize: 1024, groundSteps: 72,
   footprintSize: 2048, mostPixels: 1920 * 1080,
 };
 export const LOW_DETAIL: Detail = {
-  lamps: 10, shadowSamples: 10, shadowSteps: 10, shadowSize: 1536, groundSize: 512, groundSteps: 40,
+  shadowSamples: 10, shadowSteps: 10, shadowSize: 1536, groundSize: 512, groundSteps: 40,
   footprintSize: 1024, mostPixels: 1600 * 900,
 };

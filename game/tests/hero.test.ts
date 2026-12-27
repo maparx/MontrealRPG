@@ -219,6 +219,10 @@ describe("the game", () => {
     }
     expect(hits).toBe(1);
     expect(game.enemyHealth(1.6)).toHaveLength(3);
+    // The sparks fly on in the direction of the blow.
+    const sparks = game.moment(0).hits!.map(({ at, turn }) => Math.cos(turn) * (at[0] - 3) + Math.sin(turn) * (at[1] - 3));
+    expect(sparks).toHaveLength(3);
+    for (const along of sparks) expect(along).toBeGreaterThan(0.8);
   });
 
   test("a short press of the strike button is never lost, at any frame rate", () => {

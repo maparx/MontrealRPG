@@ -71,7 +71,7 @@ Worked example, for a hero who does nothing: 4 enemies attack at once. Each stri
 ## Controls, interface, sound and effects
 
 - Sounds: steps, swing, hit, enemy falling, hero hurt.
-- A hit by the hero stops everything for 0.05 seconds. Every hit shakes the camera a little.
+- A hit by the hero stops everything for 0.05 seconds. Every hit throws sparks and shakes the camera a little.
 - A health bar for the hero, and a small one over an enemy that was hit.
 
 ## Acceptance criteria
