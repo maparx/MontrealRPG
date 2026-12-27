@@ -53,9 +53,9 @@
     { "model": "bollard", "at": [17.125, 17.875] },
     { "model": "bollard", "at": [21.625, 17.875] }
   ],
-  "hero": { "figure": "knight", "at": [14.5, 12.5], "turn": 0.6 },
+  "hero": { "figure": "warrior", "at": [14.5, 12.5], "turn": 0.6 },
   "enemies": {
-    "figure": "skeleton",
+    "figure": "fiend",
     "at": [
       [24.5, 13.0], [25.5, 14.5], [24.0, 15.5], [26.5, 13.5], [26.0, 16.0],
       [4.0, 13.0], [3.0, 14.5], [5.0, 15.5], [2.0, 13.0], [2.5, 16.5],
@@ -64,7 +64,7 @@
     ]
   },
   "standIns": [
-    { "figure": "knight", "from": [14.0, 14.25], "to": [21.25, 11.5], "speed": 1.0 }
+    { "figure": "warrior", "from": [14.0, 14.25], "to": [21.25, 11.5], "speed": 1.0 }
   ],
   "scatter": {
     "seed": 77,

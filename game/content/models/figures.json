@@ -1,40 +1,58 @@
 {
-  "knight": {
-    "file": "third_party/kaykit_adventurers/knight.glb",
-    "scale": 0.8,
-    "foot": { "length": 0.34, "width": 0.19 },
+  "warrior": {
+    "file": "original/warrior/warrior.glb",
+    "scale": 1,
+    "foot": { "length": 0.33, "width": 0.13 },
     "cloth": {
-      "Knight_Cape": {
-        "seam": 0.93,
+      "cape": {
+        "seam": 1.5,
         "bodies": [
-          { "from": "upperarm.l", "to": "upperarm.r", "radius": 0.2 },
-          { "from": "chest", "to": "hips", "radius": 0.27 },
-          { "from": "upperleg.l", "to": "foot.l", "radius": 0.15 },
-          { "from": "upperleg.r", "to": "foot.r", "radius": 0.15 }
+          { "from": "upperarm_l", "to": "upperarm_r", "radius": 0.19 },
+          { "from": "spine_03", "to": "pelvis", "radius": 0.22 },
+          { "from": "thigh_l", "to": "calf_l", "radius": 0.15 },
+          { "from": "thigh_r", "to": "calf_r", "radius": 0.15 },
+          { "from": "calf_l", "to": "foot_l", "radius": 0.12 },
+          { "from": "calf_r", "to": "foot_r", "radius": 0.12 }
+        ]
+      },
+      "tabard_front": {
+        "seam": 1.05,
+        "bodies": [
+          { "from": "thigh_l", "to": "thigh_r", "radius": 0.2 },
+          { "from": "thigh_l", "to": "calf_l", "radius": 0.21 },
+          { "from": "thigh_r", "to": "calf_r", "radius": 0.21 }
+        ]
+      },
+      "tabard_back": {
+        "seam": 1.05,
+        "bodies": [
+          { "from": "thigh_l", "to": "thigh_r", "radius": 0.2 },
+          { "from": "thigh_l", "to": "calf_l", "radius": 0.21 },
+          { "from": "thigh_r", "to": "calf_r", "radius": 0.21 }
         ]
       }
     },
     "clips": {
-      "idle": { "source": "Idle", "loops": true },
-      "walk": { "source": "Walking_A", "loops": true, "speed": 0.67,
-        "sound": "step", "steps": [{ "time": 0.233, "side": 0.135 }, { "time": 0.767, "side": -0.135 }] },
-      "run": { "source": "Running_A", "loops": true, "speed": 3.15,
-        "sound": "step", "steps": [{ "time": 0.16, "side": 0.135 }, { "time": 0.56, "side": -0.135 }] },
-      "attack": { "source": "1H_Melee_Attack_Chop", "loops": false, "sound": "swing", "strike": 0.58 },
-      "fall": { "source": "Death_A", "loops": false }
+      "idle": { "source": "idle", "loops": true },
+      "walk": { "source": "walk", "loops": true, "speed": 0.75,
+        "sound": "step", "steps": [{ "time": 0.333, "side": 0.11 }, { "time": 1.2, "side": -0.11 }] },
+      "run": { "source": "run", "loops": true, "speed": 2.9,
+        "sound": "step", "steps": [{ "time": 0.2, "side": 0.136 }, { "time": 0.6, "side": -0.136 }] },
+      "attack": { "source": "attack", "loops": false, "sound": "swing", "strike": 0.4 },
+      "fall": { "source": "fall", "loops": false }
     }
   },
-  "skeleton": {
-    "file": "third_party/kaykit_skeletons/skeleton_warrior.glb",
-    "scale": 0.8,
-    "foot": { "length": 0.3, "width": 0.15 },
+  "fiend": {
+    "file": "original/fiend/fiend.glb",
+    "scale": 1,
+    "foot": { "length": 0.34, "width": 0.15 },
     "clips": {
-      "idle": { "source": "2H_Melee_Idle", "loops": true },
-      "run": { "source": "Running_A", "loops": true, "speed": 3.15,
-        "sound": "step", "steps": [{ "time": 0.16, "side": 0.135 }, { "time": 0.56, "side": -0.135 }] },
-      "attack": { "source": "1H_Melee_Attack_Chop", "loops": false, "sound": "swing", "strike": 0.58 },
-      "hurt": { "source": "Hit_A", "loops": false },
-      "fall": { "source": "Death_A", "loops": false }
+      "idle": { "source": "idle", "loops": true },
+      "run": { "source": "run", "loops": true, "speed": 4.2,
+        "sound": "step", "steps": [{ "time": 0.133, "side": 0.2 }, { "time": 0.567, "side": -0.2 }] },
+      "attack": { "source": "attack", "loops": false, "sound": "swing", "strike": 0.58 },
+      "hurt": { "source": "hurt", "loops": false },
+      "fall": { "source": "fall", "loops": false }
     }
   }
 }

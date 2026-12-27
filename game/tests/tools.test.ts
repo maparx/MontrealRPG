@@ -21,12 +21,12 @@ test("the gallery gives every model and figure a spot of its own", () => {
   const models: Record<string, Model> = { house, tower: house };
   for (let i = 0; i < 20; i++) models[`thing-${i}`] = thing;
   const pack = { palette: [], meshes: { post: { fine: rough, rough } }, models } as ModelPack;
-  const { file, exhibits } = layOutGallery(pack, ["knight"]);
-  expect(exhibits.map(({ name }) => name).sort()).toEqual([...Object.keys(models), "knight"].sort());
+  const { file, exhibits } = layOutGallery(pack, ["warrior"]);
+  expect(exhibits.map(({ name }) => name).sort()).toEqual([...Object.keys(models), "warrior"].sort());
   const grid = readGround(file, (name) => models[name]?.footprint);
   for (const { name, at, height } of exhibits) {
     expect(isBlocked(grid, ...at)).toBe(models[name]?.footprint !== undefined);
-    if (name !== "knight") expect(height).toBeCloseTo(3);
+    if (name !== "warrior") expect(height).toBeCloseTo(3);
     for (const other of exhibits) {
       if (other.name !== name) expect(Math.hypot(other.at[0] - at[0], other.at[1] - at[1])).toBeGreaterThan(5);
     }

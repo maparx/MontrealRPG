@@ -5,6 +5,7 @@ into a rule, a skill or an automatic check, then note that here.
 
 | Date | Area | What happened | Cause | Do this |
 | --- | --- | --- | --- | --- |
+| 2026-12-27 | Sculpting tools | Building a figure hung without an error | Numba had already used its threads when Python split into several processes | Start worker processes with `spawn`, not `fork`, when a script uses Numba |
 | 2026-12-26 | Tests | The browser test of the fight ran out of time on GitHub | It needs about 31 frames, and GitHub draws one in seconds, because it has no graphics card | Tests of controls use `skipDrawing`. Only tests with pictures draw |
 | 2026-12-26 | Balance | The first fight passed all its tests, but standing still and striking won without a scratch | Every hit cancelled the enemy's attack, and no test asked how a whole fight ends | Let simulated players of different skill play a whole fight, and test who should win |
 | 2026-12-26 | Tests | A new test failed twice on GitHub and never here. The first fix was a guess and changed nothing | GitHub draws frames more slowly, which showed two faults of the game: a slow click counted as a hold, and a lamp straight ahead stopped the hero | Replay the rules without a screen and explain the exact numbers before changing a test. Let browser tests print what happened |
