@@ -2,7 +2,7 @@ import type { GroundGrid, GroundSurface } from "../core/place.ts";
 import { CELL } from "../core/units.ts";
 import { type Program, Target, type Texture, createBuffer, createTexture, updateMipmaps } from "./gl.ts";
 import { GroundHeights } from "./ground-heights.ts";
-import { TILE, type TilePlace, planTiles } from "./ground-tiles.ts";
+import { TILE, type TilePlace, type TiledLand, measureTiles, planTiles } from "./ground-tiles.ts";
 import type { Detail } from "./look.ts";
 import { GROUND_PATTERNS, HARD_EDGE, MAX_SURFACES, PAVEMENT, type Programs } from "./shaders.ts";
 import type { View } from "./view.ts";
@@ -21,6 +21,9 @@ export class Ground {
   private readonly noise: Texture;
   private readonly grid: GroundGrid;
   private readonly map: Texture;
+  /** The height of the land, for `land.glsl`. */
+  readonly land: Texture;
+  private readonly tiled: TiledLand;
   private readonly size: number;
   private readonly tiles = new Map<string, Tile>();
   private readonly mesh: { readonly layout: WebGLVertexArrayObject; readonly count: number };
@@ -56,6 +59,8 @@ export class Ground {
     const pixels = new Uint8Array(grid.width * grid.depth * 4);
     grid.surface.forEach((value, i) => pixels.set([value, grid.blocked[i]!, 0, 255], i * 4));
     this.map = createTexture(gl, grid.width, grid.depth, "colour", { data: pixels, nearest: true });
+    this.land = createTexture(gl, grid.width + 1, grid.depth + 1, "height", { data: grid.heights, nearest: true });
+    this.tiled = measureTiles(grid);
     this.mesh = createGrid(gl, detail.groundSteps);
     this.heights = new GroundHeights(gl, (area) => this.paintArea(area));
   }
@@ -67,7 +72,7 @@ export class Ground {
    * before the frame starts.
    */
   prepare(view: View): readonly TilePlace[] {
-    const { visible, soon } = planTiles(view, this.grid, this.capacity), before = this.painted;
+    const { visible, soon } = planTiles(view, this.tiled, this.capacity), before = this.painted;
     for (const [x, y] of visible) this.tile(x, y);
     for (const [x, y] of soon) {
       if (this.painted > before && !this.tiles.has(`${x},${y}`)) continue;
@@ -80,7 +85,7 @@ export class Ground {
   draw(program: Program, tiles: readonly TilePlace[]): number {
     const { gl } = this;
     const edge = MARGIN / this.size;
-    program.texture("uNoise", this.noise.handle).set("uPainted", [edge, edge, 1 - 2 * edge, 1 - 2 * edge]);
+    program.texture("uNoise", this.noise.handle).texture("uLand", this.land.handle).set("uPainted", [edge, edge, 1 - 2 * edge, 1 - 2 * edge]);
     gl.bindVertexArray(this.mesh.layout);
     for (const [x, y] of tiles) {
       const [colour, shape] = this.tile(x, y).target.textures as [Texture, Texture];

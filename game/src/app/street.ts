@@ -8,9 +8,10 @@ import streetCorner from "../../content/places/street-corner.json";
 import { clipLength } from "../core/animation.ts";
 import { type Picture, decodeFigure } from "../core/figure.ts";
 import { type ModelPack, decodePack } from "../core/model-pack.ts";
-import { type PlaceFile, readGround } from "../core/place.ts";
+import { type PlaceFile, blockSteepLand, readGround } from "../core/place.ts";
 import { type Building, createSight } from "../core/sight.ts";
 import { scatter } from "../core/scatter.ts";
+import { landAt } from "../core/terrain.ts";
 import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import type { FigureSource } from "../engine/figure-field.ts";
 import type { Camera, Detail } from "../engine/look.ts";
@@ -123,7 +124,10 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
     },
     startGame(withEnemies) {
       const { hero, enemies = { figure: "fiend", at: [] } } = file;
-      const start: FightPlace = { at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place), isHidden };
+      const start: FightPlace = {
+        at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place),
+        landAt: (x, y) => landAt(place.grid, x, y), isHidden,
+      };
       const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
       return new Game(start, fightNumbers as unknown as FightNumbers, looks, CAMERA);
     },
@@ -139,12 +143,13 @@ function findLook(models: Models, name: string): Look {
 }
 
 /** The ground that each building covers, and its height. */
-function findBuildings(pack: ModelPack, { placements }: Place): Building[] {
+function findBuildings(pack: ModelPack, { grid, placements }: Place): Building[] {
   return placements.flatMap(({ model, at: [x, y] }) => {
     const { footprint, pieces } = pack.models[model]!;
     if (!footprint) return [];
     const top = pieces.reduce((most, { at }) => Math.max(most, at[2]), 0) / UNITS_PER_METRE;
-    return [{ low: [x, y, 0], high: [x + footprint[0] * CELL, y + footprint[1] * CELL, top] }];
+    const land = landAt(grid, x, y);
+    return [{ low: [x, y, land], high: [x + footprint[0] * CELL, y + footprint[1] * CELL, land + top] }];
   });
 }
 
@@ -154,7 +159,7 @@ function findObstacles({ grid, placements }: Place): Obstacles {
     const radius = sizes[model];
     return radius === undefined ? [] : [{ at, radius }];
   });
-  return { grid, round };
+  return { grid: blockSteepLand(grid, fightNumbers.steepest), round };
 }
 
 /** The weather, and every lamp that makes a sound. */

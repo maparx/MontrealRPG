@@ -2,13 +2,14 @@ import { expect, test } from "vitest";
 import streetCorner from "../content/places/street-corner.json";
 import { CAMERA } from "../src/app/street.ts";
 import { HIGH_DETAIL, LOW_DETAIL } from "../src/engine/look.ts";
-import { planTiles } from "../src/engine/ground-tiles.ts";
+import { measureTiles, planTiles } from "../src/engine/ground-tiles.ts";
 import { createView } from "../src/engine/view.ts";
 import type { Vec3 } from "../src/core/matrix.ts";
 
-const { rows } = streetCorner.ground, size = { width: rows[0]!.length, depth: rows.length };
+const { rows } = streetCorner.ground, width = rows[0]!.length, depth = rows.length;
+const flat = measureTiles({ width, depth, heights: new Float32Array((width + 1) * (depth + 1)) });
 const plan = (target: Vec3, most = 40, distance = CAMERA.distance) =>
-  planTiles(createView({ ...CAMERA, target, distance }, 16 / 9), size, most);
+  planTiles(createView({ ...CAMERA, target, distance }, 16 / 9), flat, most);
 const names = (tiles: readonly (readonly [number, number])[]) => tiles.map(String);
 
 test("a tile is planned once, and never more than fit in memory", () => {

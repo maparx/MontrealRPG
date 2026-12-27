@@ -156,6 +156,7 @@ Ground bareSurface(int surface, vec2 p) {
   else if (pattern == G_CLEAR_ICE) g = clearIce(n1, n2);
   else if (pattern == G_ROCK) g = bareRock(p, n1, n2, n3);
   else if (pattern == G_GRAVEL) g = gravel(p);
+  else if (pattern == G_SUNKEN) g = Ground(vec3(0.02), 0.95, -15.0, 0.0); // hidden under stairs
   else g = Ground(vec3(0.04, 0.035, 0.028), 0.95, n1.r * 4.0 + n2.r * 2.0, 1.0); // soil
   g.colour *= uTint[surface].rgb;
   return g;

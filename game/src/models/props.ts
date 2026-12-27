@@ -2,6 +2,7 @@ import { material } from "../core/materials.ts";
 import type { Vec3 } from "../core/matrix.ts";
 import type { Model, Part, Piece } from "../core/model-pack.ts";
 import { TAU } from "../core/numbers.ts";
+import { UNITS_PER_METRE } from "../core/units.ts";
 import { type Random, pick, seededRandom } from "../core/random.ts";
 import { ball, blade, box, rock, rod } from "./parts.ts";
 
@@ -13,6 +14,7 @@ const FLAME = material("glow", "#ffb040", { glow: 2.6 });
 const EMBERS = ["#ff5a18", "#ff8a2a", "#c23a10"].map((hex) => material("glow", hex, { glow: 1.6 }));
 const CHARCOAL = material("stone", "#1c1a19");
 const IRON = material("iron", "#3a3d40");
+const STEP_STONE = material("stone", "#6d6f71", { snow: 0.55 });
 const WALL: Vec3 = [0.2, 0.198, 0.195], PAINT: Vec3 = [0.05, 0.06, 0.055];
 
 /** Small models that a scene can place by name. */
@@ -25,6 +27,7 @@ export function buildProps(): Record<string, Model> {
     },
   };
   models["fire-basket"] = fireBasket();
+  models["stone-stairs"] = stoneStairs();
   for (const mesh of ["barrel", "crate", "bollard", "bench", "tree"]) models[mesh] = single(mesh);
   for (let i = 1; i <= 6; i++) {
     const random = seededRandom(i * 101);
@@ -46,6 +49,19 @@ function single(mesh: string): Model {
     mesh, at: [0, 0, 0], turn: 0, scale: 1, wall: WALL, paint: PAINT, seed: 0, lit: false, shadow: true,
   };
   return { parts: [], pieces: [piece], lights: [] };
+}
+
+/** Stairs that climb 2.5 m over 5 m along y, between two low walls. The land under them rises evenly. */
+function stoneStairs(): Model {
+  const count = 16, width = 2.5 * UNITS_PER_METRE, length = 5 * UNITS_PER_METRE, height = 2.5 * UNITS_PER_METRE;
+  const tread = length / count, rise = height / count, foot = 14, wall = 10;
+  const parts = Array.from({ length: count }, (_, i) =>
+    box([0, (i + 0.5) * tread, (i + 1) * rise - foot], [width - wall, tread + 1, foot], STEP_STONE));
+  for (const side of [-1, 1]) {
+    const size: Vec3 = [wall, Math.hypot(length, height) + 8, 30];
+    parts.push(box([side * (width - wall) / 2, length / 2, height / 2 - 10], size, STEP_STONE, [0, 0, Math.atan2(height, length)]));
+  }
+  return { parts, pieces: [], lights: [] };
 }
 
 /** An iron basket of burning coals on three legs. */

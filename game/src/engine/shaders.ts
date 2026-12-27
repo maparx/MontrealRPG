@@ -24,6 +24,7 @@ import groundVertex from "./shaders/ground.vert.glsl?raw";
 import haloFragment from "./shaders/halo.frag.glsl?raw";
 import haloVertex from "./shaders/halo.vert.glsl?raw";
 import hitSparks from "./shaders/hit-sparks.vert.glsl?raw";
+import land from "./shaders/land.glsl?raw";
 import light from "./shaders/light.frag.glsl?raw";
 import noise from "./shaders/noise.frag.glsl?raw";
 import partsVertex from "./shaders/parts.vert.glsl?raw";
@@ -37,7 +38,7 @@ import surface from "./shaders/surface.frag.glsl?raw";
 
 /** The ground patterns that `ground-paint.frag.glsl` can draw. Data picks them by name. */
 export const GROUND_PATTERNS = [
-  "soil", "cobble", "flagstone", "planks", "broken-ice", "clear-ice", "rock", "gravel",
+  "soil", "cobble", "flagstone", "planks", "broken-ice", "clear-ice", "rock", "gravel", "sunken",
 ] as const;
 export const MAX_SURFACES = 16;
 export const HARD_EDGE = 1, PAVEMENT = 2;
@@ -88,23 +89,24 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
   ].join("\n");
   const program = (vertex: string, ...fragment: string[]) =>
     new Program(gl, head + vertex, head + fragment.join("\n"));
+  const landParts = `${rock}\n${land}\n${partsVertex}`, landPieces = `${land}\n${piecesVertex}`;
   return {
     noise: program(fullscreen, noise),
-    parts: program(`${rock}\n${partsVertex}`, common, rock, surface),
-    partShadows: program(`${rock}\n${partsVertex}`, shadow),
-    pieces: program(piecesVertex, common, rock, surface),
+    parts: program(landParts, common, rock, surface),
+    partShadows: program(landParts, shadow),
+    pieces: program(landPieces, common, rock, surface),
     // Graphics cards draw shaders that can skip pixels more slowly, so these are used only when needed.
-    openParts: program(`${rock}\n${partsVertex}`, "#define OPENING", common, rock, surface),
-    openPieces: program(piecesVertex, "#define OPENING", common, rock, surface),
-    pieceShadows: program(piecesVertex, shadow),
+    openParts: program(landParts, "#define OPENING", common, rock, surface),
+    openPieces: program(landPieces, "#define OPENING", common, rock, surface),
+    pieceShadows: program(landPieces, shadow),
     figures: program(figuresVertex, common, figuresFragment),
     figureShadows: program(figuresVertex, shadow),
     footprints: program(footprintsVertex, common, footprintsFragment),
     groundPaint: program(fullscreen, common, groundPaint),
-    ground: program(groundVertex, common, groundFragment),
+    ground: program(`${land}\n${groundVertex}`, common, groundFragment),
     contact: program(fullscreen, contact),
     contactBlur: program(fullscreen, contactBlur),
-    light: program(fullscreen, common, light),
+    light: program(fullscreen, common, land, light),
     halo: program(haloVertex, haloFragment),
     fire: program(fireVertex, common, fireFragment),
     hitSparks: program(hitSparks, common, fireFragment),

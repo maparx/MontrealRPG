@@ -34,7 +34,7 @@ export class GroundHeights {
     );
   }
 
-  /** Height at a point, in metres. Waits for the graphics card if nobody asked for this part before. */
+  /** Height above the land at a point, in metres. Waits for the graphics card if nobody asked for this part before. */
   heightAt(x: number, y: number): number {
     let sum = 0;
     // The middle and four points around it, so a joint between two stones does not matter.

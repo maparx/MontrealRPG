@@ -20,6 +20,8 @@ break up.
 
 - The hero runs toward the mouse or finger while it is held. A short click sets a spot to run to.
 - W, A, S, D, the arrow keys and a gamepad stick steer directly, as seen on the screen.
+- Everyone follows the height of the land. Slopes and stairs do not change their speed. Land steeper than
+  `steepest` in `fight.json` (0.6 metres up per metre) stops them like a wall.
 - The hero slides along walls, and steps around a lamp or barrel that is in the way. It gives up on a spot that it cannot reach.
 
 ### Attacking

@@ -7,6 +7,7 @@ uniform mat4 uInverseView, uView, uSunView;
 uniform vec3 uEye, uSunDirection, uSunColour, uSkyColour, uGroundColour, uFogColour;
 uniform vec3 uFog; // where haze starts, how fast it thickens, and how much ground mist
 uniform float uTime, uShadowBlur;
+uniform float uLandHeight; // metres, under the camera target
 uniform sampler2D uLamps, uLampLists;
 
 // The number of a lamp that can change this part of the picture, or a negative number after the last one.
@@ -114,14 +115,15 @@ void main() {
   if (depth < 1.0) colour = lightPoint(point, -direction);
   else {
     // Past the last ground there is only haze.
-    point = uEye + direction * max((-11.0 - uEye.z) / direction.z, 1.0);
+    point = uEye + direction * max((uLandHeight - 11.0 - uEye.z) / direction.z, 1.0);
     colour = uFogColour;
   }
   float haze = 1.0 - exp(-max(0.0, distance(point, uEye) - uFog.x) * uFog.y);
   vec2 drift = point.xy * 0.028 + vec2(uTime * 0.006, uTime * 0.0035);
   float wisps = texture(uNoise, drift).r * 0.6 + texture(uNoise, drift * 2.3 - uTime * 0.004).r * 0.4;
-  float mist = exp(-max(point.z, 0.0) * 1.52) * uFog.z * smoothstep(0.34, 0.72, wisps);
-  float deep = point.z < -0.375 ? 1.0 - exp((point.z + 0.375) * 0.44) : 0.0;
+  float above = point.z - landAt(point.xy);
+  float mist = exp(-max(above, 0.0) * 1.52) * uFog.z * smoothstep(0.34, 0.72, wisps);
+  float deep = above < -0.375 ? 1.0 - exp((above + 0.375) * 0.44) : 0.0;
   float air = saturate(1.0 - (1.0 - haze) * (1.0 - mist) * (1.0 - deep));
   colour = mix(colour, uFogColour * (0.75 + 0.5 * wisps), air);
 

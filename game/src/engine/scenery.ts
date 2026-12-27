@@ -1,6 +1,7 @@
 import { type Vec3, add } from "../core/matrix.ts";
 import type { ModelPack } from "../core/model-pack.ts";
 import type { Placement } from "../core/place.ts";
+import { type Terrain, landAt } from "../core/terrain.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
 import type { GroundHeights } from "./ground-heights.ts";
 import type { Lamp } from "./lamp-field.ts";
@@ -18,6 +19,7 @@ export class Scenery {
   private readonly pack: ModelPack;
   private readonly kinds: Readonly<Record<string, LampKind>>;
   private readonly heights: GroundHeights;
+  private readonly terrain: Terrain;
   private readonly squares: readonly Square[];
   /** For each placement, how many lamps come before it. Lamps flicker by their number, wherever loading starts. */
   private readonly lampsBefore: Uint32Array;
@@ -27,11 +29,12 @@ export class Scenery {
 
   constructor(
     gl: WebGL2RenderingContext, pack: ModelPack, placements: readonly Placement[],
-    kinds: Readonly<Record<string, LampKind>>, heights: GroundHeights,
+    kinds: Readonly<Record<string, LampKind>>, heights: GroundHeights, terrain: Terrain,
   ) {
     this.pack = pack;
     this.kinds = kinds;
     this.heights = heights;
+    this.terrain = terrain;
     this.parts = new PartField(gl);
     this.pieces = new PieceField(gl, pack);
     this.squares = divideIntoSquares(placements);
@@ -82,7 +85,8 @@ export class Scenery {
 
   private load(square: Square): void {
     const placed = square.placements.map((placement) => {
-      const [x, y] = placement.at, height = this.rests(placement) ? Math.max(0, this.heights.heightAt(x, y) - 0.05) : 0;
+      const [x, y] = placement.at, rest = this.rests(placement) ? Math.max(0, this.heights.heightAt(x, y) - 0.05) : 0;
+      const height = landAt(this.terrain, x, y) + rest;
       return { model: this.find(placement.model), at: [x, y, height] as Vec3, turn: placement.turn, placement };
     });
     this.parts.add(square.key, placed);

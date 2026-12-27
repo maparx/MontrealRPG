@@ -23,12 +23,11 @@
 - A test fight: 20 fiends attack in groups, at most 4 at once, and each falls after 3 strikes. It has health bars,
   sounds and sparks for hits, and starts again after a defeat or a victory.
 - A [test area](https://maparx.github.io/MontrealRPG/?place=test-area&peaceful) of 500 by 500 metres that loads as the
-  hero walks.
+  hero walks. Its avenues slope, and stairs lead down its banks.
 
 ## Next
 
-1. Slopes and stairs in the test area (phase 4).
-2. Water and glass (phase 4).
+1. Water and glass (phase 4).
 
 ## Waiting on Matth
 

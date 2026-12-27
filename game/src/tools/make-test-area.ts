@@ -1,5 +1,6 @@
 import houses from "../../content/models/houses.json" with { type: "json" };
 import type { PlaceFile } from "../core/place.ts";
+import { clamp } from "../core/numbers.ts";
 import { type Random, pick, seededRandom } from "../core/random.ts";
 import { CELL } from "../core/units.ts";
 
@@ -8,6 +9,10 @@ import { CELL } from "../core/units.ts";
 export const TEST_AREA_SIZE = 400; // ground squares along each side
 const BLOCK = 32; // ground squares from one street to the next
 const ROAD = 5, PAVEMENT = 2;
+// The land falls towards the camera, so that the player sees stairs from the front.
+const DROP = 2.5; // metres from one street to the next, down a slope in the avenues and down a bank in the yards
+const SLOPE = [ROAD + PAVEMENT, 22] as const; // where the avenues fall, in ground squares of a block
+const STAIRS = 4, STAIRS_WIDTH = 2; // ground squares
 const EDGE = 8; // ground squares without houses around the map
 
 type Models = { model: string; at: [number, number]; turn?: number }[];
@@ -16,12 +21,29 @@ export function makeTestArea(scatter: PlaceFile["scatter"], seed = 5): PlaceFile
   const random = seededRandom(seed), size = TEST_AREA_SIZE, models: Models = [];
   const isRoad = (at: number) => at % BLOCK < ROAD;
   const isPavement = (at: number) => at % BLOCK < ROAD + PAVEMENT || at % BLOCK >= BLOCK - PAVEMENT;
+  const stairs = new Set<string>();
+  const heights = Array.from({ length: size + 1 }, (_, y) => Array.from({ length: size + 1 }, (_, x) => {
+    const [start, last] = SLOPE, isAvenue = isPavement(x) || isPavement(x - 1), end = isAvenue ? last : last - STAIRS + 1;
+    const from = isAvenue ? start : end - 1;
+    return (size - Math.floor(y / BLOCK) * BLOCK) / BLOCK * DROP - clamp((y % BLOCK - from) / (end - from), 0, 1) * DROP;
+  }));
+  for (let y = 0; y + BLOCK <= size; y += BLOCK) for (let x = 0; x + BLOCK <= size; x += BLOCK) {
+    const left = x + ROAD + PAVEMENT + 3 + Math.floor(random() * 14), top = y + SLOPE[1] - STAIRS;
+    models.push({ model: "stone-stairs", at: [(left + STAIRS_WIDTH / 2) * CELL, (top + STAIRS) * CELL], turn: Math.PI });
+    for (let i = 0; i <= STAIRS; i++) for (let j = 0; j <= STAIRS_WIDTH; j++) {
+      heights[top + i]![left + j] = ((size - y) / BLOCK - i / STAIRS) * DROP;
+      if (i < STAIRS && j < STAIRS_WIDTH) stairs.add(`${left + j},${top + i}`);
+    }
+  }
   const rows = Array.from({ length: size }, (_, fromTop) => Array.from({ length: size }, (_, x) => {
     const y = size - 1 - fromTop;
+    if (stairs.has(`${x},${y}`)) return "t";
     return isRoad(x) || isRoad(y) ? "c" : isPavement(x) || isPavement(y) ? "f" : "s";
   }).join(""));
   for (let y = 0; y + BLOCK <= size; y += BLOCK) for (let x = 0; x + BLOCK <= size; x += BLOCK) fillBlock(models, x, y, random);
-  return { ground: { legend: { c: "cobble", f: "flagstone", s: "snowy-soil" }, outside: "snowy-soil", rows }, models, scatter };
+  const legend = { c: "cobble", f: "flagstone", s: "snowy-soil", t: "steps" };
+  const centimetres = heights.reverse().map((row) => row.map((height) => Math.round(height * 100)));
+  return { ground: { legend, outside: "snowy-soil", rows, heights: centimetres }, models, scatter };
 }
 
 /** Houses stand along the upper street of a block. The rest is a yard with trees. */

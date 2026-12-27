@@ -1,6 +1,6 @@
 // Works out colour, bumps, roughness and settled snow for everything except the ground.
 in vec3 vWorld, vNormal, vPattern, vPatternNormal, vAcross;
-in float vShade;
+in float vShade, vAboveLand;
 flat in vec4 vColour, vSurface;
 flat in vec3 vSize;
 uniform int uShape;
@@ -272,7 +272,7 @@ void main() {
   s.colour *= max(s.bright * mix(0.6, 1.0, vShade), 0.02);
   normal = bump(normal, vWorld, s.height * 0.62 / UNITS_PER_METRE);
   if (kind != M_GLOW) {
-    float nearGround = 1.0 - smoothstep(0.0, 0.525, vWorld.z);
+    float nearGround = 1.0 - smoothstep(0.0, 0.525, vAboveLand);
     s.colour *= 1.0 - 0.45 * nearGround * (0.4 + 0.6 * broad.r); // splashed dirt
     if (s.snow > 0.0) settleSnow(s, normal, point, patternNormal, broad, fine, seed);
   }

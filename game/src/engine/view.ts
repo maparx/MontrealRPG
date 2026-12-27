@@ -1,4 +1,5 @@
 import { type Mat4, type Vec3, add, invert, lookAt, multiply, normalize, orthographic, perspective, project } from "../core/matrix.ts";
+import { meetLand } from "../core/terrain.ts";
 import type { Camera } from "./look.ts";
 
 /** What the camera sees in one frame. */
@@ -29,8 +30,7 @@ export function createView({ target, distance, pitch, yaw, fieldOfView }: Camera
 
 /** The scene as the sun sees it: a square around the target, `half` metres from the middle to each side. */
 export function createSunView(direction: Vec3, target: Vec3, half: number, pixels: number): Mat4 {
-  const centre: Vec3 = [target[0], target[1], 0];
-  const pose = [...lookAt(add(centre, normalize(direction), 30), centre)];
+  const pose = [...lookAt(add(target, normalize(direction), 30), target)];
   // Move in whole shadow pixels, so shadows do not shimmer when the camera moves.
   const pixel = (half * 2) / pixels;
   pose[12] = Math.round(pose[12]! / pixel) * pixel;
@@ -61,22 +61,24 @@ export function isInView(matrix: Mat4, centre: Vec3, radius: number): boolean {
   return createViewTest(matrix)(centre, radius);
 }
 
-/** The point at a height above the ground, in metres, under a point of the picture that goes from -1 to 1. */
+/** The point where the ground shows at a point of the picture that goes from -1 to 1. Metres. */
 export function pointOnGround(
-  view: View, [x, y]: readonly [number, number], height = 0,
+  view: View, [x, y]: readonly [number, number], heightAt: (x: number, y: number) => number = () => 0,
 ): readonly [number, number] | undefined {
-  const far = project(view.inverse, [x, y, 0.5]), drop = view.eye[2] - far[2];
-  if (drop <= 0) return undefined; // the sky
-  const [groundX, groundY] = add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], (view.eye[2] - height) / drop);
-  return [groundX, groundY];
+  const far = project(view.inverse, [x, y, 1]), line: Vec3 = [far[0] - view.eye[0], far[1] - view.eye[1], far[2] - view.eye[2]];
+  return meetLand(heightAt, view.eye, normalize(line), Math.hypot(...line));
 }
 
-/** The box of ground, at height 0, that shows in the picture. */
-export function groundInView(view: View): { low: readonly [number, number]; high: readonly [number, number] } {
-  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => {
+/** The box around all points that show in the picture and lie between two heights in metres. */
+export function groundInView(
+  view: View, lowest = 0, highest = 0,
+): { low: readonly [number, number]; high: readonly [number, number] } {
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([sx, sy]) => {
     const far = project(view.inverse, [sx!, sy!, 0.5]);
-    const share = view.eye[2] / (view.eye[2] - far[2]);
-    return add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], share);
+    return [lowest, highest].map((height) => {
+      const share = (view.eye[2] - height) / (view.eye[2] - far[2]);
+      return add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], share);
+    });
   });
   const xs = corners.map((corner) => corner[0]), ys = corners.map((corner) => corner[1]);
   return { low: [Math.min(...xs), Math.min(...ys)], high: [Math.max(...xs), Math.max(...ys)] };
