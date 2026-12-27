@@ -6,7 +6,7 @@
   [engine plan](../../plans/custom-engine.md).
 - **Depends on:** nothing
 
-This describes one test fight with stand-in figures and no story. It shows whether our engine can carry the game.
+This describes one test fight without a story. A warrior fights fiends. It shows whether our engine can carry the game.
 All numbers are assumptions until Matth has played.
 
 ## Purpose

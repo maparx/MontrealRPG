@@ -1,16 +1,23 @@
 import { type Motion, movePoint, poseFigure, restingBones } from "../core/animation.ts";
 import { Cloth } from "../core/cloth.ts";
-import { type Figure, MAX_BONES } from "../core/figure.ts";
+import { type Figure, MAX_BONES, PICTURE_KINDS, type PictureKind } from "../core/figure.ts";
 import type { Mat4, Vec3 } from "../core/matrix.ts";
 import { type Program, type Texture, createBuffer, createPicture, createTexture } from "./gl.ts";
 import { isInView } from "./view.ts";
 
+/** What a figure without one of the pictures looks like: white, smooth, rather rough, not metal and without light. */
+const PLAIN: Readonly<Record<PictureKind, readonly [number, number, number]>> = {
+  colour: [255, 255, 255], bumps: [128, 128, 255], surface: [255, 158, 0], glow: [0, 0, 0],
+};
+const UNIFORMS: Readonly<Record<PictureKind, string>> = {
+  colour: "uPicture", bumps: "uBumps", surface: "uSurface", glow: "uGlow",
+};
 const FLOATS = 6; // place and turn, row of poses, flash
 const POSE_FLOATS = MAX_BONES * 12;
 
 export interface FigureSource {
   readonly figure: Figure;
-  readonly picture: ImageBitmap;
+  readonly pictures: Readonly<Partial<Record<PictureKind, ImageBitmap>>>;
 }
 
 /** One figure in the place, at one moment. */
@@ -31,7 +38,7 @@ export interface Actor {
 
 interface Kind {
   readonly figure: Figure;
-  readonly picture: Texture;
+  readonly pictures: Readonly<Record<PictureKind, Texture>>;
   readonly layout: WebGLVertexArrayObject;
   readonly reach: number;
   readonly resting: readonly Vec3[];
@@ -61,9 +68,11 @@ export class FigureField {
     this.gl = gl;
     this.instances = gl.createBuffer();
     this.poses = createTexture(gl, MAX_BONES * 3, 1, "numbers", { nearest: true });
-    for (const [name, { figure, picture }] of Object.entries(sources)) {
+    const plain = mapPictures((kind) => createPicture(gl, new ImageData(new Uint8ClampedArray([...PLAIN[kind], 255]), 1, 1), isColour(kind)));
+    for (const [name, { figure, pictures }] of Object.entries(sources)) {
       this.kinds.set(name, {
-        figure, picture: createPicture(gl, picture), layout: this.upload(figure), reach: measureReach(figure),
+        figure, layout: this.upload(figure), reach: measureReach(figure),
+        pictures: mapPictures((kind) => (pictures[kind] ? createPicture(gl, pictures[kind], isColour(kind)) : plain[kind])),
         resting: restingBones(figure), copies: [],
       });
     }
@@ -97,13 +106,13 @@ export class FigureField {
     const { gl } = this;
     let calls = 0;
     program.texture("uPoses", this.poses.handle);
-    for (const { figure, picture, layout, reach, copies } of this.kinds.values()) {
+    for (const { figure, pictures, layout, reach, copies } of this.kinds.values()) {
       const seen = copies.filter(({ at }) => isInView(matrix, at, reach));
       if (seen.length === 0) continue;
       gl.bindVertexArray(layout);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(seen.flatMap(({ numbers }) => numbers)), gl.DYNAMIC_DRAW);
-      program.texture("uPicture", picture.handle);
+      usePictures(program, pictures);
       gl.drawElementsInstanced(gl.TRIANGLES, figure.mesh.indices.length, gl.UNSIGNED_SHORT, 0, seen.length);
       calls++;
     }
@@ -115,7 +124,7 @@ export class FigureField {
     gl.vertexAttrib1f(7, 0);
     for (const { kind, sheets, at } of this.clothing.values()) {
       if (!isInView(matrix, at, kind.reach)) continue;
-      program.texture("uPicture", kind.picture.handle);
+      usePictures(program, kind.pictures);
       for (const { layout, count } of sheets) {
         gl.bindVertexArray(layout);
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
@@ -200,6 +209,17 @@ export class FigureField {
     gl.bindVertexArray(null);
     return layout;
   }
+}
+
+/** Colours and light are stored for the eye. The other pictures hold plain numbers. */
+const isColour = (kind: PictureKind) => kind === "colour" || kind === "glow";
+
+function mapPictures(make: (kind: PictureKind) => Texture): Record<PictureKind, Texture> {
+  return Object.fromEntries(PICTURE_KINDS.map((kind) => [kind, make(kind)])) as Record<PictureKind, Texture>;
+}
+
+function usePictures(program: Program, pictures: Kind["pictures"]): void {
+  for (const kind of PICTURE_KINDS) program.texture(UNIFORMS[kind], pictures[kind].handle);
 }
 
 /** How far the resting figure stretches from the point between its feet, with room for a leap or a long swing. */

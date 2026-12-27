@@ -130,7 +130,7 @@ describe("controls", () => {
 
 describe("the game", () => {
   const look: Look = {
-    figure: "knight", runLength: 0.8, runSpeed: 3.15, foot: { length: 0.3, width: 0.2 },
+    figure: "warrior", runLength: 0.8, runSpeed: 3.15, foot: { length: 0.3, width: 0.2 },
     steps: [{ time: 0.16, side: 0.1 }, { time: 0.56, side: -0.1 }], strikeAt: 0.58, attackLength: 1.1, flinches: true,
   };
   const view: Camera = { target: [0, 0, 0.6], distance: 23, pitch: 0.93, yaw: Math.PI / 4, fieldOfView: 0.5 };

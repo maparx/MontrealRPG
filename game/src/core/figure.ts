@@ -1,6 +1,16 @@
 import type { ClothBody, ClothShape } from "./cloth.ts";
 import { bytesOf, readChunkFile, writeChunkFile } from "./chunk-file.ts";
 
+/** What each picture of a figure tells about its surface, by point. Only the colour is required. */
+export const PICTURE_KINDS = ["colour", "bumps", "surface", "glow"] as const;
+export type PictureKind = (typeof PICTURE_KINDS)[number];
+
+/** A PNG or JPEG file. */
+export interface Picture {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly type: string;
+}
+
 /** The most bones that one figure can have. */
 export const MAX_BONES = 64;
 /** Recorded poses per second. */
@@ -17,10 +27,14 @@ export interface Figure {
   readonly clips: Readonly<Record<string, Clip>>;
   /** Loose pieces, which are not part of the mesh. */
   readonly cloths: readonly ClothShape[];
-  /** The colour picture, as a PNG or JPEG file. */
-  readonly picture: Uint8Array<ArrayBuffer>;
-  readonly pictureType: string;
+  readonly pictures: Pictures;
 }
+
+/**
+ * As in glTF: `bumps` holds directions, with green pointing up the picture. `surface` holds openness to the sky in red,
+ * roughness in green and metal in blue. `glow` holds the light that a point gives off by itself.
+ */
+export type Pictures = { readonly colour: Picture } & Readonly<Partial<Record<PictureKind, Picture>>>;
 
 export interface FigureMesh {
   /** Three numbers per point. */
@@ -46,26 +60,28 @@ export interface Clip {
   readonly positions: Float32Array;
 }
 
-const FILE_KIND = "FIG2";
+const FILE_KIND = "FIG3";
 
 interface Header {
   readonly parents: readonly number[];
   readonly boneNames: readonly string[];
   readonly clips: readonly { readonly name: string; readonly frames: number; readonly loops: boolean }[];
   readonly cloths: readonly { readonly bone: number; readonly seam: number; readonly bodies: readonly ClothBody[] }[];
-  readonly pictureType: string;
+  readonly pictures: readonly { readonly kind: PictureKind; readonly type: string }[];
 }
 
 export function encodeFigure(figure: Figure): Uint8Array {
-  const { parents, boneNames, inverseRest, mesh, cloths, picture, pictureType } = figure;
+  const { parents, boneNames, inverseRest, mesh, cloths } = figure;
+  const pictures = PICTURE_KINDS.flatMap((kind) => (figure.pictures[kind] ? [{ kind, ...figure.pictures[kind] }] : []));
   const clips = Object.entries(figure.clips);
   const header: Header = {
-    parents, boneNames, pictureType,
+    parents, boneNames,
+    pictures: pictures.map(({ kind, type }) => ({ kind, type })),
     clips: clips.map(([name, { frames, loops }]) => ({ name, frames, loops })),
     cloths: cloths.map(({ bone, seam, bodies }) => ({ bone, seam, bodies })),
   };
   return writeChunkFile(FILE_KIND, header, [
-    picture,
+    ...pictures.map(({ bytes }) => bytes),
     ...[inverseRest, mesh.positions, mesh.normals, mesh.pictureAt, mesh.bones, mesh.weights, mesh.indices].map(bytesOf),
     ...clips.flatMap(([, { rotations, positions }]) => [bytesOf(rotations), bytesOf(positions)]),
     ...cloths.flatMap(({ positions, pictureAt, indices }) => [positions, pictureAt, indices].map(bytesOf)),
@@ -84,7 +100,7 @@ export function decodeFigure(file: ArrayBuffer): Figure {
     const { buffer, byteOffset, byteLength } = bytes();
     return new Int16Array(buffer, byteOffset, byteLength / 2);
   };
-  const picture = bytes();
+  const pictures = Object.fromEntries(description.pictures.map(({ kind, type }) => [kind, { type, bytes: bytes() }]));
   const inverseRest = floats();
   const positions = floats();
   const normals = new Int8Array(bytes());
@@ -98,9 +114,9 @@ export function decodeFigure(file: ArrayBuffer): Figure {
   const cloths = description.cloths.map((cloth) => ({
     ...cloth, positions: floats(), pictureAt: floats(), indices: new Uint16Array(signed()),
   }));
-  const { parents, boneNames, pictureType } = description;
+  const { parents, boneNames } = description;
   return {
-    parents, boneNames, inverseRest, clips, cloths, picture, pictureType,
+    parents, boneNames, inverseRest, clips, cloths, pictures: pictures as Pictures,
     mesh: { positions, normals, pictureAt, bones, weights, indices },
   };
 }

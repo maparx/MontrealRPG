@@ -17,13 +17,13 @@ test("the gallery shows the model that its address names", { tag: "@picture" }, 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 640, height: 400 });
-  await page.goto("/gallery.html?time=5#knight");
+  await page.goto("/gallery.html?time=5#warrior");
   await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
-  await expect(page.getByLabel("Model")).toHaveValue("knight");
+  await expect(page.getByLabel("Model")).toHaveValue("warrior");
   await expect(page.getByLabel("Animation")).toHaveValue("idle");
   expect(errors).toEqual([]);
   await hideControls(page);
-  await expect(page).toHaveScreenshot("knight.png");
+  await expect(page).toHaveScreenshot("warrior.png");
 });
 
 // So much ground is in view here that the engine cannot keep all of it. It used to paint while it was drawing.

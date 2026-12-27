@@ -122,10 +122,10 @@ export function createTexture(
   return { handle, width, height };
 }
 
-/** Colours from a picture file, with smaller copies for figures seen from far away. */
-export function createPicture(gl: WebGL2RenderingContext, image: ImageBitmap): Texture {
+/** A picture file, with smaller copies for figures seen from far away. It holds colours, or else plain numbers. */
+export function createPicture(gl: WebGL2RenderingContext, image: ImageBitmap | ImageData, isColour: boolean): Texture {
   const { width, height } = image;
-  const texture = createTexture(gl, width, height, "picture", { mipmaps: true, repeat: true });
+  const texture = createTexture(gl, width, height, isColour ? "picture" : "colour", { mipmaps: true, repeat: true });
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image);
   gl.generateMipmap(gl.TEXTURE_2D);
   return texture;
