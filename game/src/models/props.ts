@@ -2,7 +2,7 @@ import { material } from "../core/materials.ts";
 import type { Vec3 } from "../core/matrix.ts";
 import type { Model, Part, Piece } from "../core/model-pack.ts";
 import { TAU } from "../core/numbers.ts";
-import { UNITS_PER_METRE } from "../core/units.ts";
+import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import { type Random, pick, seededRandom } from "../core/random.ts";
 import { ball, blade, box, rock, rod } from "./parts.ts";
 
@@ -15,6 +15,9 @@ const EMBERS = ["#ff5a18", "#ff8a2a", "#c23a10"].map((hex) => material("glow", h
 const CHARCOAL = material("stone", "#1c1a19");
 const IRON = material("iron", "#3a3d40");
 const STEP_STONE = material("stone", "#6d6f71", { snow: 0.55 });
+const GREY_BOARDS = ["#57524a", "#4f4a42", "#5f5a50"].map((hex) => material("wood", hex, { snow: 0.15 }));
+const BOARD_TOP = material("wood", "#4b473f", { snow: 1.2 });
+const TARRED_ROOF = material("slate", "#33363a", { snow: 1.3 });
 const GLASS = material("glass", "#6f8a86");
 const WALL: Vec3 = [0.2, 0.198, 0.195], PAINT: Vec3 = [0.05, 0.06, 0.055];
 
@@ -30,6 +33,8 @@ export function buildProps(): Record<string, Model> {
   models["fire-basket"] = fireBasket();
   models["glass-pavilion"] = glassPavilion();
   models["stone-stairs"] = stoneStairs();
+  models["shed"] = shed();
+  models["yard-fence"] = yardFence();
   for (const mesh of ["barrel", "crate", "bollard", "bench", "tree"]) models[mesh] = single(mesh);
   for (let i = 1; i <= 6; i++) {
     const random = seededRandom(i * 101);
@@ -82,6 +87,33 @@ function stoneStairs(): Model {
     parts.push(box([side * (width - wall) / 2, length / 2, height / 2 - 10], size, STEP_STONE, [0, 0, Math.atan2(height, length)]));
   }
   return { parts, pieces: [], lights: [] };
+}
+
+/** A wooden shed at the end of a yard. It covers 3 by 3 ground squares. */
+function shed(): Model {
+  const random = seededRandom(31), side = 3 * CELL * UNITS_PER_METRE, low = 84, high = 100, board = 9;
+  const parts: Part[] = [box([side / 2, side / 2, 0], [side - 8, side - 8, low - 2], BOARD_TOP)];
+  const count = Math.round((side - 4) / board), width = (side - 4) / count;
+  for (let i = 0; i < count; i++) for (const [across, turn] of [[3, 0], [side - 3, 0], [3, 1], [side - 3, 1]] as const) {
+    const along = 2 + (i + 0.5) * width, height = low + (turn === 0 ? (across > side / 2 ? high - low : 0) : ((high - low) * along) / side);
+    const at: Vec3 = turn === 0 ? [along, across, 0] : [across, along, 0];
+    parts.push(box(at, turn === 0 ? [width - 0.8, 3, height] : [3, width - 0.8, height], pick(random, GREY_BOARDS)));
+  }
+  parts.push(box([side / 2, side / 2, (low + high) / 2], [side + 10, Math.hypot(side, high - low) + 12, 5], TARRED_ROOF, [0, 0, Math.atan2(high - low, side)]));
+  return { parts, pieces: [], lights: [], footprint: [3, 3] };
+}
+
+/** Upright boards along y, 2.5 m long and as high as a person. */
+function yardFence(): Model {
+  const random = seededRandom(17), length = 2 * CELL * UNITS_PER_METRE, count = 11, step = length / count;
+  const parts: Part[] = [22, 44].map((z) => box([-2.4, 0, z], [2, length, 4], BOARD_TOP));
+  for (let i = 0; i < count; i++) {
+    const height = 54 + random() * 5, lean = (random() - 0.5) * 0.05;
+    parts.push(box([0, (i + 0.5) * step - length / 2, 0], [2, step - 0.9, height], pick(random, GREY_BOARDS), [0, 0, lean]));
+  }
+  // Round obstacles that a body cannot slip between.
+  const solids = [-3, -1, 1, 3].map((part): Vec3 => [0, (part / 8) * length, 6]);
+  return { parts, pieces: [], lights: [], solids };
 }
 
 /** An iron basket of burning coals on three legs. */

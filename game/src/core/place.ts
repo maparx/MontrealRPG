@@ -21,9 +21,11 @@ export interface GroundSurface {
   readonly lift?: number;
 }
 
+const QUARTER = Math.PI / 2;
+
 export interface Placement {
   readonly model: string;
-  /** Metres along x and y. */
+  /** Metres along x and y to the origin of the model. */
   readonly at: readonly [number, number];
   /** Radians, counterclockwise on the map. */
   readonly turn: number;
@@ -57,6 +59,7 @@ export interface PlaceFile {
     readonly heights?: readonly (readonly number[])[];
   };
   readonly water?: readonly Water[];
+  /** `at` is the spot of a small thing, and for a building the corner of its ground with the lowest x and y. */
   readonly models: readonly { readonly model: string; readonly at: readonly [number, number]; readonly turn?: number }[];
   readonly scatter: {
     readonly seed: number;
@@ -73,6 +76,19 @@ export interface GroundGrid extends Terrain {
   /** 1 where a building stands. */
   readonly blocked: Uint8Array;
   readonly outside: number;
+}
+
+/**
+ * Where a building's own origin comes to lie, so that it covers the ground from the corner `at` with the lowest x and y.
+ * Buildings stand square to the map, so they turn by whole quarters.
+ */
+export function standBuilding([wide, deep]: readonly [number, number], [x, y]: readonly [number, number], turn: number): {
+  readonly origin: readonly [number, number]; readonly size: readonly [number, number]; readonly turn: number;
+} {
+  const quarters = Math.round(turn / QUARTER), side = ((quarters % 4) + 4) % 4;
+  if (Math.abs(turn - quarters * QUARTER) > 0.001) throw new RangeError("A building can only turn by whole quarters");
+  const [dx, dy] = ([[0, 0], [deep, 0], [wide, deep], [0, wide]] as const)[side]!;
+  return { origin: [x + dx * CELL, y + dy * CELL], size: side % 2 === 0 ? [wide, deep] : [deep, wide], turn: side * QUARTER };
 }
 
 /** Turns the letters of a map into numbers, and marks the squares that buildings cover. */
@@ -93,14 +109,15 @@ export function readGround(
       surface[(depth - 1 - fromTop) * width + x] = surfaces.indexOf(name);
     });
   });
-  for (const { model, at } of file.models) {
+  for (const { model, at, turn = 0 } of file.models) {
     const footprint = footprintOf(model);
     if (!footprint) continue;
+    const { size } = standBuilding(footprint, at, turn);
     const left = at[0] / CELL, bottom = at[1] / CELL;
     if (!Number.isInteger(left) || !Number.isInteger(bottom)) {
       throw new RangeError(`"${model}" must stand on a multiple of ${CELL} metres`);
     }
-    for (let y = bottom; y < bottom + footprint[1]; y++) for (let x = left; x < left + footprint[0]; x++) {
+    for (let y = bottom; y < bottom + size[1]; y++) for (let x = left; x < left + size[0]; x++) {
       if (x < 0 || y < 0 || x >= width || y >= depth) throw new RangeError(`"${model}" reaches past the edge of the map`);
       if (steepnessOf({ width, depth, heights }, x, y) > 0) throw new RangeError(`"${model}" must stand on level ground`);
       blocked[y * width + x] = 1;

@@ -15,7 +15,8 @@ Matth is writing a new direction. The prototype's story and characters are not t
 
 ## Creative questions for the brief
 
-- Is the city present-day, historical, or a dark fantasy version of Montreal?
+- Is the city present-day, historical, or a dark fantasy version of Montreal? The first street shows around 1910
+  ([decision 0008](../decisions/0008-first-street-around-1910.md)).
 - Who is the hero, and what threatens the city?
 - Which district comes first?
 - Is the look realistic and dark, or stylized?

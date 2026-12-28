@@ -5,8 +5,10 @@
 | [3D buildings 2020](https://www.donneesquebec.ca/recherche/dataset/vmtl-batiments-3d-2020-maquette-lod2-avec-textures) | Building scale and street layout in Ville-Marie, Outremont and Côte-des-Neiges–Notre-Dame-de-Grâce | CC BY 4.0, credit required |
 | [Balconies and stairs](https://portail-m4s.s3.montreal.ca/pdf/pmr_fiche_patrimoine_balcons_escaliers.pdf), Plateau-Mont-Royal heritage sheet | Shape and size of outdoor stairs and balconies | Facts only. Do not copy its drawings or photos |
 | [Crowns](https://portail-m4s.s3.montreal.ca/pdf/pmr_fiche_patrimoine_couronnements.pdf), Plateau-Mont-Royal heritage sheet | Cornices and parapets by period | Facts only. Do not copy its drawings or photos |
+| [Property assessment units](https://donnees.montreal.ca/dataset/unites-evaluation-fonciere), Ville de Montréal | Place, area, storeys, flats and year of each lot | CC BY 4.0, credit required |
+| [Public trees](https://donnees.montreal.ca/dataset/arbres), Ville de Montréal | Place and trunk size of street trees | CC BY 4.0, credit required |
 
-Roof heights in that model are accurate to about 30 to 40 cm. Walls are extrapolated from the roofs, not measured.
+Roof heights in the 3D model are accurate to about 30 to 40 cm. Walls are extrapolated from the roofs, not measured.
 Whether the models are clean enough to use in the game has not been tested.
 
 ## Triplexes
@@ -21,3 +23,20 @@ What the two heritage sheets say about houses with several flats, and what `game
   leaf, were popular from the 1910s to the 1930s.
 
 The width of 7.5 m and the height of a floor are our own choices, not from these sources.
+
+## The block of rue Fabre
+
+`game/content/maps/plateau-block.json` holds the lots and trees of one block of rue Fabre, copied on 2026-12-28 with:
+
+```
+python3 scripts/import_city_block.py "rue Fabre" REM21 4500 4749 game/content/maps/plateau-block.json
+```
+
+Credit: Ville de Montréal, [donnees.montreal.ca](https://donnees.montreal.ca), CC BY 4.0, changed. House numbers are not
+kept. The script uses the city's data service, which answers for tables. The site refuses programs that download its
+large map files.
+
+- Of the 56 lots with homes, 50 have a house from 1900 to 1918. Most lots measure 7.7 by 31.3 m.
+- `game/src/tools/make-plateau-block.ts` turns the lots into houses 7.5 to 10 m wide and closes small gaps.
+- Styles, the depth of houses, yards, sheds, lamps and the streets at both ends are our own choices.
+- The trees are those of today. Some moved up to 3 m to clear our stairs.

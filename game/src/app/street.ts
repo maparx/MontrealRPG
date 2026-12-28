@@ -2,6 +2,7 @@ import fightNumbers from "../../content/balance/fight.json";
 import surfaces from "../../content/ground/surfaces.json";
 import lamps from "../../content/looks/lamps.json";
 import winterDay from "../../content/looks/winter-day.json";
+import winterEvening from "../../content/looks/winter-evening.json";
 import winterMorning from "../../content/looks/winter-morning.json";
 import figures from "../../content/models/figures.json";
 import obstacleSizes from "../../content/models/obstacles.json";
@@ -10,7 +11,7 @@ import streetCorner from "../../content/places/street-corner.json";
 import { clipLength } from "../core/animation.ts";
 import { type Picture, decodeFigure } from "../core/figure.ts";
 import { type ModelPack, decodePack } from "../core/model-pack.ts";
-import { type PlaceFile, blockWildLand, readGround } from "../core/place.ts";
+import { type PlaceFile, blockWildLand, readGround, standBuilding } from "../core/place.ts";
 import { type Building, createSight } from "../core/sight.ts";
 import { scatter } from "../core/scatter.ts";
 import type { Vec3 } from "../core/matrix.ts";
@@ -45,7 +46,7 @@ async function load(name: string): Promise<Response> {
 const loadBytes = async (name: string) => (await load(`${name}.bin`)).arrayBuffer();
 
 /** Light and weather. A place names one of them. */
-const LOOKS = { "winter-day": winterDay, "winter-morning": winterMorning } as const;
+const LOOKS = { "winter-day": winterDay, "winter-evening": winterEvening, "winter-morning": winterMorning } as const;
 
 /** A map with the people who start on it. */
 export interface PlayableFile extends PlaceFile {
@@ -73,6 +74,9 @@ export async function loadTestArea(): Promise<PlayableFile> {
   return { ...file, hero: { ...STREET_CORNER.hero, at: [203, 203] } };
 }
 
+/** One block of rue Fabre in the Plateau, made by `src/tools/make-plateau-block.ts` from the city's open data. */
+export const loadPlateauBlock = async () => await (await load("plateau-block.json")).json() as PlayableFile;
+
 async function loadFigure(name: string): Promise<FigureSource> {
   const figure = decodeFigure(await loadBytes(name));
   // Keep the numbers exactly as they are in the file.
@@ -93,7 +97,12 @@ export async function loadModels(): Promise<Models> {
 /** Puts a map in the light and weather of the game. */
 export function preparePlace({ pack, figures: sources }: Models, file: PlaceFile & Pick<PlayableFile, "look">): Place {
   const grid = readGround(file, (model) => pack.models[model]?.footprint);
-  const placements = file.models.map(({ model, at, turn }) => ({ model, at, turn: turn ?? 0 }));
+  const placements = file.models.map(({ model, at, turn = 0 }) => {
+    const { footprint } = pack.models[model] ?? {};
+    if (!footprint) return { model, at, turn };
+    const { origin, turn: quarters } = standBuilding(footprint, at, turn);
+    return { model, at: origin, turn: quarters };
+  });
   placements.push(...scatter(grid, file.scatter));
   return { grid, placements, water: file.water ?? [], surfaces, lamps, look: LOOKS[file.look ?? "winter-day"], figures: sources } as unknown as Place;
 }
@@ -155,12 +164,14 @@ function findLook(models: Models, name: string): Look {
 
 /** The ground that each building covers, and its height. */
 function findBuildings(pack: ModelPack, { grid, placements }: Place): Building[] {
-  return placements.flatMap(({ model, at: [x, y] }) => {
+  return placements.flatMap(({ model, at: [x, y], turn }) => {
     const { footprint, pieces } = pack.models[model]!;
     if (!footprint) return [];
+    const [wide, deep] = footprint.map((squares) => squares * CELL) as [number, number], c = Math.cos(turn), s = Math.sin(turn);
+    const farX = x + wide * c - deep * s, farY = y + wide * s + deep * c; // the corner across from the origin
     const top = pieces.reduce((most, { at }) => Math.max(most, at[2]), 0) / UNITS_PER_METRE;
     const land = landAt(grid, x, y);
-    return [{ low: [x, y, land], high: [x + footprint[0] * CELL, y + footprint[1] * CELL, land + top] }];
+    return [{ low: [Math.min(x, farX), Math.min(y, farY), land], high: [Math.max(x, farX), Math.max(y, farY), land + top] }];
   });
 }
 

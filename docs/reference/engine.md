@@ -113,6 +113,8 @@ squares far away. The list of things and the ground itself stay in memory for th
 test area of 500 by 500 metres takes 0.04 MB to download.
 
 `src/tools/make-test-area.ts` lays out that test area. Add `?place=test-area` to the address to walk in it.
+`src/tools/make-plateau-block.ts` lays out a real block for `?place=plateau-block`, from
+[the city's open data](montreal.md#the-block-of-rue-fabre).
 
 A map can have a height for each corner of its ground squares (`heights` in the place file). `src/core/terrain.ts` and
 `src/engine/shaders/land.glsl` calculate the height between the corners in the same way, so change both together.
@@ -124,9 +126,11 @@ land below that level is the bed. Panes are blades made of the material `glass`.
 other, cast no shadow and mirror only the sky, the sun and the lamps. `lighting.glsl` holds the light that they share
 with solid surfaces.
 
+In a place file, `at` is the corner of a building's ground with the lowest x and y, and `turn` a whole number of quarters.
+
 Houses come from recipes in `content/models/houses.json` and `content/models/triplexes.json`. A triplex recipe picks the
-wall, colours, crown and stairs, and `src/models/triplex.ts` puts it together from the pieces in `plex-pieces.ts`. Its
-`solids` stop bodies outside the walls, at the stairs. A place file can name a `look`, which is its light and weather.
+storeys, wall, colours, crown and stairs, and `src/models/triplex.ts` puts it together from the pieces in `plex-pieces.ts`. Its
+`solids` stop bodies outside the walls, at the stairs and back galleries. A place file can name a `look`, which is its light and weather.
 
 Each ground tile is painted once, which takes long. `src/engine/ground-tiles.ts` therefore plans the tiles that may soon
 come into view, and the engine paints at most one of those per frame. `src/engine/ground-heights.ts` paints

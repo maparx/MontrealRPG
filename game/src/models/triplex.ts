@@ -9,10 +9,12 @@ import { SLATE, SNOW } from "./palette.ts";
 import { ball, box, rod } from "./parts.ts";
 import { DOOR, WINDOW } from "./plex-pieces.ts";
 
-/** One triplex. `content/models/triplexes.json` holds the styles, and `docs/reference/montreal.md` the sources. */
+/** One house with a flat on each floor. `content/models/triplexes.json` holds the styles, and `docs/reference/montreal.md` the sources. */
 export interface TriplexRecipe {
   /** Bays along the street and into the block. One bay covers one ground square. */
   readonly bays: readonly [number, number];
+  /** Three in a triplex and two in a duplex. */
+  readonly storeys: 2 | 3;
   readonly wall: "brick" | "greystone";
   readonly wallColour: string;
   /** Doors, window frames and cornice, as a colour. */
@@ -27,16 +29,19 @@ export interface TriplexRecipe {
 
 const PLINTH = 22; // The ground floor lies a few steps above the street.
 const STOREY = 98; // 2.7 m, a little less than in real houses, so that they hide less of the street
-const STOREYS = 3;
 const PARAPET = 24;
 const BALCONY = { depth: 50, thickness: 5, rail: 31 } as const;
 const STAIR_WIDTH = 38;
 const RISE = 7;
 const GUARD_GAP = 7; // between two bars of a railing
+const GALLERY_DEPTH = 46;
 
 const PLINTH_STONE = material("ashlar", "#5a5c60", { snow: 0.4 });
 const COPING = material("stone", "#777a7d", { snow: 1.2 });
 const IRON = material("iron", "#23272d");
+const GALLERY = material("wood", "#5f5a50", { snow: 0.2 });
+const GALLERY_FLOOR = material("wood", "#56503f", { snow: 0.9 });
+const GALLERY_ROOF = material("wood", "#4b4a47", { snow: 1.3 });
 const TREAD = material("wood", "#4a4f52", { snow: 0.9 });
 const FLOOR = material("wood", "#5b5a55", { snow: 0.9 });
 const SETTLED_SNOW = material("snow", "#9ca2a5");
@@ -47,7 +52,7 @@ type OnFront = (along: number, out: number, up: number) => Vec3;
 
 /** Lays out a triplex with one corner at the origin. Its front looks towards +y. */
 export function buildTriplex(name: string, recipe: TriplexRecipe): House {
-  const [wide, deep] = recipe.bays, width = wide * BAY, depth = deep * BAY, height = PLINTH + STOREYS * STOREY;
+  const { bays: [wide, deep], storeys } = recipe, width = wide * BAY, depth = deep * BAY, height = PLINTH + storeys * STOREY;
   const random = seededRandom(recipe.seed * 613 + 11);
   const front: OnFront = (along, out, up) => [recipe.mirrored ? width - along : along, depth + out, up];
   const wall = material(recipe.wall === "brick" ? "brick" : "ashlar", recipe.wallColour, { snow: 0.5 });
@@ -63,13 +68,13 @@ export function buildTriplex(name: string, recipe: TriplexRecipe): House {
     ...parapet(width, depth, height, wall),
   ];
 
-  // Doors stand at one end, on the balconies. The flat on the top floor has its own door on the first balcony.
+  // Doors stand at one end, on the balconies. In a triplex, the top flat has its own door on the first balcony.
   const doorAt = (wide - 0.75) * BAY, balconyFrom = (wide - 2.75) * BAY, balconyTo = width - 6;
-  for (let storey = 0; storey < STOREYS; storey++) {
-    const floor = PLINTH + storey * STOREY, doors = storey === 1 ? [doorAt, doorAt - BAY] : [doorAt];
+  for (let storey = 0; storey < storeys; storey++) {
+    const floor = PLINTH + storey * STOREY, doors = storey === 1 && storeys === 3 ? [doorAt, doorAt - BAY] : [doorAt];
     for (const along of doors) add("plex-door", front(along, 0, floor), { lit: random() < 0.3 });
     const windows = [0.95, 2.45];
-    if (storey !== 1) windows.push(wide - 2);
+    if (doors.length === 1) windows.push(wide - 2);
     for (const bay of windows) {
       const lit = random() < 0.3;
       add("plex-window", front(bay * BAY, 0, floor + 24), { lit });
@@ -89,10 +94,13 @@ export function buildTriplex(name: string, recipe: TriplexRecipe): House {
     add("plex-medallion", [width / 2, depth, height + PARAPET - 6]);
     parts.push(box([width / 2, depth + 1, height - 6], [width, 6, 5], COPING));
   }
+  const back = backOfHouse(wide, storeys);
+  parts.push(...back.parts);
+  for (const { mesh, at } of back.pieces) add(mesh, at, { turn: Math.PI, lit: random() < 0.25 });
   add("chimney", [width * 0.3, depth * 0.35, height + 10], { shadow: true });
   add(roofName(name), [0, 0, 0], { shadow: true });
   const roof = (step: number) => flatRoof(width, depth, height, recipe.seed, step);
-  return { model: { parts, pieces, lights, footprint: recipe.bays, solids }, roof: { fine: roof(9), rough: roof(24) } };
+  return { model: { parts, pieces, lights, footprint: recipe.bays, solids: [...solids, ...back.solids] }, roof: { fine: roof(9), rough: roof(24) } };
 }
 
 function parapet(width: number, depth: number, height: number, wall: Material): Part[] {
@@ -106,18 +114,39 @@ function parapet(width: number, depth: number, height: number, wall: Material): 
 }
 
 /** Bars and a handrail from one point to another. */
-function railing(from: Vec3, to: Vec3): Part[] {
-  const count = Math.max(Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / GUARD_GAP), 1);
+function railing(from: Vec3, to: Vec3, gap = GUARD_GAP, made: Material = IRON): Part[] {
+  const count = Math.max(Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / gap), 1);
   const raised = ([x, y, z]: Vec3, up: number): Vec3 => [x, y, z + up];
   const parts = [
-    rod(raised(from, BALCONY.rail), raised(to, BALCONY.rail), 1.3, 1.3, IRON), rod(raised(from, 3), raised(to, 3), 0.8, 0.8, IRON),
+    rod(raised(from, BALCONY.rail), raised(to, BALCONY.rail), 1.3, 1.3, made), rod(raised(from, 3), raised(to, 3), 0.8, 0.8, made),
   ];
   for (let i = 0; i <= count; i++) {
     const share = i / count, foot = from.map((value, axis) => value + (to[axis]! - value) * share) as unknown as Vec3;
     const isPost = i === 0 || i === count;
-    parts.push(rod(foot, raised(foot, BALCONY.rail + (isPost ? 3 : 0)), isPost ? 1.4 : 0.55, isPost ? 1.4 : 0.55, IRON));
+    parts.push(rod(foot, raised(foot, BALCONY.rail + (isPost ? 3 : 0)), isPost ? 1.4 : 0.55, isPost ? 1.4 : 0.55, made));
   }
   return parts;
+}
+
+/** Windows, back doors, and wooden galleries on posts, one above the other. The back looks towards -y. */
+function backOfHouse(wide: number, storeys: number) {
+  const depth = GALLERY_DEPTH, from = 0.4 * BAY, to = (wide - 1.4) * BAY, parts: Part[] = [], pieces: { mesh: string; at: Vec3 }[] = [];
+  for (let storey = 0; storey < storeys; storey++) {
+    const floor = PLINTH + storey * STOREY;
+    pieces.push({ mesh: "plex-door", at: [1.6 * BAY, 0, floor] });
+    for (const bay of [3, wide - 0.8]) pieces.push({ mesh: "plex-window", at: [bay * BAY, 0, floor + 24] });
+    const out = -depth + 2, middle = (from + to) / 2;
+    parts.push(box([middle, -depth / 2, floor - 5], [to - from, depth, 5], GALLERY_FLOOR));
+    if (storey > 0) for (const [a, b] of [[[from, out], [to, out]], [[from, -1], [from, out]], [[to, -1], [to, out]]] as const) {
+      parts.push(...railing([...a, floor], [...b, floor], 13, GALLERY));
+    }
+  }
+  const eaves = PLINTH + storeys * STOREY - 12;
+  parts.push(box([(from + to) / 2, -depth / 2 - 2, eaves], [to - from + 8, depth + 6, 4], GALLERY_ROOF));
+  for (const x of [from, (from + to) / 2, to]) parts.push(box([x, -depth + 2, 0], [5, 5, eaves], GALLERY));
+  const count = Math.ceil((to - from) / depth);
+  const solids = Array.from({ length: count }, (_, i): Vec3 => [from + ((i + 0.5) / count) * (to - from), -depth / 2, depth / 2]);
+  return { parts, pieces, solids };
 }
 
 function balcony(front: OnFront, from: number, to: number, floor: number, hasStairs: boolean): Part[] {

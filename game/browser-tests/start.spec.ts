@@ -128,19 +128,19 @@ test("a house opens when the hero walks behind it", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("the large map loads as the hero walks", async ({ page }) => {
+for (const [name, metres] of [["test-area", 40], ["plateau-block", 15]] as const) test(`${name} loads as the hero walks`, async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
-  await page.goto("/?place=test-area&peaceful");
+  await page.goto(`/?place=${name}&peaceful`);
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-hero", /,/, { timeout: 60_000 });
   const place = async () => Number((await view.getAttribute("data-hero"))!.split(",")[0]);
   const start = await place();
   await page.keyboard.down("s");
   await page.keyboard.down("a");
-  await expect.poll(place, { timeout: 90_000 }).toBeGreaterThan(start + 40);
+  await expect.poll(place, { timeout: 90_000 }).toBeGreaterThan(start + metres);
   expect(errors).toEqual([]);
 });
 

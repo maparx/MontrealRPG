@@ -16,3 +16,6 @@ It runs in the browser on its own WebGL 2 engine, written in TypeScript. The eng
 | Technical and Montreal reference | [docs/reference/](docs/reference/README.md) |
 | Lessons learned | [docs/lessons.md](docs/lessons.md) |
 | Work logs | [docs/logs/](docs/logs/README.md) |
+
+One street is laid out from open data of the Ville de Montréal, CC BY 4.0, changed:
+[details](docs/reference/montreal.md#the-block-of-rue-fabre).

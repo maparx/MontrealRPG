@@ -11,13 +11,19 @@ const recipes = triplexes as unknown as Record<string, TriplexRecipe>;
 
 describe.each(Object.entries(recipes))("%s", (name, recipe) => {
   const { model } = buildTriplex(name, recipe), [wide, deep] = recipe.bays;
-  const doors = model.pieces.filter(({ mesh }) => mesh === "plex-door");
+  const allDoors = model.pieces.filter(({ mesh }) => mesh === "plex-door"), doors = allDoors.filter(({ turn }) => turn === 0);
 
-  test("has a door for each flat and one on the top balcony", () => {
+  test("has a door for each flat, and one more on the top balcony of a triplex", () => {
     const heights = doors.map(({ at }) => at[2] / UNITS_PER_METRE).sort((a, b) => a - b);
-    expect(heights.length).toBe(4);
-    expect(heights[1]).toBe(heights[2]);
+    expect(heights.length).toBe(recipe.storeys === 3 ? 4 : 2);
+    if (recipe.storeys === 3) expect(heights[1]).toBe(heights[2]);
     expect(heights[1]! - heights[0]!).toBeGreaterThan(2.5);
+  });
+
+  test("has a back door on each floor, which looks away from the street", () => {
+    const back = allDoors.filter(({ turn }) => turn !== 0);
+    expect(back).toHaveLength(recipe.storeys);
+    for (const { at, turn } of back) expect([at[1], turn]).toEqual([0, Math.PI]);
   });
 
   test("the stairs start on the ground and end at the first balcony", () => {
@@ -28,8 +34,9 @@ describe.each(Object.entries(recipes))("%s", (name, recipe) => {
   });
 
   test("the stairs stand in the yard, and not in front of the neighbours", () => {
-    expect(model.solids!.length).toBeGreaterThan(3);
-    for (const [x, y, radius] of model.solids!) {
+    const inFront = model.solids!.filter(([, y]) => y > 0);
+    expect(inFront.length).toBeGreaterThan(3);
+    for (const [x, y, radius] of inFront) {
       expect(x - radius).toBeGreaterThanOrEqual(0);
       expect(x + radius).toBeLessThanOrEqual(wide * BAY);
       expect(y).toBeGreaterThan(deep * BAY);
