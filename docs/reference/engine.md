@@ -132,6 +132,11 @@ Houses come from recipes in `content/models/houses.json` and `content/models/tri
 storeys, wall, colours, crown and stairs, and `src/models/triplex.ts` puts it together from the pieces in `plex-pieces.ts`. Its
 `solids` stop bodies outside the walls, at the stairs and back galleries. A place file can name a `look`, which is its light and weather.
 
+Places are drawn up in winter. `content/looks/seasons.json` says what another season changes: the light, some surfaces of
+the ground, how many plants grow, and which file of models to load. `src/tools/bake-models.ts` builds the models once
+for each season, and `src/models/season.ts` takes off snow and ice. A model with leaves has a `crown`, and opens like a
+house when it hides the hero.
+
 Each ground tile is painted once, which takes long. `src/engine/ground-tiles.ts` therefore plans the tiles that may soon
 come into view, and the engine paints at most one of those per frame. `src/engine/ground-heights.ts` paints
 smaller pictures for the heights, and the graphics card sends them back a few frames later, so the game does not wait. When more ground is in view than fits in memory, the engine leaves

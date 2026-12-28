@@ -6,6 +6,7 @@ import { type Random, pick, seededRandom } from "../core/random.ts";
 import { BAY } from "../core/units.ts";
 import { layeredNoise, noise } from "./noise.ts";
 import { COPPER, SLATE, SNOW } from "./palette.ts";
+import type { Season } from "./season.ts";
 import { ball, blade, box, rod, rods } from "./parts.ts";
 
 export interface HouseRecipe {
@@ -42,7 +43,7 @@ type OnWall = (along: number, out: number, up: number) => Vec3;
 type AddPiece = (mesh: string, at: Vec3, turn: number, options?: Partial<Piece>) => void;
 
 /** Lays out a house with one corner at the origin. The street runs past its +x and +y sides. */
-export function buildHouse(name: string, { bays, storeys, seed }: HouseRecipe): House {
+export function buildHouse(name: string, { bays, storeys, seed }: HouseRecipe, season: Season = "winter"): House {
   const [wide, deep] = bays;
   const random = seededRandom(seed * 977 + 3);
   const width = wide * BAY, depth = deep * BAY, height = PLINTH + storeys * STOREY;
@@ -131,7 +132,7 @@ export function buildHouse(name: string, { bays, storeys, seed }: HouseRecipe): 
     mesh: roofName(name), at: [0, 0, 0], turn: 0, scale: 1, wall, paint, seed: 0, lit: false, shadow: true,
   });
 
-  const roof = (step: number) => buildRoof(width, depth, height, seed, copperRoof ? COPPER : SLATE, step);
+  const roof = (step: number) => buildRoof(width, depth, height, seed, copperRoof ? COPPER : SLATE, step, season);
   return { model: { parts, pieces, lights, footprint: bays }, roof: { fine: roof(5), rough: roof(10) } };
 }
 
@@ -219,7 +220,7 @@ function tradeSign(onWall: OnWall, along: number, random: Random): Part[] {
 
 /** One surface: slates or copper on the slope, with a thick rounded blanket of snow on top. */
 function buildRoof(
-  width: number, depth: number, height: number, seed: number, cover: number, step: number,
+  width: number, depth: number, height: number, seed: number, cover: number, step: number, season: Season,
 ): MeshData {
   const columns = Math.ceil((width + 14) / step), rows = Math.ceil((depth + 14) / step);
   const inset = (x: number, y: number) => Math.min(width + 6 - x, depth + 6 - y, x + 5, y + 5);
@@ -238,7 +239,7 @@ function buildRoof(
     positions.push(x, y, surface(x, y));
     normals.push((-dx / length) * 127, (-dy / length) * 127, 127 / length);
     const snowLine = inset(x, y) + (layeredNoise(x * 0.06, y * 0.06, seed) - 0.5) * 30;
-    materials.push(snowLine > 25 ? SNOW : cover);
+    materials.push(season === "winter" && snowLine > 25 ? SNOW : cover);
     if (row === rows || column === columns) continue;
     const a = row * (columns + 1) + column, b = a + columns + 1;
     indices.push(a, a + 1, b, a + 1, b + 1, b);

@@ -5,8 +5,9 @@ import { seededRandom } from "../core/random.ts";
 import { BAY } from "../core/units.ts";
 import { type House, roofName } from "./house.ts";
 import { noise } from "./noise.ts";
-import { SLATE, SNOW } from "./palette.ts";
+import { SLATE, SNOW, TAR } from "./palette.ts";
 import { ball, box, rod } from "./parts.ts";
+import type { Season } from "./season.ts";
 import { DOOR, WINDOW } from "./plex-pieces.ts";
 
 /** One house with a flat on each floor. `content/models/triplexes.json` holds the styles, and `docs/reference/montreal.md` the sources. */
@@ -51,7 +52,7 @@ const TRIM: Vec3 = [0.2, 0.198, 0.195];
 type OnFront = (along: number, out: number, up: number) => Vec3;
 
 /** Lays out a triplex with one corner at the origin. Its front looks towards +y. */
-export function buildTriplex(name: string, recipe: TriplexRecipe): House {
+export function buildTriplex(name: string, recipe: TriplexRecipe, season: Season = "winter"): House {
   const { bays: [wide, deep], storeys } = recipe, width = wide * BAY, depth = deep * BAY, height = PLINTH + storeys * STOREY;
   const random = seededRandom(recipe.seed * 613 + 11);
   const front: OnFront = (along, out, up) => [recipe.mirrored ? width - along : along, depth + out, up];
@@ -99,7 +100,7 @@ export function buildTriplex(name: string, recipe: TriplexRecipe): House {
   for (const { mesh, at } of back.pieces) add(mesh, at, { turn: Math.PI, lit: random() < 0.25 });
   add("chimney", [width * 0.3, depth * 0.35, height + 10], { shadow: true });
   add(roofName(name), [0, 0, 0], { shadow: true });
-  const roof = (step: number) => flatRoof(width, depth, height, recipe.seed, step);
+  const roof = (step: number) => flatRoof(width, depth, height, recipe.seed, step, season);
   return { model: { parts, pieces, lights, footprint: recipe.bays, solids: [...solids, ...back.solids] }, roof: { fine: roof(9), rough: roof(24) } };
 }
 
@@ -216,10 +217,11 @@ function straightStairs(front: OnFront, balconyFrom: number, top: number) {
   return stairs(front, top, (share) => ({ along: balconyFrom - (1 - share) * length, out: BALCONY.depth / 2 + 4, heading: 0 }));
 }
 
-/** Snow on a flat roof, blown into drifts along the parapet. */
-function flatRoof(width: number, depth: number, height: number, seed: number, step: number): MeshData {
+/** A flat tarred roof. In winter, snow lies on it, blown into drifts along the parapet. */
+function flatRoof(width: number, depth: number, height: number, seed: number, step: number, season: Season): MeshData {
   const columns = Math.ceil((width - 12) / step), rows = Math.ceil((depth - 12) / step);
   const surface = (x: number, y: number) => {
+    if (season === "summer") return height + 5 + noise(x * 0.03, y * 0.03 + seed, 3) * 1.5;
     const edge = Math.min(x - 6, width - 6 - x, y - 6, depth - 6 - y);
     return height + 4 + noise(x * 0.02 + seed * 5, y * 0.02, 3) * 9 + noise(x * 0.09, y * 0.09 + seed, 6) * 2 + 9 * Math.exp(-edge / 14);
   };
@@ -230,7 +232,7 @@ function flatRoof(width: number, depth: number, height: number, seed: number, st
     const length = Math.hypot(dx, dy, 1);
     positions.push(x, y, surface(x, y));
     normals.push((-dx / length) * 127, (-dy / length) * 127, 127 / length);
-    materials.push(surface(x, y) < height + 5.5 ? SLATE : SNOW);
+    materials.push(season === "summer" ? TAR : surface(x, y) < height + 5.5 ? SLATE : SNOW);
     if (row === rows || column === columns) continue;
     const a = row * (columns + 1) + column, b = a + columns + 1;
     indices.push(a, a + 1, b, a + 1, b + 1, b);

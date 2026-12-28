@@ -1,6 +1,8 @@
 import fightNumbers from "../../content/balance/fight.json";
 import surfaces from "../../content/ground/surfaces.json";
 import lamps from "../../content/looks/lamps.json";
+import seasons from "../../content/looks/seasons.json";
+import summerEvening from "../../content/looks/summer-evening.json";
 import winterDay from "../../content/looks/winter-day.json";
 import winterEvening from "../../content/looks/winter-evening.json";
 import winterMorning from "../../content/looks/winter-morning.json";
@@ -46,7 +48,9 @@ async function load(name: string): Promise<Response> {
 const loadBytes = async (name: string) => (await load(`${name}.bin`)).arrayBuffer();
 
 /** Light and weather. A place names one of them. */
-const LOOKS = { "winter-day": winterDay, "winter-evening": winterEvening, "winter-morning": winterMorning } as const;
+const LOOKS = {
+  "summer-evening": summerEvening, "winter-day": winterDay, "winter-evening": winterEvening, "winter-morning": winterMorning,
+} as const;
 
 /** A map with the people who start on it. */
 export interface PlayableFile extends PlaceFile {
@@ -63,10 +67,31 @@ interface Start {
   readonly turn: number;
 }
 
-const STREET_CORNER = streetCorner as unknown as PlayableFile;
+export const STREET_CORNER = streetCorner as unknown as PlayableFile;
 
 /** A residential street with triplexes. */
 export const MONTREAL_STREET = montrealStreet as unknown as PlayableFile;
+
+/** Winter is how places are drawn up. Each other season is an entry in `content/looks/seasons.json`. */
+export type Season = keyof typeof seasons;
+export const isSeason = (name: string | null): name is Season => name !== null && name in seasons;
+
+/** The same place in another season: other light, ground and more plants. Load its models with `loadModels(season)`. */
+export function changeSeason(file: PlayableFile, season: Season): PlayableFile {
+  const { look, surfaces: replaced, plants } = seasons[season];
+  const swap = (surface: string) => (replaced as Readonly<Record<string, string>>)[surface] ?? surface;
+  const { legend, outside } = file.ground, { wildSurfaces, rules } = file.scatter;
+  return {
+    ...file, look: look as keyof typeof LOOKS,
+    ground: {
+      ...file.ground, outside: swap(outside), legend: Object.fromEntries(Object.entries(legend).map(([letter, name]) => [letter, swap(name)])),
+    },
+    scatter: {
+      ...file.scatter, wildSurfaces: wildSurfaces.map(swap),
+      rules: rules.map((rule) => (rule.where === "wild" ? { ...rule, perSquare: rule.perSquare * plants } : rule)),
+    },
+  };
+}
 
 /** 500 by 500 metres of streets, made by `src/tools/make-test-area.ts`. */
 export async function loadTestArea(): Promise<PlayableFile> {
@@ -88,9 +113,9 @@ async function loadFigure(name: string): Promise<FigureSource> {
   return { figure, pictures: Object.fromEntries(pictures) };
 }
 
-export async function loadModels(): Promise<Models> {
+export async function loadModels(season?: Season): Promise<Models> {
   const names = Object.keys(figures);
-  const [pack, ...sources] = await Promise.all([loadBytes("street").then(decodePack), ...names.map(loadFigure)]);
+  const [pack, ...sources] = await Promise.all([loadBytes(season ? seasons[season].models : "street").then(decodePack), ...names.map(loadFigure)]);
   return { pack, figures: Object.fromEntries(names.map((name, i) => [name, sources[i]!])) };
 }
 
@@ -120,7 +145,7 @@ export interface Street {
   startGame(withEnemies: boolean): Game;
 }
 
-export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail, file = STREET_CORNER): Street {
+export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail, file: PlayableFile = STREET_CORNER): Street {
   const place = preparePlace(models, file);
   const renderer = new Renderer(canvas, models.pack, place, detail);
   const isHidden = createSight(findBuildings(models.pack, place));
@@ -162,10 +187,15 @@ function findLook(models: Models, name: string): Look {
   };
 }
 
-/** The ground that each building covers, and its height. */
+/** Boxes around what can hide the hero: each building, and the leaves of each tree. */
 function findBuildings(pack: ModelPack, { grid, placements }: Place): Building[] {
   return placements.flatMap(({ model, at: [x, y], turn }) => {
-    const { footprint, pieces } = pack.models[model]!;
+    const { footprint, pieces, crown } = pack.models[model]!;
+    if (crown) {
+      const [radius, low, high] = [crown.radius, crown.low, crown.high].map((value) => value / UNITS_PER_METRE) as unknown as Vec3;
+      const land = landAt(grid, x, y);
+      return [{ low: [x - radius, y - radius, land + low], high: [x + radius, y + radius, land + high] }];
+    }
     if (!footprint) return [];
     const [wide, deep] = footprint.map((squares) => squares * CELL) as [number, number], c = Math.cos(turn), s = Math.sin(turn);
     const farX = x + wide * c - deep * s, farY = y + wide * s + deep * c; // the corner across from the origin

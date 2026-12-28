@@ -1,12 +1,15 @@
-import { material } from "../core/materials.ts";
+import { type Material, material } from "../core/materials.ts";
 import type { Vec3 } from "../core/matrix.ts";
 import type { Model, Part, Piece } from "../core/model-pack.ts";
 import { TAU } from "../core/numbers.ts";
 import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import { type Random, pick, seededRandom } from "../core/random.ts";
+import type { Season } from "./season.ts";
 import { ball, blade, box, rock, rod } from "./parts.ts";
 
 const STRAW = ["#85784f", "#94845a", "#6a5f3c", "#726a49", "#5d6040"].map((hex) => material("flat", hex));
+const GRASS = ["#46582e", "#525f36", "#394c29", "#625f38", "#415430"].map((hex) => material("flat", hex));
+const LEAVES = ["#35492a", "#3f5230", "#2d4127", "#4a5a35", "#3d4a27"].map((hex) => material("flat", hex));
 const LOOSE_STONE = material("stone", "#5a5b5a", { snow: 0.35 });
 const PLANK = material("wood", "#4c3d2d", { snow: 0.05 });
 const FALLEN_SNOW = material("snow", "#9ca2a5");
@@ -22,7 +25,7 @@ const GLASS = material("glass", "#6f8a86");
 const WALL: Vec3 = [0.2, 0.198, 0.195], PAINT: Vec3 = [0.05, 0.06, 0.055];
 
 /** Small models that a scene can place by name. */
-export function buildProps(): Record<string, Model> {
+export function buildProps(season: Season = "winter"): Record<string, Model> {
   const models: Record<string, Model> = {
     "street-lamp": {
       ...single("lamp-post"),
@@ -36,10 +39,12 @@ export function buildProps(): Record<string, Model> {
   models["shed"] = shed();
   models["yard-fence"] = yardFence();
   for (const mesh of ["barrel", "crate", "bollard", "bench", "tree"]) models[mesh] = single(mesh);
+  if (season === "summer") models["tree"] = inLeaf(models["tree"]!);
+  const blades = season === "summer" ? GRASS : STRAW;
   for (let i = 1; i <= 6; i++) {
     const random = seededRandom(i * 101);
-    models[`tall-straw-${i}`] = { parts: straw(random, 9 + Math.floor(random() * 13), 24), pieces: [], lights: [] };
-    models[`short-straw-${i}`] = { parts: straw(random, 9 + Math.floor(random() * 13), 14), pieces: [], lights: [] };
+    models[`tall-straw-${i}`] = { parts: straw(random, blades, 9 + Math.floor(random() * 13), 24), pieces: [], lights: [] };
+    models[`short-straw-${i}`] = { parts: straw(random, blades, 9 + Math.floor(random() * 13), 14), pieces: [], lights: [] };
     models[`stones-${i}`] = { parts: stones(random, 4, 11), pieces: [], lights: [] };
     models[`pebbles-${i}`] = { parts: stones(random, 2.5, 4), pieces: [], lights: [] };
     models[`plank-${i}`] = {
@@ -56,6 +61,30 @@ function single(mesh: string): Model {
     mesh, at: [0, 0, 0], turn: 0, scale: 1, wall: WALL, paint: PAINT, seed: 0, lit: false, shadow: true,
   };
   return { parts: [], pieces: [piece], lights: [] };
+}
+
+/** Leaves in clumps around the branches. They sway in the wind. */
+function inLeaf(tree: Model): Model {
+  const random = seededRandom(23), clumps = 84, perClump = 15, middle: Vec3 = [3, -2, 112], reach: Vec3 = [60, 60, 48];
+  const inBall = (): Vec3 => {
+    const angle = random() * TAU, height = random() * 2 - 1, across = Math.sqrt(1 - height * height);
+    return [Math.cos(angle) * across, Math.sin(angle) * across, height];
+  };
+  const parts: Part[] = [];
+  for (let i = 0; i < clumps; i++) {
+    const out = inBall(), distance = 0.45 + 0.55 * Math.sqrt(random());
+    const clump = middle.map((value, axis) => value + out[axis]! * reach[axis]! * distance);
+    for (let j = 0; j < perClump; j++) {
+      const offset = inBall(), [x, y, z] = clump.map((value, axis) => value + offset[axis]! * 14 * random()) as unknown as Vec3;
+      const facing = random() * TAU, half = 1.8 + random() * 1.6, length = 5 + random() * 4.5, droop = (random() - 0.65) * length;
+      const dx = Math.cos(facing) * half, dy = Math.sin(facing) * half, ex = -Math.sin(facing) * length, ey = Math.cos(facing) * length;
+      parts.push(blade(
+        [[x - dx, y - dy, z], [x + dx, y + dy, z], [x + dx * 0.4 + ex, y + dy * 0.4 + ey, z + droop], [x - dx * 0.4 + ex, y - dy * 0.4 + ey, z + droop]],
+        pick(random, LEAVES), random() * 40,
+      ));
+    }
+  }
+  return { ...tree, parts: [...tree.parts, ...parts], crown: { radius: 48, low: 64, high: 160 } };
 }
 
 /** Eight glass walls and a pointed glass roof on an iron frame, with a lamp inside. */
@@ -137,7 +166,7 @@ function fireBasket(): Model {
   return { parts, pieces: [], lights: [{ kind: "fire", at: [0, 0, 28] }] };
 }
 
-function straw(random: Random, count: number, height: number): Part[] {
+function straw(random: Random, colours: readonly Material[], count: number, height: number): Part[] {
   return Array.from({ length: count }, () => {
     const angle = random() * TAU, distance = random() * 6, length = height * (0.55 + random() * 0.8);
     const width = 0.7 + random() * 0.7, facing = random() * TAU, lean = length * (0.25 + random() * 0.55);
@@ -151,7 +180,7 @@ function straw(random: Random, count: number, height: number): Part[] {
         [tipX + dx * 0.15, tipY + dy * 0.15, length],
         [tipX - dx * 0.15, tipY - dy * 0.15, length],
       ],
-      pick(random, STRAW),
+      pick(random, colours),
       random() * 40,
     );
   });

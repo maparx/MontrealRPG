@@ -3,7 +3,7 @@ import { clamp, lerp } from "../core/numbers.ts";
 import type { Random } from "../core/random.ts";
 import type { MeshData } from "../core/model-pack.ts";
 import { noise } from "./noise.ts";
-import { PAINTED, PANE, SNOW, TRIM, WALL, WOOD } from "./palette.ts";
+import { ICE, PAINTED, PANE, SNOW, TRIM, WALL, WOOD } from "./palette.ts";
 
 /** Turns around z, then y, then x, in radians. */
 export type Turn = readonly [yaw: number, pitch: number, roll: number];
@@ -58,7 +58,13 @@ export class Shape {
   detail: Detail | undefined;
   /** The material at the last measured point. */
   material = 0;
-  private readonly solids: Solid[] = [];
+  private solids: Solid[] = [];
+
+  /** Takes away everything made of snow or ice. */
+  thaw(): void {
+    this.snow = undefined;
+    this.solids = this.solids.filter(({ material }) => material !== SNOW && material !== ICE);
+  }
 
   /** A rounded rod from one point to another. */
   rod(material: number, from: Vec3, to: Vec3, startRadius: number, endRadius = startRadius, blend = 0.3): void {

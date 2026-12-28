@@ -29,17 +29,18 @@
   styles, with outdoor staircases and balconies.
 - A [real block of the Plateau](https://maparx.github.io/MontrealRPG/?place=plateau-block&peaceful) around 1910 on a winter
   evening, laid out from the city's open data, with yards and an alley.
+- The same block [in summer](https://maparx.github.io/MontrealRPG/?place=plateau-block&season=summer&peaceful). Any place
+  can be shown in summer.
 
 ## Next
 
 1. Whatever the walk through the test area on a phone shows (phase 4).
-2. The Plateau block in summer (phase 5).
-3. The first version of the district editor (phase 5).
+2. The first version of the district editor (phase 5).
 
 ## Waiting on Matth
 
 - Whether walking through the test area is smooth on their phone. The speed test measures it too.
-- How the Plateau block looks, and whether it is dark enough.
+- How the Plateau block looks in winter and in summer.
 - The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
 - How the warrior and the fiend look, and whether further characters are made the same way.
 

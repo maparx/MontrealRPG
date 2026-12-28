@@ -58,6 +58,8 @@ export interface Model {
   readonly footprint?: readonly [number, number];
   /** Round obstacles outside the footprint, such as stairs: x, y and radius in model units. */
   readonly solids?: readonly Vec3[];
+  /** Leaves that can hide a figure, around the origin and in model units. */
+  readonly crown?: { readonly radius: number; readonly low: number; readonly high: number };
 }
 
 export interface ModelPack {

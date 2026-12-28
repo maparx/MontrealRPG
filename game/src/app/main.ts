@@ -8,7 +8,8 @@ import { Controls } from "./controls.ts";
 import { HealthBars } from "./health-bars.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
 import {
-  CAMERA, MONTREAL_STREET, type Models, type PlayableFile, loadModels, loadPlateauBlock, loadTestArea, openStreet, pictureSize,
+  CAMERA, MONTREAL_STREET, type Models, type PlayableFile, STREET_CORNER, changeSeason, isSeason, loadModels, loadPlateauBlock,
+  loadTestArea, openStreet, pictureSize,
 } from "./street.ts";
 import { chooseLanguage, text } from "./text.ts";
 
@@ -26,7 +27,7 @@ function showMessage(key: "graphicsUnavailable" | "loadingFailed"): void {
   message.hidden = false;
 }
 
-function start(models: Models, file?: PlayableFile): void {
+function start(models: Models, file: PlayableFile): void {
   const detail = isPhone ? LOW_DETAIL : HIGH_DETAIL;
   const street = openStreet(canvas, models, detail, file);
   // `?time=5` shows one still frame, so that tests and comparisons always get the same picture.
@@ -64,8 +65,13 @@ try {
   const places: Readonly<Record<string, () => PlayableFile | Promise<PlayableFile>>> = {
     "test-area": loadTestArea, "montreal-street": () => MONTREAL_STREET, "plateau-block": loadPlateauBlock,
   };
-  const name = new URLSearchParams(location.search).get("place") ?? "";
-  start(...await Promise.all([loadModels(), places[name]?.()]));
+  const options = new URLSearchParams(location.search), season = options.get("season");
+  const load = places[options.get("place") ?? ""] ?? (() => STREET_CORNER);
+  // `?season=summer` shows any place in summer.
+  if (isSeason(season)) {
+    const [models, place] = await Promise.all([loadModels(season), load()]);
+    start(models, changeSeason(place, season));
+  } else start(...await Promise.all([loadModels(), load()]));
 } catch (error) {
   showMessage(error instanceof GraphicsUnavailableError ? "graphicsUnavailable" : "loadingFailed");
   if (!(error instanceof GraphicsUnavailableError)) throw error;

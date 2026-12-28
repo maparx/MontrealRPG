@@ -2,7 +2,7 @@ import { type Material, material } from "../core/materials.ts";
 
 /** The materials a sculpted piece may use. Each point of a mesh stores one of these numbers. */
 export const WALL = 0, PAINTED = 1, SNOW = 2, IRON = 3, PANE = 4, SLATE = 5, BRICK = 6, ICE = 7, TRIM = 8, BARK = 9,
-  WOOD = 10, ROPE = 11, COPPER = 12, HOLLOW = 13;
+  WOOD = 10, ROPE = 11, COPPER = 12, HOLLOW = 13, TAR = 14;
 
 /** `WALL` and `PAINTED` take their colour from each placed copy, so one mesh serves many buildings. */
 export const PALETTE: readonly Material[] = [
@@ -20,4 +20,5 @@ export const PALETTE: readonly Material[] = [
   material("rope", "#7d6c4c"),
   material("copper", "#4f7f6d", { snow: 1.05 }),
   material("flat", "#07080a"),
+  material("stone", "#4a4945", { snow: 1 }),
 ];
