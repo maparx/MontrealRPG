@@ -56,6 +56,8 @@ export interface Model {
   readonly lights: readonly ModelLight[];
   /** Ground squares that a building covers, along x and y. */
   readonly footprint?: readonly [number, number];
+  /** Round obstacles outside the footprint, such as stairs: x, y and radius in model units. */
+  readonly solids?: readonly Vec3[];
 }
 
 export interface ModelPack {

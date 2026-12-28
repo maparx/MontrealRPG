@@ -1,0 +1,18 @@
+{
+  "triplex-brick": {
+    "bays": [6, 8], "wall": "brick", "wallColour": "#74443a", "paint": "#2f4a40",
+    "crown": "cornice", "stairs": "curved", "seed": 1
+  },
+  "triplex-greystone": {
+    "bays": [6, 8], "wall": "greystone", "wallColour": "#7a7a78", "paint": "#54302a",
+    "crown": "cornice", "stairs": "curved", "mirrored": true, "seed": 2
+  },
+  "triplex-medallion": {
+    "bays": [6, 8], "wall": "brick", "wallColour": "#8a6a52", "paint": "#33404c",
+    "crown": "parapet", "stairs": "straight", "seed": 3
+  },
+  "triplex-dark": {
+    "bays": [6, 8], "wall": "brick", "wallColour": "#5c3a34", "paint": "#8a8067",
+    "crown": "parapet", "stairs": "curved", "mirrored": true, "seed": 4
+  }
+}

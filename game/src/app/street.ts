@@ -2,8 +2,10 @@ import fightNumbers from "../../content/balance/fight.json";
 import surfaces from "../../content/ground/surfaces.json";
 import lamps from "../../content/looks/lamps.json";
 import winterDay from "../../content/looks/winter-day.json";
+import winterMorning from "../../content/looks/winter-morning.json";
 import figures from "../../content/models/figures.json";
 import obstacleSizes from "../../content/models/obstacles.json";
+import montrealStreet from "../../content/places/montreal-street.json";
 import streetCorner from "../../content/places/street-corner.json";
 import { clipLength } from "../core/animation.ts";
 import { type Picture, decodeFigure } from "../core/figure.ts";
@@ -11,6 +13,7 @@ import { type ModelPack, decodePack } from "../core/model-pack.ts";
 import { type PlaceFile, blockWildLand, readGround } from "../core/place.ts";
 import { type Building, createSight } from "../core/sight.ts";
 import { scatter } from "../core/scatter.ts";
+import type { Vec3 } from "../core/matrix.ts";
 import { landAt } from "../core/terrain.ts";
 import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import type { FigureSource } from "../engine/figure-field.ts";
@@ -41,8 +44,13 @@ async function load(name: string): Promise<Response> {
 
 const loadBytes = async (name: string) => (await load(`${name}.bin`)).arrayBuffer();
 
+/** Light and weather. A place names one of them. */
+const LOOKS = { "winter-day": winterDay, "winter-morning": winterMorning } as const;
+
 /** A map with the people who start on it. */
 export interface PlayableFile extends PlaceFile {
+  /** Without it, the place has the light of a winter day. */
+  readonly look?: keyof typeof LOOKS;
   readonly hero: Start;
   readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
   readonly standIns?: readonly StandIn[];
@@ -55,6 +63,9 @@ interface Start {
 }
 
 const STREET_CORNER = streetCorner as unknown as PlayableFile;
+
+/** A residential street with triplexes. */
+export const MONTREAL_STREET = montrealStreet as unknown as PlayableFile;
 
 /** 500 by 500 metres of streets, made by `src/tools/make-test-area.ts`. */
 export async function loadTestArea(): Promise<PlayableFile> {
@@ -80,11 +91,11 @@ export async function loadModels(): Promise<Models> {
 }
 
 /** Puts a map in the light and weather of the game. */
-export function preparePlace({ pack, figures: sources }: Models, file: PlaceFile): Place {
+export function preparePlace({ pack, figures: sources }: Models, file: PlaceFile & Pick<PlayableFile, "look">): Place {
   const grid = readGround(file, (model) => pack.models[model]?.footprint);
   const placements = file.models.map(({ model, at, turn }) => ({ model, at, turn: turn ?? 0 }));
   placements.push(...scatter(grid, file.scatter));
-  return { grid, placements, water: file.water ?? [], surfaces, lamps, look: winterDay, figures: sources } as unknown as Place;
+  return { grid, placements, water: file.water ?? [], surfaces, lamps, look: LOOKS[file.look ?? "winter-day"], figures: sources } as unknown as Place;
 }
 
 export interface Street {
@@ -125,7 +136,7 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
     startGame(withEnemies) {
       const { hero, enemies = { figure: "fiend", at: [] } } = file;
       const start: FightPlace = {
-        at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(place),
+        at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(models.pack, place),
         landAt: (x, y) => landAt(place.grid, x, y), isHidden,
       };
       const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
@@ -153,11 +164,15 @@ function findBuildings(pack: ModelPack, { grid, placements }: Place): Building[]
   });
 }
 
-function findObstacles({ grid, placements, water }: Place): Obstacles {
+function findObstacles(pack: ModelPack, { grid, placements, water }: Place): Obstacles {
   const sizes: Readonly<Record<string, number>> = obstacleSizes;
-  const round = placements.flatMap(({ model, at }) => {
-    const radius = sizes[model];
-    return radius === undefined ? [] : [{ at, radius }];
+  const round = placements.flatMap(({ model, at, turn }) => {
+    const radius = sizes[model], c = Math.cos(turn), s = Math.sin(turn);
+    const solids = (pack.models[model]!.solids ?? []).map((solid) => {
+      const [x, y, size] = solid.map((value) => value / UNITS_PER_METRE) as unknown as Vec3;
+      return { at: [at[0] + x * c - y * s, at[1] + x * s + y * c] as const, radius: size };
+    });
+    return radius === undefined ? solids : [{ at, radius }, ...solids];
   });
   return { grid: blockWildLand(grid, water, fightNumbers), round };
 }

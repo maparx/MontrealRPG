@@ -1,6 +1,6 @@
 # Status
 
-**Phase:** custom engine, phase 4 of 7 ([plan](plans/custom-engine.md))
+**Phase:** custom engine, phase 5 of 7 ([plan](plans/custom-engine.md))
 
 ## Works today
 
@@ -25,15 +25,19 @@
 - A [test area](https://maparx.github.io/MontrealRPG/?place=test-area&peaceful) of 500 by 500 metres that loads as the
   hero walks. Its avenues slope, and stairs lead down its banks. It has ponds
   and glass pavilions.
+- A [Montreal street](https://maparx.github.io/MontrealRPG/?place=montreal-street&peaceful) with eight triplexes in four
+  styles, with outdoor staircases and balconies.
 
 ## Next
 
 1. Whatever the walk through the test area on a phone shows (phase 4).
-2. Prove Montreal: a street with triplexes (phase 5).
+2. A street layout from the city's open data, which needs access to `donnees.montreal.ca` (phase 5).
+3. The same street in summer (phase 5).
 
 ## Waiting on Matth
 
 - Whether walking through the test area is smooth on their phone. The speed test measures it too.
+- How the Montreal street looks, and which period it should show.
 - The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
 - How the warrior and the fiend look, and whether further characters are made the same way.
 
