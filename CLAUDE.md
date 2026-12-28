@@ -24,7 +24,7 @@ Read `docs/logs/` only when you need the history behind something.
 | Asset licences and credits | `docs/reference/assets.md` | `add-asset` |
 | Lessons learned | `docs/lessons.md` | `finish-work` |
 | Work logs | `docs/logs/` | `finish-work` |
-| Game project | `game/` | `verify-game` |
+| Game project | `game/` | `verify-game`, `build-kit-piece`, `build-district` |
 | Repository tooling | `scripts/` | |
 
 Do not create other top-level folders or document locations without a recorded decision.

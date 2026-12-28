@@ -6,7 +6,7 @@ export default defineConfig({
   build: {
     target: "es2023",
     // The game, and the pages in `src/tools/` that help to make it.
-    rolldownOptions: { input: ["index.html", "gallery.html", "speed-test.html"] },
+    rolldownOptions: { input: ["index.html", "gallery.html", "editor.html", "speed-test.html"] },
   },
   test: { include: ["tests/**/*.test.ts"] },
 });

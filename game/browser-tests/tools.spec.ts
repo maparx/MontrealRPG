@@ -1,4 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { skipDrawing } from "./skip-drawing.ts";
 
 /** Letters look different on every computer, so they stay out of the approved pictures. */
 const hideControls = (page: Page) => page.addStyleTag({ content: "#controls { display: none }" });
@@ -40,4 +42,50 @@ test("a building seen from afar draws without errors", { tag: "@picture" }, asyn
   expect(problems).toEqual([]);
   await hideControls(page);
   await expect(page).toHaveScreenshot("corner-house.png");
+});
+
+test("the editor changes a place, refuses mistakes, keeps the changes and saves them", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await skipDrawing(page);
+  await page.goto("/editor.html?place=street-corner");
+  const view = page.locator("#view"), status = page.getByRole("status"), press = (name: RegExp) => page.getByRole("button", { name }).click();
+  await expect(view).toHaveAttribute("data-draw-calls", /^\d+$/);
+  const count = Number(await view.getAttribute("data-things")), expectThings = (things: number) => expect(view).toHaveAttribute("data-things", String(things));
+
+  await page.getByLabel("Model").selectOption("corner-house");
+  await press(/^Add/);
+  await expect(status).toContainText("It does not fit there");
+  await expectThings(count);
+
+  await page.getByLabel("Model").selectOption("barrel");
+  await press(/^Add/);
+  await expectThings(count + 1);
+  const before = await status.textContent();
+  await page.mouse.move(640, 355);
+  await page.mouse.down();
+  await page.mouse.move(760, 420, { steps: 3 });
+  await page.mouse.up();
+  await expect(status).toHaveText(/^barrel: /);
+  await expect(status).not.toHaveText(before!);
+  await page.keyboard.press("Control+z");
+  await expect(status).toHaveText(before!);
+
+  await page.reload();
+  await expect(view).toHaveAttribute("data-draw-calls", /^\d+$/);
+  await expectThings(count + 1);
+  const download = page.waitForEvent("download");
+  await press(/^Save/);
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("street-corner.json");
+  expect(JSON.parse(readFileSync(await file.path(), "utf8")).models).toHaveLength(count + 1);
+
+  const game = page.waitForEvent("popup");
+  await press(/^Play/);
+  await expect((await game).locator("#view")).toHaveAttribute("data-hero", /,/);
+  await press(/^Start over/);
+  await expectThings(count);
+  await page.locator("#file").setInputFiles({ name: "wrong.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await expect(status).toContainText("not a place");
+  expect(errors).toEqual([]);
 });

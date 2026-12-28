@@ -102,6 +102,22 @@ export async function loadTestArea(): Promise<PlayableFile> {
 /** One block of rue Fabre in the Plateau, made by `src/tools/make-plateau-block.ts` from the city's open data. */
 export const loadPlateauBlock = async () => await (await load("plateau-block.json")).json() as PlayableFile;
 
+const draftKey = (place: string) => `draft-${place}`;
+
+/** A place as the player changed it in the editor. It is kept in the browser, one for each place. */
+export function loadDraft(place: string): PlayableFile | undefined {
+  const text = localStorage.getItem(draftKey(place));
+  return text === null ? undefined : JSON.parse(text) as PlayableFile;
+}
+
+export const keepDraft = (place: string, file: PlayableFile) => localStorage.setItem(draftKey(place), JSON.stringify(file));
+
+/** Every place with a name. The game and the editor open them by it. */
+export const PLACES: Readonly<Record<string, () => PlayableFile | Promise<PlayableFile>>> = {
+  "street-corner": () => STREET_CORNER, "montreal-street": () => MONTREAL_STREET, "plateau-block": loadPlateauBlock,
+  "test-area": loadTestArea,
+};
+
 async function loadFigure(name: string): Promise<FigureSource> {
   const figure = decodeFigure(await loadBytes(name));
   // Keep the numbers exactly as they are in the file.

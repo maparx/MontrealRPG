@@ -151,7 +151,12 @@ out the tiles farthest from the camera.
   slowest frames are long but their processor time is short, the graphics card or the browser is the cause. The time per frame shows how much room is left when the screen limits the
   frame rate.
 
-Both are published with the game.
+- `editor.html` changes a place while showing it in the light of the game. `editor.html?place=plateau-block` opens one of them.
+  `src/tools/edit-place.ts` holds its rules. Changes are kept in the browser, one set for each place, and
+  `?place=plateau-block&draft` plays them. A saved file belongs in `content/places/`: see the `build-district` skill.
+  `Renderer.change` shows the new map and repaints only the ground near the change.
+
+All are published with the game.
 
 ## Measured speed
 

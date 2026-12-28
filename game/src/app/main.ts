@@ -8,8 +8,7 @@ import { Controls } from "./controls.ts";
 import { HealthBars } from "./health-bars.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
 import {
-  CAMERA, MONTREAL_STREET, type Models, type PlayableFile, STREET_CORNER, changeSeason, isSeason, loadModels, loadPlateauBlock,
-  loadTestArea, openStreet, pictureSize,
+  CAMERA, type Models, PLACES, type PlayableFile, changeSeason, isSeason, loadDraft, loadModels, openStreet, pictureSize,
 } from "./street.ts";
 import { chooseLanguage, text } from "./text.ts";
 
@@ -61,12 +60,9 @@ function start(models: Models, file: PlayableFile): void {
 }
 
 try {
-  // `?place=` opens another place than the street corner.
-  const places: Readonly<Record<string, () => PlayableFile | Promise<PlayableFile>>> = {
-    "test-area": loadTestArea, "montreal-street": () => MONTREAL_STREET, "plateau-block": loadPlateauBlock,
-  };
-  const options = new URLSearchParams(location.search), season = options.get("season");
-  const load = places[options.get("place") ?? ""] ?? (() => STREET_CORNER);
+  // `?place=` opens another place than the street corner, and `&draft` shows it as the editor left it.
+  const options = new URLSearchParams(location.search), season = options.get("season"), name = options.get("place") ?? "street-corner";
+  const load = () => (options.has("draft") ? loadDraft(name) : undefined) ?? (PLACES[name] ?? PLACES["street-corner"]!)();
   // `?season=summer` shows any place in summer.
   if (isSeason(season)) {
     const [models, place] = await Promise.all([loadModels(season), load()]);

@@ -67,6 +67,16 @@ export class GroundHeights {
     return complete;
   }
 
+  /** Paints this tile anew when somebody needs it. */
+  forget(key: string): void {
+    const delivery = this.tiles.get(key)?.delivery;
+    if (delivery) {
+      this.gl.deleteBuffer(delivery.buffer);
+      this.gl.deleteSync(delivery.ready);
+    }
+    this.tiles.delete(key);
+  }
+
   private tile(column: number, row: number): TileHeights {
     const key = `${column},${row}`;
     let tile = this.tiles.get(key);

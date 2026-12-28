@@ -31,11 +31,13 @@
   evening, laid out from the city's open data, with yards and an alley.
 - The same block [in summer](https://maparx.github.io/MontrealRPG/?place=plateau-block&season=summer&peaceful). Any place
   can be shown in summer.
+- A [district editor](https://maparx.github.io/MontrealRPG/editor.html) to move, add and remove things, paint the ground
+  and play the result.
 
 ## Next
 
 1. Whatever the walk through the test area on a phone shows (phase 4).
-2. The first version of the district editor (phase 5).
+2. Matth's view of the street in both seasons, which ends phase 5. Then the brief for phase 6.
 
 ## Waiting on Matth
 

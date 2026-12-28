@@ -2,7 +2,7 @@ import type { GroundGrid, GroundSurface } from "../core/place.ts";
 import { CELL } from "../core/units.ts";
 import { type Program, Target, type Texture, createBuffer, createTexture, updateMipmaps } from "./gl.ts";
 import { GroundHeights } from "./ground-heights.ts";
-import { TILE, type TilePlace, type TiledLand, measureTiles, planTiles } from "./ground-tiles.ts";
+import { TILE, type TilePlace, type TiledLand, findChangedTiles, measureTiles, planTiles } from "./ground-tiles.ts";
 import type { Detail } from "./look.ts";
 import { GROUND_PATTERNS, HARD_EDGE, MAX_SURFACES, PAVEMENT, type Programs } from "./shaders.ts";
 import type { View } from "./view.ts";
@@ -19,13 +19,15 @@ export class Ground {
   private readonly gl: WebGL2RenderingContext;
   private readonly programs: Programs;
   private readonly noise: Texture;
-  private readonly grid: GroundGrid;
-  private readonly map: Texture;
+  private grid: GroundGrid;
+  private map: Texture;
   /** The height of the land, for `land.glsl`. */
   readonly land: Texture;
   private readonly tiled: TiledLand;
   private readonly size: number;
   private readonly tiles = new Map<string, Tile>();
+  /** Targets of tiles that were thrown away. */
+  private readonly spare: Target[] = [];
   private readonly mesh: { readonly layout: WebGLVertexArrayObject; readonly count: number };
   private readonly surface = new Float32Array(MAX_SURFACES * 4);
   private readonly tint = new Float32Array(MAX_SURFACES * 4);
@@ -56,9 +58,7 @@ export class Ground {
       const flags = (surface.hardEdge ? HARD_EDGE : 0) + (surface.pavement ? PAVEMENT : 0);
       this.tint.set([...surface.tint, flags], i * 4);
     });
-    const pixels = new Uint8Array(grid.width * grid.depth * 4);
-    grid.surface.forEach((value, i) => pixels.set([value, grid.blocked[i]!, 0, 255], i * 4));
-    this.map = createTexture(gl, grid.width, grid.depth, "colour", { data: pixels, nearest: true });
+    this.map = createMap(gl, grid);
     this.land = createTexture(gl, grid.width + 1, grid.depth + 1, "height", { data: grid.heights, nearest: true });
     this.tiled = measureTiles(grid);
     this.mesh = createGrid(gl, detail.groundSteps);
@@ -79,6 +79,23 @@ export class Ground {
       this.tile(x, y); // also keeps a painted tile from being thrown away
     }
     return visible;
+  }
+
+  /** Takes over a changed map of the same size and with the same surfaces, and paints the changed parts anew. */
+  change(grid: GroundGrid): void {
+    const { grid: before } = this;
+    if (grid.width !== before.width || grid.depth !== before.depth || String(grid.surfaces) !== String(before.surfaces)) {
+      throw new RangeError("Only a map of the same size and with the same surfaces can take the place of another");
+    }
+    this.grid = grid;
+    this.gl.deleteTexture(this.map.handle);
+    this.map = createMap(this.gl, grid);
+    for (const key of findChangedTiles(before, grid)) {
+      const tile = this.tiles.get(key);
+      if (tile) this.spare.push(tile.target);
+      this.tiles.delete(key);
+      this.heights.forget(key);
+    }
   }
 
   /** Returns the number of draw calls. */
@@ -110,6 +127,7 @@ export class Ground {
   }
 
   private takeOldTarget(): Target | undefined {
+    if (this.spare.length > 0) return this.spare.pop();
     if (this.tiles.size < this.capacity) return undefined;
     const [key, tile] = [...this.tiles].reduce((a, b) => (a[1].lastUsed < b[1].lastUsed ? a : b));
     this.tiles.delete(key);
@@ -143,6 +161,13 @@ export class Ground {
     gl.bindVertexArray(this.mesh.layout);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+}
+
+/** What each ground square is made of, and whether a building stands on it. */
+function createMap(gl: WebGL2RenderingContext, { width, depth, surface, blocked }: GroundGrid): Texture {
+  const pixels = new Uint8Array(width * depth * 4);
+  surface.forEach((value, i) => pixels.set([value, blocked[i]!, 0, 255], i * 4));
+  return createTexture(gl, width, depth, "colour", { data: pixels, nearest: true });
 }
 
 function createGrid(gl: WebGL2RenderingContext, steps: number) {

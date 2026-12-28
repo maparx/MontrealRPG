@@ -77,7 +77,7 @@ export class Renderer {
   private readonly footprints: Footprints;
   private readonly lamps: LampField;
   private readonly look: Look;
-  private readonly place: Place;
+  private place: Place;
   private targets: Targets | undefined;
 
   constructor(canvas: HTMLCanvasElement, pack: ModelPack, place: Place, detail: Detail) {
@@ -118,6 +118,13 @@ export class Renderer {
   /** Gives the memory of the graphics card back at once. Nothing can be drawn afterwards. */
   release(): void {
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+
+  /** Shows a changed map, for the editor. It has the same size and kinds of ground as before. */
+  change({ grid, placements }: Pick<Place, "grid" | "placements">): void {
+    this.place = { ...this.place, grid, placements };
+    this.ground.change(grid);
+    this.scenery.change(placements);
   }
 
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
