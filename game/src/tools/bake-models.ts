@@ -17,6 +17,7 @@ import { STREET_PIECES } from "../models/street-pieces.ts";
 import streetCorner from "../../content/places/street-corner.json" with { type: "json" };
 import type { PlaceFile } from "../core/place.ts";
 import { type FigureRecipe, importFigure } from "./import-figure.ts";
+import { makePlateauBlock } from "./make-plateau-block.ts";
 import { makeTestArea } from "./make-test-area.ts";
 
 // Builds every generated model into one file, and every imported figure into its own, so the player's browser never has to. It does nothing when
@@ -25,7 +26,7 @@ import { makeTestArea } from "./make-test-area.ts";
 const game = new URL("../../", import.meta.url);
 const folder = new URL("public/models/", game);
 const stamp = new URL("models.source", folder);
-const outputs = ["street.bin", "test-area.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
+const outputs = ["street.bin", "test-area.json", "plateau-block.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
 
 const version = hashSources();
 if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.every((url) => existsSync(url))) {
@@ -51,13 +52,16 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
   for (const [name, recipe] of Object.entries(figures)) {
     save(`${name}.bin`, encodeFigure(importFigure(readFileSync(new URL(`assets/${recipe.file}`, game)), recipe as FigureRecipe)));
   }
-  save("test-area.json", new TextEncoder().encode(JSON.stringify(makeTestArea(streetCorner.scatter as PlaceFile["scatter"]))));
+  const scatter = streetCorner.scatter as PlaceFile["scatter"];
+  for (const [name, place] of Object.entries({ "test-area": makeTestArea(scatter), "plateau-block": makePlateauBlock(scatter) })) {
+    save(`${name}.json`, new TextEncoder().encode(JSON.stringify(place)));
+  }
   writeFileSync(stamp, version);
 }
 
 function hashSources(): string {
   const hash = createHash("sha256");
-  for (const source of ["src/core/", "src/models/", "src/tools/", "content/models/", "content/places/"]) {
+  for (const source of ["src/core/", "src/models/", "src/tools/", "content/models/", "content/maps/", "content/places/"]) {
     const directory = new URL(source, game);
     for (const name of readdirSync(directory).sort()) hash.update(name).update(readFileSync(new URL(name, directory)));
   }

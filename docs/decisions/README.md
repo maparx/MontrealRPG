@@ -11,3 +11,4 @@ Written with the `record-decision` skill.
 | [0005](0005-custom-engine.md) | Build the game on our own browser engine | Accepted |
 | [0006](0006-github-pages.md) | Host the game on GitHub Pages | Accepted |
 | [0007](0007-keep-custom-engine.md) | Keep our own engine after the test fight | Accepted |
+| [0008](0008-first-street-around-1910.md) | Set the first Montreal street around 1910, dark and wintry | Accepted |

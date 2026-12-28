@@ -1,18 +1,46 @@
 {
   "triplex-brick": {
-    "bays": [6, 8], "wall": "brick", "wallColour": "#74443a", "paint": "#2f4a40",
+    "bays": [6, 8], "storeys": 3, "wall": "brick", "wallColour": "#74443a", "paint": "#2f4a40",
     "crown": "cornice", "stairs": "curved", "seed": 1
   },
   "triplex-greystone": {
-    "bays": [6, 8], "wall": "greystone", "wallColour": "#7a7a78", "paint": "#54302a",
+    "bays": [6, 8], "storeys": 3, "wall": "greystone", "wallColour": "#7a7a78", "paint": "#54302a",
     "crown": "cornice", "stairs": "curved", "mirrored": true, "seed": 2
   },
   "triplex-medallion": {
-    "bays": [6, 8], "wall": "brick", "wallColour": "#8a6a52", "paint": "#33404c",
+    "bays": [6, 8], "storeys": 3, "wall": "brick", "wallColour": "#8a6a52", "paint": "#33404c",
     "crown": "parapet", "stairs": "straight", "seed": 3
   },
   "triplex-dark": {
-    "bays": [6, 8], "wall": "brick", "wallColour": "#5c3a34", "paint": "#8a8067",
+    "bays": [6, 8], "storeys": 3, "wall": "brick", "wallColour": "#5c3a34", "paint": "#8a8067",
     "crown": "parapet", "stairs": "curved", "mirrored": true, "seed": 4
+  },
+  "triplex-broad": {
+    "bays": [7, 8], "storeys": 3, "wall": "greystone", "wallColour": "#6f7072", "paint": "#3a4a3c",
+    "crown": "cornice", "stairs": "curved", "seed": 5
+  },
+  "triplex-wide": {
+    "bays": [8, 8], "storeys": 3, "wall": "brick", "wallColour": "#6b4a3c", "paint": "#2f3d4a",
+    "crown": "cornice", "stairs": "straight", "mirrored": true, "seed": 6
+  },
+  "duplex-brick": {
+    "bays": [6, 8], "storeys": 2, "wall": "brick", "wallColour": "#7a4a3c", "paint": "#6a6353",
+    "crown": "cornice", "stairs": "straight", "mirrored": true, "seed": 7
+  },
+  "duplex-greystone": {
+    "bays": [6, 8], "storeys": 2, "wall": "greystone", "wallColour": "#7d7b76", "paint": "#4c2c28",
+    "crown": "cornice", "stairs": "curved", "seed": 8
+  },
+  "duplex-medallion": {
+    "bays": [6, 8], "storeys": 2, "wall": "brick", "wallColour": "#7f6350", "paint": "#2f4a40",
+    "crown": "parapet", "stairs": "curved", "mirrored": true, "seed": 9
+  },
+  "duplex-broad": {
+    "bays": [7, 8], "storeys": 2, "wall": "brick", "wallColour": "#5f3f38", "paint": "#7d745e",
+    "crown": "parapet", "stairs": "straight", "seed": 10
+  },
+  "duplex-wide": {
+    "bays": [8, 8], "storeys": 2, "wall": "greystone", "wallColour": "#737476", "paint": "#33404c",
+    "crown": "cornice", "stairs": "curved", "mirrored": true, "seed": 11
   }
 }

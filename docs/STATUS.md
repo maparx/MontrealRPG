@@ -27,17 +27,19 @@
   and glass pavilions.
 - A [Montreal street](https://maparx.github.io/MontrealRPG/?place=montreal-street&peaceful) with eight triplexes in four
   styles, with outdoor staircases and balconies.
+- A [real block of the Plateau](https://maparx.github.io/MontrealRPG/?place=plateau-block&peaceful) around 1910 on a winter
+  evening, laid out from the city's open data, with yards and an alley.
 
 ## Next
 
 1. Whatever the walk through the test area on a phone shows (phase 4).
-2. A street layout from the city's open data, which needs access to `donnees.montreal.ca` (phase 5).
-3. The same street in summer (phase 5).
+2. The Plateau block in summer (phase 5).
+3. The first version of the district editor (phase 5).
 
 ## Waiting on Matth
 
 - Whether walking through the test area is smooth on their phone. The speed test measures it too.
-- How the Montreal street looks, and which period it should show.
+- How the Plateau block looks, and whether it is dark enough.
 - The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
 - How the warrior and the fiend look, and whether further characters are made the same way.
 

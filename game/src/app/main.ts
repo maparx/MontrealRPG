@@ -7,7 +7,9 @@ import { SoundPlayer } from "../engine/sound-player.ts";
 import { Controls } from "./controls.ts";
 import { HealthBars } from "./health-bars.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
-import { CAMERA, MONTREAL_STREET, type Models, type PlayableFile, loadModels, loadTestArea, openStreet, pictureSize } from "./street.ts";
+import {
+  CAMERA, MONTREAL_STREET, type Models, type PlayableFile, loadModels, loadPlateauBlock, loadTestArea, openStreet, pictureSize,
+} from "./street.ts";
 import { chooseLanguage, text } from "./text.ts";
 
 const language = chooseLanguage(navigator.languages);
@@ -58,10 +60,12 @@ function start(models: Models, file?: PlayableFile): void {
 }
 
 try {
-  // `?place=test-area` opens the large map, and `?place=montreal-street` the street with triplexes.
-  const name = new URLSearchParams(location.search).get("place");
-  const place = name === "test-area" ? loadTestArea() : name === "montreal-street" ? MONTREAL_STREET : undefined;
-  start(...await Promise.all([loadModels(), place]));
+  // `?place=` opens another place than the street corner.
+  const places: Readonly<Record<string, () => PlayableFile | Promise<PlayableFile>>> = {
+    "test-area": loadTestArea, "montreal-street": () => MONTREAL_STREET, "plateau-block": loadPlateauBlock,
+  };
+  const name = new URLSearchParams(location.search).get("place") ?? "";
+  start(...await Promise.all([loadModels(), places[name]?.()]));
 } catch (error) {
   showMessage(error instanceof GraphicsUnavailableError ? "graphicsUnavailable" : "loadingFailed");
   if (!(error instanceof GraphicsUnavailableError)) throw error;
