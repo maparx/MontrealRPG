@@ -36,7 +36,7 @@ const NARROWEST = 6, WIDEST = 8, SMALLEST_GAP = 4; // ground squares
 // From the middle of the street outwards, in ground squares. The houses are 18.75 m apart, and 18.3 m in the city.
 const HALF_ROAD = 2.5, PAVEMENT = 2, GARDEN = 3, HOUSE = 8, YARD = 14, LANE = 3, EDGE = 9;
 const FRONT = HALF_ROAD + PAVEMENT + GARDEN;
-const NEAREST_TREE = FRONT * CELL - 1; // metres from the middle of the street, so that trees keep off the houses
+const BALCONIES = 1.45, BRANCHES = 2.2; // metres that they reach, from the front of a house and from a trunk
 const CROSSING = 7, END = PAVEMENT + CROSSING + PAVEMENT + EDGE; // the streets at both ends
 const LAMP_EVERY = 18; // ground squares
 
@@ -101,7 +101,9 @@ export function makePlateauBlock(scatter: PlaceFile["scatter"], seed = 1910): Pl
     add("street-lamp", END + along, middle + side * (HALF_ROAD + 0.5));
   }
   for (const { at: [along, across] } of block.trees) {
-    const y = middle * CELL + clamp(across!, -NEAREST_TREE, NEAREST_TREE), wanted = (along! * SHRINK) + (END - start) * CELL;
+    // The trees in the front gardens would grow through the balconies, so only those along the road stay.
+    if (Math.abs(across!) > FRONT * CELL - BALCONIES - BRANCHES) continue;
+    const y = middle * CELL + across!, wanted = (along! * SHRINK) + (END - start) * CELL;
     // Trees of today can stand where the stairs of our houses are, so they step aside.
     const x = [0, 1, -1, 2, -2, 3, -3].map((by) => wanted + by)
       .find((x) => round.every((other) => Math.hypot(x - other.x, y - other.y) > other.radius + 0.75));

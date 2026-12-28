@@ -39,4 +39,5 @@ large map files.
 - Of the 56 lots with homes, 50 have a house from 1900 to 1918. Most lots measure 7.7 by 31.3 m.
 - `game/src/tools/make-plateau-block.ts` turns the lots into houses 7.5 to 10 m wide and closes small gaps.
 - Styles, the depth of houses, yards, sheds, lamps and the streets at both ends are our own choices.
-- The trees are those of today. Some moved up to 3 m to clear our stairs.
+- The trees are those of today along the road. Some moved up to 3 m to clear our stairs. The trees in the front gardens
+  are left out, because they would grow through our balconies.
