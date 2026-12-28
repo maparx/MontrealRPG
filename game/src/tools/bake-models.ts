@@ -7,11 +7,12 @@ import houses from "../../content/models/houses.json" with { type: "json" };
 import { encodeFigure } from "../core/figure.ts";
 import { type MeshData, encodePack } from "../core/model-pack.ts";
 import { BUILDING_PIECES } from "../models/building-pieces.ts";
-import { type HouseRecipe, buildHouse, roofName } from "../models/house.ts";
+import { type House, type HouseRecipe, buildHouse, roofName } from "../models/house.ts";
 import { PALETTE } from "../models/palette.ts";
 import { sculptPiece } from "../models/piece.ts";
 import { PLEX_PIECES } from "../models/plex-pieces.ts";
 import { buildProps } from "../models/props.ts";
+import { type Season, isSnowbank, thaw, withoutSnow } from "../models/season.ts";
 import { type TriplexRecipe, buildTriplex } from "../models/triplex.ts";
 import { STREET_PIECES } from "../models/street-pieces.ts";
 import streetCorner from "../../content/places/street-corner.json" with { type: "json" };
@@ -26,29 +27,15 @@ import { makeTestArea } from "./make-test-area.ts";
 const game = new URL("../../", import.meta.url);
 const folder = new URL("public/models/", game);
 const stamp = new URL("models.source", folder);
-const outputs = ["street.bin", "test-area.json", "plateau-block.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
+const outputs = ["street.bin", "street-summer.bin", "test-area.json", "plateau-block.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
 
 const version = hashSources();
 if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.every((url) => existsSync(url))) {
   console.log("Models are up to date.");
 } else {
-  const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {};
-  for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES })) {
-    meshes[name] = { fine: sculptPiece(recipe, "fine"), rough: sculptPiece(recipe, "rough") };
-  }
-  const models = buildProps();
-  for (const [name, recipe] of Object.entries(houses)) {
-    const { model, roof } = buildHouse(name, recipe as unknown as HouseRecipe);
-    models[name] = model;
-    meshes[roofName(name)] = roof;
-  }
-  for (const [name, recipe] of Object.entries(triplexes)) {
-    const { model, roof } = buildTriplex(name, recipe as unknown as TriplexRecipe);
-    models[name] = model;
-    meshes[roofName(name)] = roof;
-  }
   mkdirSync(folder, { recursive: true });
-  save("street.bin", encodePack({ palette: PALETTE, meshes, models }));
+  save("street.bin", bakePack("winter"));
+  save("street-summer.bin", bakePack("summer"));
   for (const [name, recipe] of Object.entries(figures)) {
     save(`${name}.bin`, encodeFigure(importFigure(readFileSync(new URL(`assets/${recipe.file}`, game)), recipe as FigureRecipe)));
   }
@@ -57,6 +44,26 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
     save(`${name}.json`, new TextEncoder().encode(JSON.stringify(place)));
   }
   writeFileSync(stamp, version);
+}
+
+/** Every model of the street in one file, as it looks in a season. */
+function bakePack(season: Season): Uint8Array {
+  const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {}, isSummer = season === "summer";
+  for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES })) {
+    if (isSummer && isSnowbank(name)) continue;
+    meshes[name] = { fine: sculptPiece(recipe, "fine", season), rough: sculptPiece(recipe, "rough", season) };
+  }
+  const models = buildProps(season);
+  const addHouse = (name: string, { model, roof }: House) => {
+    models[name] = model;
+    meshes[roofName(name)] = roof;
+  };
+  for (const [name, recipe] of Object.entries(houses)) addHouse(name, buildHouse(name, recipe as unknown as HouseRecipe, season));
+  for (const [name, recipe] of Object.entries(triplexes)) addHouse(name, buildTriplex(name, recipe as unknown as TriplexRecipe, season));
+  if (!isSummer) return encodePack({ palette: PALETTE, meshes, models });
+  return encodePack({
+    palette: PALETTE.map(withoutSnow), meshes, models: Object.fromEntries(Object.entries(models).map(([name, model]) => [name, thaw(model)])),
+  });
 }
 
 function hashSources(): string {

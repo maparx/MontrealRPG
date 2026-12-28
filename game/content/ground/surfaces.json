@@ -45,6 +45,15 @@
     "hardEdge": false,
     "pavement": false
   },
+  "grass": {
+    "pattern": "soil",
+    "tint": [0.75, 1.5, 0.45],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": false,
+    "pavement": false
+  },
   "rock": {
     "pattern": "rock",
     "tint": [1, 1, 1],

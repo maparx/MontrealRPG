@@ -5,6 +5,7 @@ into a rule, a skill or an automatic check, then note that here.
 
 | Date | Area | What happened | Cause | Do this |
 | --- | --- | --- | --- | --- |
+| 2026-12-28 | Placing models | Trees in the Plateau block grew through balconies, and Matth found them first | The layout and its test only looked at trunks, not at branches or balconies | Keep things apart by how far they reach at every height, measured from the model, and test that |
 | 2026-12-27 | Sculpting tools | Building a figure hung without an error | Numba had already used its threads when Python split into several processes | Start worker processes with `spawn`, not `fork`, when a script uses Numba |
 | 2026-12-26 | Tests | The browser test of the fight ran out of time on GitHub | It needs about 31 frames, and GitHub draws one in seconds, because it has no graphics card | Tests of controls use `skipDrawing`. Only tests with pictures draw |
 | 2026-12-26 | Balance | The first fight passed all its tests, but standing still and striking won without a scratch | Every hit cancelled the enemy's attack, and no test asked how a whole fight ends | Let simulated players of different skill play a whole fight, and test who should win |

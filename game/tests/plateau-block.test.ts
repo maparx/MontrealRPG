@@ -4,8 +4,10 @@ import obstacleSizes from "../content/models/obstacles.json";
 import triplexes from "../content/models/triplexes.json";
 import corner from "../content/places/street-corner.json";
 import { type PlaceFile, isBlocked, readGround, standBuilding } from "../src/core/place.ts";
-import { UNITS_PER_METRE } from "../src/core/units.ts";
+import { CELL, UNITS_PER_METRE } from "../src/core/units.ts";
 import { buildProps } from "../src/models/props.ts";
+import { sculptPiece } from "../src/models/piece.ts";
+import { STREET_PIECES } from "../src/models/street-pieces.ts";
 import { type TriplexRecipe, buildTriplex } from "../src/models/triplex.ts";
 import { type Lot, makePlateauBlock, placeHouses } from "../src/tools/make-plateau-block.ts";
 
@@ -58,5 +60,21 @@ test("trees and lamps stand clear of houses and stairs", () => {
     if (model !== "tree" && model !== "street-lamp") continue;
     expect(isBlocked(grid, x, y)).toBe(false);
     for (const solid of solids) expect(Math.hypot(solid.x - x, solid.y - y)).toBeGreaterThan(solid.radius + obstacleSizes[model]);
+  }
+});
+
+test("no branch reaches a house, its balconies or its galleries", () => {
+  const { positions } = sculptPiece(STREET_PIECES["tree"]!, "rough");
+  let reach = 0;
+  for (let i = 0; i < positions.length; i += 3) reach = Math.max(reach, Math.hypot(positions[i]!, positions[i + 1]!) / UNITS_PER_METRE);
+  const trees = file.models.filter(({ model }) => model === "tree"), balcony = 1.45; // metres, with its railing
+  expect(trees.length).toBeGreaterThan(40);
+  for (const { model, at, turn = 0 } of file.models) {
+    if (!(model in houses)) continue;
+    const { size: [wide, deep] } = standBuilding(houses[model]!.footprint!, at, turn);
+    for (const { at: [x, y] } of trees) {
+      const away = [Math.max(at[0] - x, x - at[0] - wide * CELL, 0), Math.max(at[1] - balcony - y, y - at[1] - deep * CELL - balcony, 0)] as const;
+      expect(Math.hypot(...away), `tree at ${x}, ${y}`).toBeGreaterThan(reach);
+    }
   }
 });

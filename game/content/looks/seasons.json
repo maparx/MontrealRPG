@@ -1,0 +1,8 @@
+{
+  "summer": {
+    "models": "street-summer",
+    "look": "summer-evening",
+    "surfaces": {"snowy-soil": "grass"},
+    "plants": 2.5
+  }
+}
