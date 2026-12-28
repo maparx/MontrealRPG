@@ -48,6 +48,17 @@ test("the game starts without errors, draws the street and stays within its budg
   await expect(page).toHaveScreenshot("street-corner.png");
 });
 
+test("the Montreal street looks as approved", { tag: "@picture" }, async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/?place=montreal-street&time=5");
+  const view = page.locator("#view");
+  await expect(view).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
+  expect(errors).toEqual([]);
+  expect(Number(await view.getAttribute("data-draw-calls"))).toBeLessThan(MOST_DRAW_CALLS);
+  await expect(page).toHaveScreenshot("montreal-street.png");
+});
+
 test("the player can walk with the keyboard and the mouse", async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);

@@ -1,0 +1,175 @@
+{
+  "ground": {
+    "legend": {"c": "cobble", "f": "flagstone", "s": "snowy-soil"},
+    "outside": "snowy-soil",
+    "rows": [
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "ssssssssssssssssssssssssssssffsssssssssssssssssssssssssffccccc",
+      "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffccccc",
+      "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffccccc",
+      "fffffffffffffffffffffffffffffffffffffffffffffffffffffffffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssffccccc"
+    ]
+  },
+  "models": [
+    {"model": "triplex-brick", "at": [5, 2.5]},
+    {"model": "triplex-greystone", "at": [12.5, 2.5]},
+    {"model": "triplex-medallion", "at": [20, 2.5]},
+    {"model": "triplex-dark", "at": [27.5, 2.5]},
+    {"model": "triplex-brick", "at": [36.25, 2.5]},
+    {"model": "triplex-medallion", "at": [43.75, 2.5]},
+    {"model": "triplex-greystone", "at": [51.25, 2.5]},
+    {"model": "triplex-dark", "at": [58.75, 2.5]},
+    {"model": "street-lamp", "at": [10, 18.25]},
+    {"model": "street-lamp", "at": [25, 18.25]},
+    {"model": "street-lamp", "at": [41.25, 18.25]},
+    {"model": "street-lamp", "at": [57.5, 18.25]},
+    {"model": "street-lamp", "at": [17.5, 28.125]},
+    {"model": "street-lamp", "at": [33.75, 28.125]},
+    {"model": "street-lamp", "at": [50, 28.125]},
+    {"model": "street-lamp", "at": [65, 28.125]},
+    {"model": "tree", "at": [7.8, 28.63], "turn": 1.42},
+    {"model": "tree", "at": [20.3, 28.63], "turn": 0.62},
+    {"model": "tree", "at": [29.68, 28.63], "turn": 2.38},
+    {"model": "tree", "at": [45.3, 28.63], "turn": 0.93},
+    {"model": "tree", "at": [54.05, 28.63], "turn": 0.4},
+    {"model": "tree", "at": [62.8, 28.63], "turn": 2.41},
+    {"model": "tree", "at": [10, 35], "turn": 5.51},
+    {"model": "tree", "at": [18.75, 40], "turn": 4.8},
+    {"model": "tree", "at": [26.25, 33.75], "turn": 4.59},
+    {"model": "tree", "at": [43.75, 38.75], "turn": 1.33},
+    {"model": "tree", "at": [51.25, 33.75], "turn": 3.22},
+    {"model": "tree", "at": [58.75, 40], "turn": 1.66},
+    {"model": "tree", "at": [30, 42.5], "turn": 1.04},
+    {"model": "tree", "at": [65, 36.25], "turn": 0.64},
+    {"model": "bench", "at": [33.125, 32.5], "turn": 1.57},
+    {"model": "bench", "at": [39.375, 36.25], "turn": -1.57},
+    {"model": "bench", "at": [15, 30.875], "turn": 0},
+    {"model": "bench", "at": [55, 30.875], "turn": 0}
+  ],
+  "look": "winter-morning",
+  "hero": {"figure": "warrior", "at": [41.25, 19.5], "turn": -1.57},
+  "scatter": {
+    "seed": 77,
+    "wildSurfaces": [
+      "snowy-soil"
+    ],
+    "rules": [
+      {
+        "models": [
+          "tall-straw-1",
+          "tall-straw-2",
+          "tall-straw-3",
+          "tall-straw-4",
+          "tall-straw-5",
+          "tall-straw-6"
+        ],
+        "where": "wall",
+        "perSquare": 0.43
+      },
+      {
+        "models": [
+          "stones-1",
+          "stones-2",
+          "stones-3",
+          "stones-4",
+          "stones-5",
+          "stones-6"
+        ],
+        "where": "wall",
+        "perSquare": 0.09
+      },
+      {
+        "models": [
+          "tall-straw-1",
+          "tall-straw-2",
+          "tall-straw-3",
+          "tall-straw-4",
+          "tall-straw-5",
+          "tall-straw-6"
+        ],
+        "where": "wild",
+        "perSquare": 0.31
+      },
+      {
+        "models": [
+          "stones-1",
+          "stones-2",
+          "stones-3",
+          "stones-4",
+          "stones-5",
+          "stones-6"
+        ],
+        "where": "wild",
+        "perSquare": 0.07
+      },
+      {
+        "models": [
+          "short-straw-1",
+          "short-straw-2",
+          "short-straw-3",
+          "short-straw-4",
+          "short-straw-5",
+          "short-straw-6"
+        ],
+        "where": "open",
+        "perSquare": 0.055
+      },
+      {
+        "models": [
+          "pebbles-1",
+          "pebbles-2",
+          "pebbles-3",
+          "pebbles-4",
+          "pebbles-5",
+          "pebbles-6"
+        ],
+        "where": "open",
+        "perSquare": 0.05
+      },
+      {
+        "models": [
+          "plank-1",
+          "plank-2",
+          "plank-3",
+          "plank-4",
+          "plank-5",
+          "plank-6"
+        ],
+        "where": "open",
+        "perSquare": 0.01
+      }
+    ]
+  }
+}

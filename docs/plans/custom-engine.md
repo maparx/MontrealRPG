@@ -92,7 +92,8 @@ The [design of the fight](../design/systems/combat.md) holds the rules and numbe
 **Result:** one residential street with triplexes and outdoor staircases.
 
 - [ ] Import a layout from the city's open data
-- [ ] A shared kit of building pieces, with style files that combine them
+- [x] A first street with triplexes, laid out by hand
+- [x] A shared kit of building pieces, with style files that combine them
 - [ ] The first version of the district editor
 - [ ] Skills for building a kit piece and a district
 

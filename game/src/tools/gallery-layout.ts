@@ -18,26 +18,14 @@ const SPACE = 5; // ground squares from one small thing to the next
 const GAP = 6; // ground squares between buildings
 const EDGE = 8; // ground squares around everything
 
-/** Sets out every model on flat paving: buildings in the first row, then room for figures, then small things. */
+/** Sets out every model on flat paving: figures, buildings, then small things, so that figures keep their places. */
 export function layOutGallery(pack: ModelPack, figures: readonly string[]): {
   readonly file: PlaceFile; readonly exhibits: readonly Exhibit[];
 } {
   const names = Object.keys(pack.models).sort(), isBuilding = (name: string) => pack.models[name]!.footprint !== undefined;
   const models: { model: string; at: [number, number] }[] = [], exhibits: Exhibit[] = [];
-  let column = EDGE, deepest = 0;
-  for (const name of names.filter(isBuilding)) {
-    const [width, depth] = pack.models[name]!.footprint!;
-    models.push({ model: name, at: [column * CELL, EDGE * CELL] });
-    exhibits.push({
-      name, at: [(column + width / 2) * CELL, (EDGE + depth / 2) * CELL], height: measureHeight(pack, pack.models[name]!),
-      reach: (Math.hypot(width, depth) / 2) * CELL,
-    });
-    column += width + GAP;
-    deepest = Math.max(deepest, depth);
-  }
-  // Figures come first, so a new model does not move them and change their approved pictures.
-  const small = [...figures, ...names.filter((name) => !isBuilding(name))], first = EDGE + deepest + GAP;
-  small.forEach((name, i) => {
+  const rowsFor = (count: number) => Math.ceil(count / PER_ROW) * SPACE;
+  const setOut = (things: readonly string[], first: number) => things.forEach((name, i) => {
     const at: [number, number] = [
       (EDGE + (i % PER_ROW) * SPACE + 0.5) * CELL, (first + Math.floor(i / PER_ROW) * SPACE + 0.5) * CELL,
     ];
@@ -46,8 +34,24 @@ export function layOutGallery(pack: ModelPack, figures: readonly string[]): {
     const height = model ? measureHeight(pack, model) : 1.6;
     exhibits.push({ name, at, height, reach: Math.max(height / 2, 0.4) });
   });
+  setOut(figures, EDGE);
+  const street = EDGE + rowsFor(figures.length) + GAP;
+  let column = EDGE, deepest = 0;
+  for (const name of names.filter(isBuilding)) {
+    const [width, depth] = pack.models[name]!.footprint!;
+    models.push({ model: name, at: [column * CELL, street * CELL] });
+    exhibits.push({
+      name, at: [(column + width / 2) * CELL, (street + depth / 2) * CELL], height: measureHeight(pack, pack.models[name]!),
+      reach: (Math.hypot(width, depth) / 2) * CELL,
+    });
+    column += width + GAP;
+    deepest = Math.max(deepest, depth);
+  }
+  // Figures come first, so a new model does not move them and change their approved pictures.
+  const small = names.filter((name) => !isBuilding(name)), first = street + deepest + GAP;
+  setOut(small, first);
   const width = Math.max(column, EDGE + PER_ROW * SPACE) + EDGE;
-  const depth = first + Math.ceil(small.length / PER_ROW) * SPACE + EDGE;
+  const depth = first + rowsFor(small.length) + EDGE;
   return {
     exhibits,
     file: {

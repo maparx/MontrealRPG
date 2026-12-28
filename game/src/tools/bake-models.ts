@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import figures from "../../content/models/figures.json" with { type: "json" };
+import triplexes from "../../content/models/triplexes.json" with { type: "json" };
 import houses from "../../content/models/houses.json" with { type: "json" };
 import { encodeFigure } from "../core/figure.ts";
 import { type MeshData, encodePack } from "../core/model-pack.ts";
@@ -9,7 +10,9 @@ import { BUILDING_PIECES } from "../models/building-pieces.ts";
 import { type HouseRecipe, buildHouse, roofName } from "../models/house.ts";
 import { PALETTE } from "../models/palette.ts";
 import { sculptPiece } from "../models/piece.ts";
+import { PLEX_PIECES } from "../models/plex-pieces.ts";
 import { buildProps } from "../models/props.ts";
+import { type TriplexRecipe, buildTriplex } from "../models/triplex.ts";
 import { STREET_PIECES } from "../models/street-pieces.ts";
 import streetCorner from "../../content/places/street-corner.json" with { type: "json" };
 import type { PlaceFile } from "../core/place.ts";
@@ -29,12 +32,17 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
   console.log("Models are up to date.");
 } else {
   const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {};
-  for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...STREET_PIECES })) {
+  for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES })) {
     meshes[name] = { fine: sculptPiece(recipe, "fine"), rough: sculptPiece(recipe, "rough") };
   }
   const models = buildProps();
   for (const [name, recipe] of Object.entries(houses)) {
     const { model, roof } = buildHouse(name, recipe as unknown as HouseRecipe);
+    models[name] = model;
+    meshes[roofName(name)] = roof;
+  }
+  for (const [name, recipe] of Object.entries(triplexes)) {
+    const { model, roof } = buildTriplex(name, recipe as unknown as TriplexRecipe);
     models[name] = model;
     meshes[roofName(name)] = roof;
   }

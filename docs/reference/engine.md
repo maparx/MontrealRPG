@@ -124,6 +124,10 @@ land below that level is the bed. Panes are blades made of the material `glass`.
 other, cast no shadow and mirror only the sky, the sun and the lamps. `lighting.glsl` holds the light that they share
 with solid surfaces.
 
+Houses come from recipes in `content/models/houses.json` and `content/models/triplexes.json`. A triplex recipe picks the
+wall, colours, crown and stairs, and `src/models/triplex.ts` puts it together from the pieces in `plex-pieces.ts`. Its
+`solids` stop bodies outside the walls, at the stairs. A place file can name a `look`, which is its light and weather.
+
 Each ground tile is painted once, which takes long. `src/engine/ground-tiles.ts` therefore plans the tiles that may soon
 come into view, and the engine paints at most one of those per frame. `src/engine/ground-heights.ts` paints
 smaller pictures for the heights, and the graphics card sends them back a few frames later, so the game does not wait. When more ground is in view than fits in memory, the engine leaves
