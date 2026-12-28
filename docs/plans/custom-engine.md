@@ -94,8 +94,8 @@ The [design of the fight](../design/systems/combat.md) holds the rules and numbe
 - [x] Import a layout from the city's open data
 - [x] A first street with triplexes, laid out by hand
 - [x] A shared kit of building pieces, with style files that combine them
-- [ ] The first version of the district editor
-- [ ] Skills for building a kit piece and a district
+- [x] The first version of the district editor
+- [x] Skills for building a kit piece and a district
 
 **Exit criteria**
 

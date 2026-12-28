@@ -1,4 +1,5 @@
 import { clamp } from "../core/numbers.ts";
+import type { GroundGrid } from "../core/place.ts";
 import type { Terrain } from "../core/terrain.ts";
 import { CELL } from "../core/units.ts";
 import { type View, createViewTest, groundInView } from "./view.ts";
@@ -8,6 +9,8 @@ const OUTSIDE = 3; // Tiles painted past the edge of the map.
 const AHEAD = 2.5; // Metres around the picture in which tiles are painted before they are needed.
 
 const REACH = 0.72; // Tiles from the middle of a tile to its corner, and a little for the height of the stones.
+
+const SPREAD = 3; // Ground squares around a change that look different, because paving and snow follow the walls.
 
 /** Column and row. */
 export type TilePlace = readonly [number, number];
@@ -75,4 +78,17 @@ export function planTiles(view: View, land: TiledLand, most: number): TilePlan {
   const nearest = (entries: typeof visible, count: number) =>
     entries.sort((a, b) => a.away - b.away).slice(0, Math.max(count, 0)).map(({ tile }) => tile);
   return { visible: nearest(visible, most), soon: nearest(soon, most - visible.length) };
+}
+
+/** The tiles, as "column,row", that look different after a change of the map. Both maps have the same size. */
+export function findChangedTiles(before: GroundGrid, after: GroundGrid): Set<string> {
+  const changed = new Set<string>(), tileOf = (square: number) => Math.floor(square / TILE);
+  after.surface.forEach((value, i) => {
+    if (value === before.surface[i] && after.blocked[i] === before.blocked[i]) return;
+    const x = i % after.width, y = Math.floor(i / after.width);
+    for (let row = tileOf(y - SPREAD); row <= tileOf(y + SPREAD); row++) {
+      for (let column = tileOf(x - SPREAD); column <= tileOf(x + SPREAD); column++) changed.add(`${column},${row}`);
+    }
+  });
+  return changed;
 }

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="data:," />
+    <title>District editor</title>
+    <link rel="stylesheet" href="/src/tools/tools.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <svg id="marks" aria-hidden="true"><path /></svg>
+    <form id="controls">
+      <label><span data-text="place"></span><select id="place"></select></label>
+      <label><span data-text="brush"></span><select id="brush"></select></label>
+      <label><span data-text="model"></span><select id="model"></select></label>
+      <div class="buttons">
+        <button type="button" id="add" data-text="add"></button>
+        <button type="button" id="turn" data-text="turn"></button>
+        <button type="button" id="remove" data-text="remove"></button>
+        <button type="button" id="undo" data-text="undo"></button>
+        <button type="button" id="redo" data-text="redo"></button>
+        <button type="button" id="startOver" data-text="startOver"></button>
+      </div>
+      <p id="status" role="status"></p>
+      <div class="buttons">
+        <button type="button" id="play" data-text="play"></button>
+        <button type="button" id="save" data-text="save"></button>
+        <button type="button" id="open" data-text="open"></button>
+        <input id="file" type="file" accept=".json" hidden />
+      </div>
+      <p data-text="editorHelp"></p>
+    </form>
+    <p id="message" role="alert" hidden></p>
+    <script type="module" src="/src/tools/editor.ts"></script>
+  </body>
+</html>

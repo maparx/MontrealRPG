@@ -1,19 +1,9 @@
-import { type Page, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { skipDrawing } from "./skip-drawing.ts";
 
 // Budgets from docs/plans/custom-engine.md.
 const MOST_DRAW_CALLS = 500;
 const MOST_FIRST_DOWNLOAD = 15_000_000;
-
-/**
- * Without a graphics card, one picture can take seconds, and a fight needs dozens. Tests of the controls leave the
- * drawing out. The tests with pictures cover it.
- */
-const skipDrawing = (page: Page) => page.addInitScript(() => {
-  const nothing = () => undefined;
-  Object.assign(WebGL2RenderingContext.prototype, {
-    drawArrays: nothing, drawArraysInstanced: nothing, drawElements: nothing, drawElementsInstanced: nothing,
-  });
-});
 
 test("the game starts without errors, draws the street and stays within its budgets", { tag: "@picture" }, async ({ page }) => {
   const downloads: Promise<number>[] = [];

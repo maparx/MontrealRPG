@@ -24,9 +24,9 @@ export class Scenery {
   private readonly kinds: Readonly<Record<string, LampKind>>;
   private readonly heights: GroundHeights;
   private readonly terrain: Terrain;
-  private readonly squares: readonly Square[];
+  private squares: readonly Square[] = [];
   /** For each placement, how many lamps come before it. Lamps flicker by their number, wherever loading starts. */
-  private readonly lampsBefore: Uint32Array;
+  private lampsBefore = new Uint32Array();
   private readonly loaded = new Map<string, { readonly square: Square; readonly lamps: readonly Lamp[] }>();
   /** The lamps of all loaded squares. */
   lamps: readonly Lamp[] = [];
@@ -42,6 +42,12 @@ export class Scenery {
     this.parts = new PartField(gl);
     this.glass = new PartField(gl);
     this.pieces = new PieceField(gl, pack);
+    this.change(placements);
+  }
+
+  /** Puts other things in the place. */
+  change(placements: readonly Placement[]): void {
+    for (const { square } of [...this.loaded.values()]) this.unload(square);
     this.squares = divideIntoSquares(placements);
     let lamps = 0;
     this.lampsBefore = Uint32Array.from(placements, ({ model }) => {
@@ -59,10 +65,7 @@ export class Scenery {
     const { needed, soon, isFar } = planSquares(this.squares, camera);
     let changed = false;
     for (const { square } of [...this.loaded.values()]) if (isFar(square)) {
-      this.parts.remove(square.key);
-      this.glass.remove(square.key);
-      this.pieces.remove(square.key);
-      this.loaded.delete(square.key);
+      this.unload(square);
       changed = true;
     }
     const missing = needed.filter(({ key }) => !this.loaded.has(key)), next = soon.find(({ key }) => !this.loaded.has(key));
@@ -75,6 +78,13 @@ export class Scenery {
       }
     }
     if (changed || missing.length > 0) this.lamps = [...this.loaded.values()].flatMap(({ lamps }) => lamps);
+  }
+
+  private unload({ key }: Square): void {
+    this.parts.remove(key);
+    this.glass.remove(key);
+    this.pieces.remove(key);
+    this.loaded.delete(key);
   }
 
   private find(name: string) {
