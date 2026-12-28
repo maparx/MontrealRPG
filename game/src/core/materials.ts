@@ -1,9 +1,12 @@
 import type { Vec3 } from "./matrix.ts";
 
-/** Each kind of surface has its own pattern in `engine/shaders/surface.frag.glsl`. */
+/**
+ * Each kind of surface has its own pattern in `engine/shaders/surface.frag.glsl`. Glass can be seen through, so it has a
+ * shader of its own. Only blades can be made of it.
+ */
 export const MATERIAL_KINDS = [
   "rope", "leather", "wood", "iron", "ice", "stone", "ashlar", "slate", "snow", "glow", "bark", "brass", "brick", "flat",
-  "pane", "copper",
+  "pane", "copper", "glass",
 ] as const;
 export type MaterialKind = (typeof MATERIAL_KINDS)[number];
 

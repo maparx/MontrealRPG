@@ -63,6 +63,15 @@
     "hardEdge": false,
     "pavement": false
   },
+  "pond-bed": {
+    "pattern": "gravel",
+    "tint": [1.6, 1.5, 1.2],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": false,
+    "pavement": false
+  },
   "river-ice": {
     "pattern": "broken-ice",
     "tint": [1, 1, 1],

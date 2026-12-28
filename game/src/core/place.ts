@@ -1,5 +1,5 @@
 import type { Vec3 } from "./matrix.ts";
-import { type Terrain, steepnessOf } from "./terrain.ts";
+import { type Terrain, landAt, steepnessOf } from "./terrain.ts";
 import { CELL } from "./units.ts";
 
 /** What the ground is made of. Each one uses a pattern that the engine can draw, with its own settings. */
@@ -29,6 +29,15 @@ export interface Placement {
   readonly turn: number;
 }
 
+/** Still water with a level surface. It fills the land below its level inside the area. */
+export interface Water {
+  /** Metres: the corner with the lowest x and y, and the size along x and y. */
+  readonly at: readonly [number, number];
+  readonly size: readonly [number, number];
+  /** Metres. */
+  readonly level: number;
+}
+
 export interface ScatterRule {
   readonly models: readonly string[];
   /** `wall` is next to a building, `wild` is one of the listed surfaces, `open` is the rest. */
@@ -47,6 +56,7 @@ export interface PlaceFile {
     /** The height of each corner of the squares in centimetres, with the top of the map first. Without it, the map is flat. */
     readonly heights?: readonly (readonly number[])[];
   };
+  readonly water?: readonly Water[];
   readonly models: readonly { readonly model: string; readonly at: readonly [number, number]; readonly turn?: number }[];
   readonly scatter: {
     readonly seed: number;
@@ -109,10 +119,24 @@ function readHeights(rows: PlaceFile["ground"]["heights"], width: number, depth:
   return heights;
 }
 
-/** Also blocks the squares that are too steep to walk on. `steepest` is in metres per metre. */
-export function blockSteepLand(grid: GroundGrid, steepest: number): GroundGrid {
-  const isSteep = (_: number, i: number) => steepnessOf(grid, i % grid.width, Math.floor(i / grid.width)) > steepest;
-  return { ...grid, blocked: grid.blocked.map((value, i) => (value || isSteep(value, i) ? 1 : 0)) };
+/** What stops a body. `steepest` is in metres per metre, and `deepestWade` in metres. */
+export interface WalkLimits {
+  readonly steepest: number;
+  readonly deepestWade: number;
+}
+
+/** Also blocks the squares that are too steep to walk on, or too deep under water. */
+export function blockWildLand(
+  grid: GroundGrid, water: readonly Water[], { steepest, deepestWade }: WalkLimits,
+): GroundGrid {
+  const blocks = (value: number, i: number) => {
+    const column = i % grid.width, row = Math.floor(i / grid.width);
+    const x = (column + 0.5) * CELL, y = (row + 0.5) * CELL;
+    return value === 1 || steepnessOf(grid, column, row) > steepest ||
+      water.some(({ at, size, level }) => x > at[0] && x < at[0] + size[0] && y > at[1] && y < at[1] + size[1] &&
+        level - landAt(grid, x, y) > deepestWade);
+  };
+  return { ...grid, blocked: grid.blocked.map((value, i) => (blocks(value, i) ? 1 : 0)) };
 }
 
 /** Whether something stands at this point, or it lies outside the map. */

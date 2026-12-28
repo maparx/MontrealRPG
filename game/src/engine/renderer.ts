@@ -1,18 +1,18 @@
 import type { Mat4, Vec3 } from "../core/matrix.ts";
 import { mix, normalize } from "../core/matrix.ts";
 import type { ModelPack } from "../core/model-pack.ts";
-import type { GroundGrid, GroundSurface, Placement } from "../core/place.ts";
+import type { GroundGrid, GroundSurface, Placement, Water } from "../core/place.ts";
 import { surfaceAt } from "../core/place.ts";
 import { landAt } from "../core/terrain.ts";
 import { type Actor, FigureField, type FigureSource } from "./figure-field.ts";
 import { type Footprint, Footprints } from "./footprints.ts";
-import { GraphicsUnavailableError, Target, type Texture, createTexture, updateMipmaps } from "./gl.ts";
+import { GraphicsUnavailableError, type Program, Target, type Texture, createTexture, updateMipmaps } from "./gl.ts";
 import { Ground } from "./ground.ts";
 import { LampField } from "./lamp-field.ts";
 import type { Camera, Detail, LampKind, Look } from "./look.ts";
 import { Scenery } from "./scenery.ts";
 import { FIRE_KINDS, HIT_LASTS, MAX_HITS, type Programs, SPARKS_PER_HIT, createPrograms } from "./shaders.ts";
-import { type View, createSunView, createView } from "./view.ts";
+import { type View, createSunView, createView, isInView } from "./view.ts";
 
 const GLOW_LEVELS = 5;
 
@@ -20,6 +20,7 @@ export interface Place {
   readonly grid: GroundGrid;
   readonly surfaces: Readonly<Record<string, GroundSurface>>;
   readonly placements: readonly Placement[];
+  readonly water: readonly Water[];
   readonly lamps: Readonly<Record<string, LampKind>>;
   readonly look: Look;
   readonly figures: Readonly<Record<string, FigureSource>>;
@@ -155,6 +156,7 @@ export class Renderer {
 
     gl.disable(gl.DEPTH_TEST);
     drawCalls += this.drawLight(targets, view, sunView, half, camera, time);
+    drawCalls += this.drawSeeThrough(targets, view, sunView, half, camera, time);
     drawCalls += this.drawAir(targets, view, camera, hits, time);
     drawCalls += this.finishPicture(targets, time);
     return { drawCalls, width, height };
@@ -200,7 +202,7 @@ export class Renderer {
   private drawLight(
     targets: Targets, view: View, sunView: Mat4, sunHalf: number, camera: Camera, time: number,
   ): number {
-    const { programs, look } = this;
+    const { programs } = this;
     const [colours, normals, lightInfo, depth] = targets.surfaces.textures as [Texture, Texture, Texture, Texture];
     targets.contact.bind();
     programs.contact.use().texture("uDepth", depth.handle).texture("uNormals", normals.handle)
@@ -212,19 +214,51 @@ export class Renderer {
     this.fillPicture();
 
     targets.light.bind();
-    this.lamps.use(programs.light.use())
-      .texture("uNoise", this.noise.handle)
+    this.useLighting(programs.light.use(), targets, view, sunView, sunHalf, camera, time)
       .texture("uColours", colours.handle).texture("uNormals", normals.handle).texture("uLightInfo", lightInfo.handle)
-      .texture("uDepth", depth.handle).texture("uContact", targets.contactBlur.textures[0]!.handle)
+      .texture("uContact", targets.contactBlur.textures[0]!.handle)
+      .texture("uLand", this.ground.land.handle).set("uLandHeight", this.landUnder(camera)).set("uView", view.matrix);
+    this.fillPicture();
+    return 3;
+  }
+
+  /** Gives a program in use what `lighting.glsl` needs. */
+  private useLighting(
+    program: Program, targets: Targets, view: View, sunView: Mat4, sunHalf: number, camera: Camera, time: number,
+  ): Program {
+    const { look } = this;
+    return this.lamps.use(program)
+      .texture("uNoise", this.noise.handle).texture("uDepth", targets.surfaces.textures[3]!.handle)
       .texture("uShadowMap", this.shadowMap.textures[0]!.handle)
-      .texture("uLand", this.ground.land.handle).set("uLandHeight", this.landUnder(camera))
-      .set("uInverseView", view.inverse).set("uView", view.matrix).set("uSunView", sunView).set("uEye", view.eye)
+      .set("uInverseView", view.inverse).set("uSunView", sunView).set("uEye", view.eye)
       .set("uSunDirection", normalize(look.sun.direction)).set("uSunColour", look.sun.colour)
       .set("uSkyColour", look.skyColour).set("uGroundColour", look.groundColour).set("uFogColour", look.fog.colour)
       .set("uFog", [look.fog.start * camera.distance, look.fog.density, look.fog.mist])
       .set("uTime", time).set("uShadowBlur", 0.045 / sunHalf);
-    this.fillPicture();
-    return 3;
+  }
+
+  /** Water, then glass, drawn over the lit picture. They do not show in each other. */
+  private drawSeeThrough(
+    targets: Targets, view: View, sunView: Mat4, sunHalf: number, camera: Camera, time: number,
+  ): number {
+    const { gl, programs: { water, glass } } = this;
+    const sheets = this.place.water.filter(({ at, size, level }) =>
+      isInView(view.matrix, [at[0] + size[0] / 2, at[1] + size[1] / 2, level], Math.hypot(...size) / 2));
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (sheets.length > 0) {
+      this.useLighting(water.use(), targets, view, sunView, sunHalf, camera, time).set("uView", view.matrix);
+      gl.bindVertexArray(this.empty);
+      for (const { at, size, level } of sheets) {
+        water.set("uArea", [...at, ...size]).set("uLevel", level);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+    this.useLighting(glass.use(), targets, view, sunView, sunHalf, camera, time)
+      .set("uView", view.matrix).set("uWind", 0).texture("uLand", this.ground.land.handle);
+    const calls = sheets.length + this.scenery.glass.draw(glass, view.matrix);
+    gl.disable(gl.BLEND);
+    return calls;
   }
 
   /** Halos, fires and falling snow, drawn over the lit picture. */
