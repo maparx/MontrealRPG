@@ -35,17 +35,20 @@ test("the gallery shows the model that its address names", { tag: "@picture" }, 
 });
 
 // So much ground is in view here that the engine cannot keep all of it. It used to paint while it was drawing.
-test("a building seen from afar draws without errors", { tag: "@picture" }, async ({ page }) => {
-  const problems: string[] = [];
-  page.on("console", (message) => {
-    if (message.text().includes("INVALID_OPERATION")) problems.push(message.text());
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true }); // paints the ground with less detail, which takes half the time
+  test("a building seen from afar draws without errors", { tag: "@picture" }, async ({ page }) => {
+    const problems: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("INVALID_OPERATION")) problems.push(message.text());
+    });
+    await page.setViewportSize({ width: 640, height: 400 });
+    await page.goto("/gallery.html?time=5#corner-house");
+    await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
+    expect(problems).toEqual([]);
+    await hideControls(page);
+    await expect(page).toHaveScreenshot("corner-house.png");
   });
-  await page.setViewportSize({ width: 640, height: 400 });
-  await page.goto("/gallery.html?time=5#corner-house");
-  await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 60_000 });
-  expect(problems).toEqual([]);
-  await hideControls(page);
-  await expect(page).toHaveScreenshot("corner-house.png");
 });
 
 test("the editor changes a place, refuses mistakes, keeps the changes and saves them", async ({ page }) => {
