@@ -29,6 +29,8 @@ import glass from "./shaders/glass.frag.glsl?raw";
 import lighting from "./shaders/lighting.glsl?raw";
 import light from "./shaders/light.frag.glsl?raw";
 import noise from "./shaders/noise.frag.glsl?raw";
+import openDepth from "./shaders/open-depth.frag.glsl?raw";
+import opening from "./shaders/opening.glsl?raw";
 import partsVertex from "./shaders/parts.vert.glsl?raw";
 import piecesVertex from "./shaders/pieces.vert.glsl?raw";
 import rock from "./shaders/rock.glsl?raw";
@@ -98,12 +100,14 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
   return {
     noise: program(fullscreen, noise),
     parts: program(landParts, common, rock, surface),
-    partShadows: program(landParts, shadow),
+    partDepth: program(landParts, shadow),
     pieces: program(landPieces, common, rock, surface),
     // Graphics cards draw shaders that can skip pixels more slowly, so these are used only when needed.
-    openParts: program(landParts, "#define OPENING", common, rock, surface),
-    openPieces: program(landPieces, "#define OPENING", common, rock, surface),
-    pieceShadows: program(landPieces, shadow),
+    openParts: program(landParts, "#define OPENING", common, rock, opening, surface),
+    openPieces: program(landPieces, "#define OPENING", common, rock, opening, surface),
+    openPartDepth: program(landParts, common, opening, openDepth),
+    openPieceDepth: program(landPieces, common, opening, openDepth),
+    pieceDepth: program(landPieces, shadow),
     figures: program(figuresVertex, common, figuresFragment),
     figureShadows: program(figuresVertex, shadow),
     footprints: program(footprintsVertex, common, footprintsFragment),

@@ -11,6 +11,7 @@ test("the speed test measures both qualities, in all three scenes", async ({ pag
   await page.getByRole("button", { name: "Start the test" }).click();
   await expect(page.getByRole("status")).toHaveText("Finished", { timeout: 220_000 });
   await expect(page.getByRole("heading", { name: "Phone quality, quiet street, 1600 × 900" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Phone quality, fight, 1280 × 720" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Computer quality, fight, 1920 × 1080" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Phone quality, large map, 1600 × 900" })).toBeVisible();
   await expect(page.getByText(/^Graphics card: ./)).toBeVisible();

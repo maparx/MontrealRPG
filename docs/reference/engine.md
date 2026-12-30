@@ -89,7 +89,8 @@ have no sound and no sound button.
 
 1. Paint new ground tiles, once each. The ones used last are kept. Then press the footprints near the camera into a map.
 2. Draw the scene from the sun, for shadows.
-3. Store colour, normals and roughness of everything in view, without light.
+3. Find the depth of everything that stands in the place, then store colour, normals and roughness without light.
+   Knowing the depth first avoids working out surfaces that something else hides. They take the most time on a slow card.
 4. Light the whole picture at once: sun, sky and lamps, then haze and mist.
 5. Add halos, smoke, sparks, flames and snow, then glow, colour mood and smooth edges.
 
@@ -146,7 +147,7 @@ out the tiles farthest from the camera.
 
 - `gallery.html` shows every model and figure in the light of the game. `gallery.html#tree` opens one of them, and new
   models appear by themselves.
-- `speed-test.html` draws the street corner at 1600 x 900 and 1920 x 1080, quiet and during a fight with 20
+- `speed-test.html` draws the street corner at 1280 x 720, 1600 x 900 and 1920 x 1080, quiet and during a fight with 20
   enemies, and then a trip across the test area. It reports the frame rate, the slowest frames and the time that one frame needs. When the
   slowest frames are long but their processor time is short, the graphics card or the browser is the cause. The time per frame shows how much room is left when the screen limits the
   frame rate.
@@ -160,14 +161,16 @@ All are published with the game.
 
 ## Measured speed
 
-Results of `speed-test.html` for the quiet street. The fight has not been measured on a real device yet.
+Results of `speed-test.html` for the quiet street. The numbers below are from before the engine looked for the depth first.
 
 | Date | Graphics | Quality | Frames per second | Slowest 1% | One frame |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-25 | Phone, Mali-G715 | Phone, 1600 x 900 | 47 (target 30) | 50.4 ms | 23.3 ms |
 | 2026-12-25 | Phone, Mali-G715 | Computer, 1920 x 1080 | 33 (no target on a phone) | 100.9 ms | 34.5 ms |
+| 2026-12-29 | Laptop, Intel | Phone, 1600 x 900 | 17 (target 30) | 122.3 ms | 64.0 ms |
+| 2026-12-29 | Laptop, Intel | Computer, 1920 x 1080 | 11 (target 60) | 183.8 ms | 100.0 ms |
 
-At phone quality, 10 ms of the 33 ms for each frame remain for a fight. The slowest frames miss the target.
+On the phone at phone quality, 10 ms of the 33 ms for each frame remain for a fight. The slowest frames miss the target.
 
 ## Tools
 
