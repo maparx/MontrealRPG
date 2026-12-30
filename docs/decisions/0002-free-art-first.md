@@ -1,6 +1,6 @@
 # 0002: Start with free, openly licensed art
 
-- **Status:** Accepted
+- **Status:** Superseded by [0010](0010-original-models.md)
 - **Date:** 2026-12-22
 - **Decided by:** Matth
 

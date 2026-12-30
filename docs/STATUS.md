@@ -1,6 +1,8 @@
 # Status
 
-**Phase:** custom engine, phase 5 of 7 ([plan](plans/custom-engine.md))
+**Phase:** L'Envers, phase 1 of 6: first look ([plan](plans/lenvers.md))
+
+The new direction is in the [game brief](design/brief.md). None of it is built yet.
 
 ## Works today
 
@@ -36,17 +38,17 @@
 
 ## Next
 
-1. Whatever the walk through the test area on a phone shows (phase 4).
-2. Matth's view of the street in both seasons, which ends phase 5. Then the brief for phase 6.
+1. Engine: compute only visible surfaces, let the camera lower to the horizon, and give distant trees simple versions.
+2. The test path in bare shapes with final light and fog, measured on Matth's Mac.
 
 ## Waiting on Matth
 
-- Whether walking through the test area is smooth on their phone. The speed test measures it too.
-- How the Plateau block looks in winter and in summer.
-- The new direction for the game, needed before phase 6. See [design/README.md](design/README.md).
-- How the warrior and the fiend look, and whether further characters are made the same way.
+- Whether the plot may be public. Until then it stays out of this repository.
+- The speed test in Chrome on their Mac.
+- Before phase 2: the open questions of the story.
 
 ## Not proven yet
 
-- Frame rate on a computer, which Matth does not need. A phone passes: see the [measurements](reference/engine.md#measured-speed).
+- 30 frames per second on the Mac. The quiet street reached 17 at 1600 x 900 on 2026-12-29.
+- That the light of the Oratoire can guide the player while the dome itself is out of the picture.
 - How the sounds are to listen to, now that the steps are quieter. Matth found them too loud on 24 December.

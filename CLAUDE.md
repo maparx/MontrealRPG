@@ -1,7 +1,7 @@
 # MontrealRPG: agent instructions
 
-A single-player action RPG with Diablo-style combat, set in a city inspired by Montreal.
-The current goal is a vertical slice: one district, one class, a few enemies, one boss and loot.
+L'Envers is a single-player game in the browser, set in Montreal and in its distorted counterpart.
+The current goal is its first chapter: 10 to 15 minutes of exploration in a cemetery. Diablo-style combat comes later.
 
 ## Before you start
 
@@ -59,13 +59,15 @@ Do not create other top-level folders or document locations without a recorded d
 ## This repository is public
 
 - Never commit secrets, personal details or private conversations. That includes work logs.
+- Keep the plot out of the repository until Matth says that it may be public. Ask them for it when a task needs it.
 - Never commit assets that may not be redistributed publicly. Most purchased packs fall in this group.
 - The prototype that the engine comes from stays out of the repository. Its story and names are not used.
 - Diablo is a reference for camera, combat pace and loot. Never copy its names, art, text, music or story.
 
 ## Engine
 
-Our own WebGL 2 engine in TypeScript. The browser is the main version: desktop first, and phones stay playable.
+Our own WebGL 2 engine in TypeScript. The browser is the main version. Speed is
+judged on Matth's Mac, and phones are a bonus: see `docs/decisions/0011-speed-on-the-mac.md`.
 
 Run these in `game/`:
 
