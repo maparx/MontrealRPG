@@ -4,6 +4,7 @@ out vec4 result;
 uniform sampler2D uColours, uNormals, uLightInfo, uContact;
 uniform mat4 uView;
 uniform float uLandHeight; // metres, under the camera target
+const float FAR_AIR = 400.0; // metres of air behind which nothing changes the colour
 
 // Walks across the picture towards a lamp and stops at anything in the way.
 float lampShadow(vec3 point, vec3 toLamp, float distanceToLamp, vec3 normal) {
@@ -72,13 +73,15 @@ void main() {
   vec3 point = worldAt(vUv, depth), direction = normalize(worldAt(vUv, 1.0) - uEye), colour;
   if (depth < 1.0) colour = lightPoint(point, -direction);
   else {
-    // Past the last ground there is only haze.
-    point = uEye + direction * max((uLandHeight - 11.0 - uEye.z) / direction.z, 1.0);
+    // Past the last ground, and in the sky, there is only haze.
+    float toGround = direction.z < 0.0 ? max((uLandHeight - 11.0 - uEye.z) / direction.z, 1.0) : FAR_AIR;
+    point = uEye + direction * min(toGround, FAR_AIR);
     colour = uFogColour;
   }
   float haze = hazeAt(point);
   vec2 drift = point.xy * 0.028 + vec2(uTime * 0.006, uTime * 0.0035);
   float wisps = texture(uNoise, drift).r * 0.6 + texture(uNoise, drift * 2.3 - uTime * 0.004).r * 0.4;
+  wisps = mix(wisps, 0.5, smoothstep(60.0, 240.0, distance(point, uEye))); // too small to see far away
   float above = point.z - landAt(point.xy);
   float mist = exp(-max(above, 0.0) * 1.52) * uFog.z * smoothstep(0.34, 0.72, wisps);
   float deep = above < -0.375 ? 1.0 - exp((above + 0.375) * 0.44) : 0.0;

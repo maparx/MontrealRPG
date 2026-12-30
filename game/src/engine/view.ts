@@ -1,12 +1,17 @@
-import { type Mat4, type Vec3, add, invert, lookAt, multiply, normalize, orthographic, perspective, project } from "../core/matrix.ts";
+import { type Mat4, type Vec3, add, dot, invert, lookAt, multiply, normalize, orthographic, perspective, project, subtract } from "../core/matrix.ts";
 import { meetLand } from "../core/terrain.ts";
 import type { Camera } from "./look.ts";
+
+/** Metres. Nothing farther away is drawn. */
+export const FARTHEST = 1000;
 
 /** What the camera sees in one frame. */
 export interface View {
   readonly matrix: Mat4;
   readonly inverse: Mat4;
   readonly eye: Vec3;
+  /** The direction of sight. */
+  readonly ahead: Vec3;
   readonly right: Vec3;
   readonly up: Vec3;
   /** How much a metre at distance 1 covers of the picture, across and up. */
@@ -16,16 +21,27 @@ export interface View {
 export function createView({ target, distance, pitch, yaw, fieldOfView }: Camera, aspect: number): View {
   const flat = Math.cos(pitch);
   const eye = add(target, [flat * Math.cos(yaw), flat * Math.sin(yaw), Math.sin(pitch)], distance);
-  const lens = perspective(fieldOfView, aspect, 0.15 * distance, 6 * distance);
+  const lens = perspective(fieldOfView, aspect, 0.15 * distance, FARTHEST);
   const pose = lookAt(eye, target);
   const matrix = multiply(lens, pose);
   return {
-    matrix, eye,
+    matrix, eye, ahead: normalize(subtract(target, eye)),
     inverse: invert(matrix),
     right: [pose[0]!, pose[4]!, pose[8]!],
     up: [pose[1]!, pose[5]!, pose[9]!],
     scale: [lens[0]! / 2, lens[5]! / 2],
   };
+}
+
+const LONGEST_SHADOWS = 50; // metres from the middle to each side of the square with shadows, for a view along the ground
+
+/** Where the ground needs shadows: around the target, and farther ahead the lower the camera looks. */
+export function placeSunShadows(
+  { ahead: [x, y, z] }: View, { target, distance }: Camera,
+): { readonly at: readonly [number, number]; readonly half: number } {
+  const near = distance * 0.725, half = Math.max(near, LONGEST_SHADOWS * (1 + z) ** 4), flat = Math.hypot(x, y) || 1;
+  const shift = (half - near) / flat;
+  return { at: [target[0] - 1.5 + x * shift, target[1] - 1.5 + y * shift], half };
 }
 
 /** The scene as the sun sees it: a square around the target, `half` metres from the middle to each side. */
@@ -69,15 +85,16 @@ export function pointOnGround(
   return meetLand(heightAt, view.eye, normalize(line), Math.hypot(...line));
 }
 
-/** The box around all points that show in the picture and lie between two heights in metres. */
+/** The box around all points in the picture that lie between two heights and at most `reach` ahead. All in metres. */
 export function groundInView(
-  view: View, lowest = 0, highest = 0,
+  view: View, lowest = 0, highest = 0, reach = FARTHEST,
 ): { low: readonly [number, number]; high: readonly [number, number] } {
   const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([sx, sy]) => {
-    const far = project(view.inverse, [sx!, sy!, 0.5]);
+    const line = subtract(project(view.inverse, [sx!, sy!, 0.5]), view.eye);
+    const most = reach / dot(line, view.ahead); // where a line of sight above the horizon ends
     return [lowest, highest].map((height) => {
-      const share = (view.eye[2] - height) / (view.eye[2] - far[2]);
-      return add(view.eye, [far[0] - view.eye[0], far[1] - view.eye[1], 0], share);
+      const share = (height - view.eye[2]) / line[2];
+      return add(view.eye, line, share >= 0 && share < most ? share : most);
     });
   });
   const xs = corners.map((corner) => corner[0]), ys = corners.map((corner) => corner[1]);

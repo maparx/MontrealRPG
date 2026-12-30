@@ -94,7 +94,7 @@ test("all ground in the picture is planned on the slopes as well", () => {
     const view = createView(camera, 16 / 9), planned = new Set(planTiles(view, tiles, 22).visible.map(String));
     for (let right = -1; right <= 1; right += 0.1) for (let up = -1; up <= 1; up += 0.1) {
       const [px, py] = pointOnGround(view, [right, up], (a, b) => landAt(area, a, b))!;
-      expect(planned).toContain(`${Math.floor(px / CELL / 8)},${Math.floor(py / CELL / 8)}`);
+      expect(planned).toContain(`${Math.floor(px / CELL / 8)},${Math.floor(py / CELL / 8)},0`);
     }
   }
 });

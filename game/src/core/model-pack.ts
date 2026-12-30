@@ -64,7 +64,7 @@ export interface Model {
 
 export interface ModelPack {
   readonly palette: readonly Material[];
-  /** Each mesh has a fine version, and a rough one for shadows. */
+  /** Each mesh has a fine version, and a rough one for shadows and for the distance. */
   readonly meshes: Readonly<Record<string, { readonly fine: MeshData; readonly rough: MeshData }>>;
   readonly models: Readonly<Record<string, Model>>;
 }

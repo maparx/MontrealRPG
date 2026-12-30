@@ -4,11 +4,15 @@ import streetCorner from "../content/places/street-corner.json";
 import { CAMERA } from "../src/app/street.ts";
 import { type PlaceFile, isBlocked, readGround } from "../src/core/place.ts";
 import { type Square, divideIntoSquares, planSquares } from "../src/engine/squares.ts";
+import { createView } from "../src/engine/view.ts";
 import { TEST_AREA_SIZE, makeTestArea } from "../src/tools/make-test-area.ts";
 
 const file = makeTestArea(streetCorner.scatter as PlaceFile["scatter"]);
 const squares = divideIntoSquares(file.models.map(({ model, at, turn = 0 }) => ({ model, at, turn })));
-const plan = (x: number, y: number) => planSquares(squares, { ...CAMERA, target: [x, y, 0.6] });
+const plan = (x: number, y: number) => {
+  const camera = { ...CAMERA, target: [x, y, 0.6] as const };
+  return planSquares(squares, camera, createView(camera, 16 / 9), 140);
+};
 
 describe("the squares of a large map", () => {
   test("hold every thing exactly once", () => {

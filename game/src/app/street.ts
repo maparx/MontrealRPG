@@ -33,6 +33,9 @@ export const CAMERA: Camera = {
   target: [14.5, 11.5, 0.625], distance: 23, pitch: 0.93, yaw: Math.PI / 4, fieldOfView: 0.5,
 };
 
+/** Near the ground, with the horizon in view. */
+export const LOW_CAMERA: Camera = { ...CAMERA, distance: 9, pitch: 0.16 };
+
 /** Every model and figure of the game. */
 export interface Models {
   readonly pack: ModelPack;
@@ -161,7 +164,9 @@ export interface Street {
   startGame(withEnemies: boolean): Game;
 }
 
-export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: Detail, file: PlayableFile = STREET_CORNER): Street {
+export function openStreet(
+  canvas: HTMLCanvasElement, models: Models, detail: Detail, file: PlayableFile = STREET_CORNER, camera = CAMERA,
+): Street {
   const place = preparePlace(models, file);
   const renderer = new Renderer(canvas, models.pack, place, detail);
   const isHidden = createSight(findBuildings(models.pack, place));
@@ -181,7 +186,7 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
         actors: standIns.map(({ standIn, gait }) => moveStandIn(standIn, gait, time)),
         footprints: standIns.flatMap(({ standIn, gait }) => standInFootprints(standIn, gait, time)),
       };
-      return renderer.draw(CAMERA, moment, time, width, height);
+      return renderer.draw(camera, moment, time, width, height);
     },
     startGame(withEnemies) {
       const { hero, enemies = { figure: "fiend", at: [] } } = file;
@@ -190,7 +195,7 @@ export function openStreet(canvas: HTMLCanvasElement, models: Models, detail: De
         landAt: (x, y) => landAt(place.grid, x, y), isHidden,
       };
       const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
-      return new Game(start, fightNumbers as unknown as FightNumbers, looks, CAMERA);
+      return new Game(start, fightNumbers as unknown as FightNumbers, looks, camera);
     },
   };
 }

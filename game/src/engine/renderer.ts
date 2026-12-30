@@ -12,9 +12,10 @@ import { LampField } from "./lamp-field.ts";
 import type { Camera, Detail, LampKind, Look } from "./look.ts";
 import { Scenery } from "./scenery.ts";
 import { FIRE_KINDS, HIT_LASTS, MAX_HITS, type Programs, SPARKS_PER_HIT, createPrograms } from "./shaders.ts";
-import { type View, createSunView, createView, isInView } from "./view.ts";
+import { FARTHEST, type View, createSunView, createView, isInView, placeSunShadows } from "./view.ts";
 
 const GLOW_LEVELS = 5;
+const HIDDEN = 0.01; // the share of a colour that haze has to let through for a thing to be drawn
 
 export interface Place {
   readonly grid: GroundGrid;
@@ -63,6 +64,11 @@ interface Targets {
   readonly glowUp: readonly Target[];
 }
 
+/** Metres ahead of the camera after which haze hides everything. */
+function findReach({ fog }: Look, { distance }: Camera): number {
+  return Math.min(fog.start * distance - Math.log(HIDDEN) / fog.density, FARTHEST);
+}
+
 /** Draws one place. Surfaces are drawn first, then lit all at once, so many lamps cost little. */
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
@@ -77,6 +83,7 @@ export class Renderer {
   private readonly footprints: Footprints;
   private readonly lamps: LampField;
   private readonly look: Look;
+  private readonly sight: number;
   private place: Place;
   private targets: Targets | undefined;
 
@@ -90,6 +97,7 @@ export class Renderer {
     this.canvas = canvas;
     this.gl = gl;
     this.look = place.look;
+    this.sight = detail.sight;
     this.place = place;
     this.empty = gl.createVertexArray();
     this.programs = createPrograms(gl, detail, pack.palette.length);
@@ -136,10 +144,10 @@ export class Renderer {
       this.resize(width, height);
     }
     const targets = this.targets!;
-    const view = createView(camera, width / height);
-    this.scenery.prepare(camera);
+    const view = createView(camera, width / height), reach = findReach(look, camera);
+    this.scenery.prepare(camera, view, Math.min(reach, this.sight));
     this.lamps.prepare(this.scenery.lamps, view, camera.target, time);
-    const tiles = this.ground.prepare(view);
+    const tiles = this.ground.prepare(view, reach);
     const { velocity } = look.snowfall;
     const wind: Vec3 = [velocity[0] * look.wind, velocity[1] * look.wind, 0];
     this.figures.prepare(actors, time, wind, (x, y) => this.standingHeight(x, y));
@@ -149,9 +157,9 @@ export class Renderer {
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
-    const half = camera.distance * 0.725;
-    const sunView = createSunView(look.sun.direction, [camera.target[0] - 1.5, camera.target[1] - 1.5, this.landUnder(camera)], half, this.shadowMap.width);
-    drawCalls += this.drawShadows(sunView, time);
+    const { at, half } = placeSunShadows(view, camera);
+    const sunView = createSunView(look.sun.direction, [...at, this.landUnder(camera)], half, this.shadowMap.width);
+    drawCalls += this.drawShadows(sunView, view.eye, time);
 
     targets.surfaces.bind();
     gl.clearColor(0, 0, 0, 0);
@@ -188,13 +196,13 @@ export class Renderer {
     return landAt(this.place.grid, target[0], target[1]);
   }
 
-  private drawShadows(sunView: Mat4, time: number): number {
+  private drawShadows(sunView: Mat4, eye: Vec3, time: number): number {
     const { gl } = this;
     this.shadowMap.bind();
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.6, 3); // keeps surfaces from shadowing themselves
-    const calls = this.drawThings("shadows", sunView, [0, 0, 0], time) +
+    const calls = this.drawThings("shadows", sunView, eye, time) +
       this.figures.draw(this.programs.figureShadows.use().set("uView", sunView), sunView);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     return calls;
@@ -210,11 +218,11 @@ export class Renderer {
     const parts = partProgram.use();
     parts.set("uView", matrix).set("uEye", eye).set("uTime", time).set("uWind", look.wind);
     parts.set("uOpening", cut).texture("uLand", this.ground.land.handle).texture("uNoise", this.noise.handle);
-    let calls = this.scenery.parts.draw(parts, matrix);
+    let calls = this.scenery.parts.draw(parts, matrix, eye, step !== "depth");
     const pieces = pieceProgram.use();
     pieces.set("uView", matrix).set("uEye", eye).set("uOpening", cut).texture("uNoise", this.noise.handle);
     pieces.texture("uLand", this.ground.land.handle);
-    return calls + this.scenery.pieces.draw(pieces, matrix, step === "shadows");
+    return calls + this.scenery.pieces.draw(pieces, matrix, eye, step === "shadows");
   }
 
   private drawLight(
@@ -274,7 +282,7 @@ export class Renderer {
     }
     this.useLighting(glass.use(), targets, view, sunView, sunHalf, camera, time)
       .set("uView", view.matrix).set("uWind", 0).texture("uLand", this.ground.land.handle);
-    const calls = sheets.length + this.scenery.glass.draw(glass, view.matrix);
+    const calls = sheets.length + this.scenery.glass.draw(glass, view.matrix, view.eye);
     gl.disable(gl.BLEND);
     return calls;
   }
