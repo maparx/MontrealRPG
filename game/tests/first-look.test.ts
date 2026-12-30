@@ -55,3 +55,13 @@ test("the land of the map is the land that the path was planned on", () => {
   const grid = readGround(montreal, (model) => models[model]?.footprint), [x, y] = onPath(PATH_LENGTH);
   expect(landAt(grid, x, y)).toBeCloseTo(heightAt(x, y), 0);
 });
+
+test("the fence around the vault leaves its door free", () => {
+  for (const { models: all } of [montreal, envers]) {
+    const [x, y] = all.find(({ model }) => model === "mausoleum")!.at, fence = all.filter(({ model }) => model === "grave-fence");
+    expect(fence.length).toBeGreaterThan(0);
+    // The door is in the middle of a front of 7.5 m. Each stretch of fence starts at its post and is 1.25 m long.
+    for (const { at, turn } of fence) if (turn === 0) expect(at[0] + 1.25 < x + 2.5 || at[0] > x + 5).toBe(true);
+    expect(fence.every(({ at }) => at[1] > y)).toBe(true);
+  }
+});

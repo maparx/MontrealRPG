@@ -17,6 +17,8 @@ export interface GroundSurface {
   readonly hardEdge: boolean;
   /** Lays paving, a kerb and a gutter along the buildings. */
   readonly pavement: boolean;
+  /** Fallen leaves: their colour, and how many there are from 0 to 1. */
+  readonly litter?: readonly [number, number, number, number];
   /** Metres above the land at which a body stands. Without it, the body stands on the painted stones and snow. */
   readonly lift?: number;
 }

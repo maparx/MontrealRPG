@@ -39,11 +39,11 @@ export class LampField {
       .filter(({ at, reach }) => isSeen(at, reach)).sort((a, b) => away(a) - away(b)).slice(0, MOST);
     const put = (row: number, column: number, numbers: readonly number[]) => this.rows.set(numbers, (row * MOST + column) * 4);
     this.halos = this.fires = 0;
-    seen.forEach(({ at, reach, colour, strength, flicker, phase, castsShadow, halo, flames }, i) => {
+    seen.forEach(({ at, reach, colour, strength, flicker, phase, castsShadow, halo, flames, hidden }, i) => {
       const waver = 0.5 + 0.5 * Math.sin(time * 11 + phase * 7) * Math.sin(time * 6.3 + phase);
       const brightness = 1 - flicker * waver, foot: Vec3 = [at[0], at[1], at[2] - flames];
       put(LAMP_ROWS.place, i, [...at, reach]);
-      put(LAMP_ROWS.colour, i, [...colour.map((value) => value * strength * brightness), castsShadow ? 1 : 0]);
+      put(LAMP_ROWS.colour, i, [...colour.map((value) => value * strength * brightness), castsShadow ? 1 : hidden ? -1 : 0]);
       if (flames > 0) put(LAMP_ROWS.fire, this.fires++, [...foot, flames]);
       if (halo === 0) return;
       put(LAMP_ROWS.haloPlace, this.halos, [...foot, halo]);

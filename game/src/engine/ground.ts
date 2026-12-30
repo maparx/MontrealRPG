@@ -28,6 +28,7 @@ export class Ground {
   private readonly gl: WebGL2RenderingContext;
   private readonly programs: Programs;
   private readonly noise: Texture;
+  private readonly litter: Texture;
   private grid: GroundGrid;
   private map: Texture;
   /** The height of the land, for `land.glsl`. */
@@ -40,6 +41,7 @@ export class Ground {
   private readonly mesh: { readonly layout: WebGLVertexArrayObject; readonly count: number };
   private readonly surface = new Float32Array(MAX_SURFACES * 4);
   private readonly tint = new Float32Array(MAX_SURFACES * 4);
+  private readonly leaves = new Float32Array(MAX_SURFACES * 4);
   private readonly snowCover: number;
   private readonly capacity: number;
   readonly heights: GroundHeights;
@@ -47,12 +49,13 @@ export class Ground {
   private painted = 0;
 
   constructor(
-    gl: WebGL2RenderingContext, programs: Programs, noise: Texture, grid: GroundGrid,
+    gl: WebGL2RenderingContext, programs: Programs, noise: Texture, litter: Texture, grid: GroundGrid,
     surfaces: Readonly<Record<string, GroundSurface>>, snowCover: number, detail: Detail,
   ) {
     this.gl = gl;
     this.programs = programs;
     this.noise = noise;
+    this.litter = litter;
     this.grid = grid;
     this.snowCover = snowCover;
     this.size = detail.groundSize;
@@ -66,6 +69,7 @@ export class Ground {
       this.surface.set([pattern, surface.holdsSnow, surface.extraSnow, surface.wetness], i * 4);
       const flags = (surface.hardEdge ? HARD_EDGE : 0) + (surface.pavement ? PAVEMENT : 0);
       this.tint.set([...surface.tint, flags], i * 4);
+      this.leaves.set(surface.litter ?? [0, 0, 0, 0], i * 4);
     });
     this.map = createMap(gl, grid);
     this.land = createTexture(gl, grid.width + 1, grid.depth + 1, "height", { data: grid.heights, nearest: true });
@@ -183,10 +187,10 @@ export class Ground {
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     this.programs.groundPaint.use()
-      .texture("uNoise", this.noise.handle).texture("uMap", this.map.handle).set("uArea", area)
+      .texture("uNoise", this.noise.handle).texture("uLitter", this.litter.handle).texture("uMap", this.map.handle).set("uArea", area)
       .set("uMapSize", [this.grid.width, this.grid.depth])
       .set("uSnow", this.snowCover).set("uOutside", this.grid.outside)
-      .set("uSurface", this.surface).set("uTint", this.tint);
+      .set("uSurface", this.surface).set("uTint", this.tint).set("uLeaves", this.leaves);
     gl.bindVertexArray(this.mesh.layout);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

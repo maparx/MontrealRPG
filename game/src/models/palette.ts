@@ -3,7 +3,10 @@ import { type Material, material } from "../core/materials.ts";
 /** The materials a sculpted piece may use. Each point of a mesh stores one of these numbers. */
 export const WALL = 0, PAINTED = 1, SNOW = 2, IRON = 3, PANE = 4, SLATE = 5, BRICK = 6, ICE = 7, TRIM = 8, BARK = 9,
   WOOD = 10, ROPE = 11, COPPER = 12, HOLLOW = 13, TAR = 14,
-  GRANITE = 15, DARK_GRANITE = 16, FLOODLIT = 17, VERDIGRIS = 18, LIT_WINDOW = 19, PALE_COPPER = 20, BRONZE = 21, DIM_WINDOW = 22, WINDOW_BAR = 23;
+  GRANITE = 15, DARK_GRANITE = 16, FLOODLIT = 17, VERDIGRIS = 18, LIT_WINDOW = 19, PALE_COPPER = 20, BRONZE = 21, DIM_WINDOW = 22, WINDOW_BAR = 23,
+  CARVED = 24, DARK_STONE = 25, DOOR_BRONZE = 26,
+  WALL_STONE = 27, WARM_STONE = 28, SOOTY_STONE = 29, OLD_COPPER = 30,
+  FIR = 31, FAR_TWIG = 32;
 
 /** `WALL` and `PAINTED` take their colour from each placed copy, so one mesh serves many buildings. */
 export const PALETTE: readonly Material[] = [
@@ -32,4 +35,14 @@ export const PALETTE: readonly Material[] = [
   material("copper", "#5e483e", { glow: 0.1 }),
   material("flat", "#c98a4a", { glow: 0.22 }),
   material("flat", "#23211f"),
+  material("limestone", "#8f8d85"),
+  material("limestone", "#6a6a66"),
+  material("brass", "#4d5a49"),
+  // Blocks of one wall never have quite the same colour.
+  material("limestone", "#7b7a75"),
+  material("limestone", "#80786c"),
+  material("limestone", "#5f6064"),
+  material("copper", "#4b5f58"),
+  material("flat", "#1f2723"),
+  material("flat", "#2b2623"),
 ];

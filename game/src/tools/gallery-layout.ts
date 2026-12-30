@@ -17,12 +17,14 @@ const PER_ROW = 8;
 const SPACE = 5; // ground squares from one small thing to the next
 const GAP = 6; // ground squares between buildings
 const EDGE = 8; // ground squares around everything
+/** Models that are land rather than things. They would bury what stands beside them. */
+const LANDSCAPES: readonly string[] = ["oratory-wood"];
 
-/** Sets out every model on flat paving: figures, buildings, then small things, so that figures keep their places. */
+/** Sets out every model but landscapes on flat paving: figures, buildings, then small things, so that figures keep their places. */
 export function layOutGallery(pack: ModelPack, figures: readonly string[]): {
   readonly file: PlaceFile; readonly exhibits: readonly Exhibit[];
 } {
-  const names = Object.keys(pack.models).sort(), isBuilding = (name: string) => pack.models[name]!.footprint !== undefined;
+  const names = Object.keys(pack.models).filter((name) => !LANDSCAPES.includes(name)).sort(), isBuilding = (name: string) => pack.models[name]!.footprint !== undefined;
   const models: { model: string; at: [number, number] }[] = [], exhibits: Exhibit[] = [];
   const rowsFor = (count: number) => Math.ceil(count / PER_ROW) * SPACE;
   const setOut = (things: readonly string[], first: number) => things.forEach((name, i) => {

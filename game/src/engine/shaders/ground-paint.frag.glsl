@@ -10,6 +10,8 @@ uniform float uSnow; // how much snow lies on open ground
 uniform int uOutside; // the surface beyond the edge of the map
 uniform vec4 uSurface[MAX_SURFACES]; // pattern, snow hold, extra snow, wetness
 uniform vec4 uTint[MAX_SURFACES]; // colour, then flags
+uniform vec4 uLeaves[MAX_SURFACES]; // colour of fallen leaves, then how many
+uniform sampler2D uLitter;
 
 const float SQUARE = UNITS_PER_METRE * CELL;
 
@@ -144,6 +146,21 @@ Ground gravel(vec2 p) {
   return g;
 }
 
+// Short grass at the end of autumn, combed by wind and rain. Bare soil shows in between.
+Ground turf(vec2 p, vec4 n1, vec4 n2, vec4 n3) {
+  float lie = clouds(p * 0.07) * 5.0, c = cos(lie), s = sin(lie);
+  vec2 q = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+  float blades = texture(uNoise, q * vec2(3.4, 0.62)).g, tufts = texture(uNoise, q.yx * vec2(0.7, 2.9) + 0.4).g;
+  float bare = smoothstep(0.62, 0.78, n1.r + 0.2 * (n3.r - 0.5)), stem = max(blades, tufts);
+  Ground g;
+  g.height = mix(n2.r * 5.0 + stem * 5.0, n1.g * 2.0 + n3.r, bare);
+  vec3 grass = mix(vec3(0.029, 0.032, 0.015), vec3(0.11, 0.095, 0.05), smoothstep(0.35, 0.8, stem * 0.75 + n2.r * 0.35));
+  grass = mix(grass, grass * vec3(0.8, 0.98, 0.7), smoothstep(0.4, 0.62, clouds(p * 0.05 + 0.6)));
+  g.colour = mix(grass, vec3(0.03, 0.024, 0.018) * (0.6 + 0.8 * n3.g), bare);
+  g.rough = 0.9;
+  return g;
+}
+
 Ground bareSurface(int surface, vec2 p) {
   vec4 n1 = texture(uNoise, p * 0.29), n2 = texture(uNoise, p * 1.07 + 0.3), n3 = texture(uNoise, p * 3.1 + 0.6);
   float wet = smoothstep(0.4, 0.62, clouds(p * 0.055 + 0.2) + 0.25 * (n1.r - 0.5)) * uSurface[surface].w;
@@ -157,6 +174,7 @@ Ground bareSurface(int surface, vec2 p) {
   else if (pattern == G_ROCK) g = bareRock(p, n1, n2, n3);
   else if (pattern == G_GRAVEL) g = gravel(p);
   else if (pattern == G_SUNKEN) g = Ground(vec3(0.02), 0.95, -15.0, 0.0); // hidden under stairs
+  else if (pattern == G_TURF) g = turf(p, n1, n2, n3);
   else g = Ground(vec3(0.04, 0.035, 0.028), 0.95, n1.r * 4.0 + n2.r * 2.0, 1.0); // soil
   g.colour *= uTint[surface].rgb;
   return g;
@@ -219,6 +237,21 @@ void addSnow(inout Ground g, vec2 p, float wall, float extra) {
   g.rough = mix(g.rough, 0.16, slush * 0.8);
 }
 
+// Leaves gather in drifts and along walls. The thicker the drift, the more of them show.
+void addLeaves(inout Ground g, vec2 p, float wall, vec4 leaves) {
+  if (leaves.a <= 0.0) return;
+  float drift = leaves.a + ((clouds(p * 0.05 + 0.25) - 0.5) * 1.5 + (clouds(p * 0.21 + 0.7) - 0.5) * 0.9) * min(1.0, 0.25 + 2.0 * leaves.a) + (1.0 - wall) * 0.4;
+  vec4 low = texture(uLitter, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.47 + 0.3), high = texture(uLitter, p * 0.53);
+  float below = low.a * smoothstep(0.0, 0.08, drift - fract(low.r * 5.3)), above = high.a * smoothstep(0.0, 0.08, drift * 0.8 - fract(high.r * 3.7));
+  vec4 leaf = mix(low, high, above);
+  float cover = max(below, above), kind = fract(leaf.r * 11.0);
+  vec3 tone = mix(leaves.rgb * vec3(0.4, 0.38, 0.42), leaves.rgb * vec3(1.35, 1.2, 0.8), kind);
+  tone = mix(tone, leaves.rgb * vec3(1.25, 0.6, 0.45), step(0.88, kind));
+  g.colour = mix(g.colour * (1.0 - 0.45 * saturate(drift)), tone * (0.3 + 1.5 * leaf.g), cover);
+  g.height += cover * (0.5 + leaf.b * 2.6 + above * 0.5);
+  g.rough = mix(g.rough, 0.6, cover);
+}
+
 Ground groundAt(vec2 p) {
   vec4 here = squareAt(p);
   bool blocked = here.g > 0.5;
@@ -233,7 +266,8 @@ Ground groundAt(vec2 p) {
   Ground g = bareSurface(surface, p);
   float wall = distanceToWall(p);
   if (hasFlag(surface, F_PAVEMENT) && !blocked) addPavement(g, p, wall);
-  bool soil = patternOf(surface) == G_SOIL;
+  addLeaves(g, p, wall, uLeaves[surface]);
+  bool soil = patternOf(surface) == G_SOIL || patternOf(surface) == G_TURF;
   bool snowy = uSnow > 0.0;
   if (snowy && uSurface[surface].y > 0.0) {
     addSnow(g, p, wall, uSurface[surface].z + (blocked && soil ? 0.4 : 0.0));

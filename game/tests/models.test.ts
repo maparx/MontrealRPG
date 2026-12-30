@@ -7,7 +7,9 @@ import { BUILDING_PIECES } from "../src/models/building-pieces.ts";
 import { type HouseRecipe, buildHouse, roofName } from "../src/models/house.ts";
 import { PALETTE } from "../src/models/palette.ts";
 import { sculptPiece } from "../src/models/piece.ts";
-import { ORATORY_MESH, ORATORY_SCALE, buildOratoryMesh } from "../src/models/oratory.ts";
+import { CEMETERY_PIECES, VAULT } from "../src/models/cemetery-pieces.ts";
+import { bakeShade } from "../src/models/bake-shade.ts";
+import { ORATORY_MESH, ORATORY_SCALE, WOOD_MESH, buildOratoryShape } from "../src/models/oratory.ts";
 import { buildProps } from "../src/models/props.ts";
 import { Shape } from "../src/models/sculpt.ts";
 import { simplify } from "../src/models/simplify.ts";
@@ -54,13 +56,13 @@ test("sculpting a piece twice gives the same mesh", () => {
 });
 
 test("every model only uses meshes that exist, and the street corner only uses models that exist", () => {
-  const meshes = new Set([...Object.keys(BUILDING_PIECES), ...Object.keys(STREET_PIECES)]);
+  const meshes = new Set([...Object.keys(BUILDING_PIECES), ...Object.keys(STREET_PIECES), ...Object.keys(CEMETERY_PIECES)]);
   const models = buildProps();
   for (const [name, recipe] of Object.entries(recipes)) {
     models[name] = buildHouse(name, recipe).model;
     meshes.add(roofName(name));
   }
-  meshes.add(ORATORY_MESH);
+  meshes.add(ORATORY_MESH).add(WOOD_MESH);
   for (const { pieces } of Object.values(models)) for (const { mesh } of pieces) expect(meshes).toContain(mesh);
   const placed = [...corner.models.map(({ model }) => model), ...corner.scatter.rules.flatMap((rule) => rule.models)];
   for (const name of placed) expect(models).toHaveProperty(name);
@@ -86,7 +88,7 @@ test("a file that is not a model file is refused", () => {
 });
 
 test("the Oratoire keeps the proportions of the real one", () => {
-  const { positions, indices } = buildOratoryMesh(), metre = ORATORY_SCALE * UNITS_PER_METRE;
+  const { positions, indices } = buildOratoryShape(), metre = ORATORY_SCALE * UNITS_PER_METRE;
   let widest = 0;
   for (let i = 0; i < positions.length; i += 3) {
     const [x, y, z] = [0, 1, 2].map((axis) => positions[i + axis]! / metre) as [number, number, number];
@@ -97,4 +99,40 @@ test("the Oratoire keeps the proportions of the real one", () => {
   expect(widest).toBeLessThan(44);
   expect(positions.length / 3).toBeLessThan(65_536);
   expect(Math.max(...indices)).toBeLessThan(positions.length / 3);
+});
+
+test("the roots in L'Envers leave the door and the carving of the vault free", () => {
+  const { "vault-roots": roots } = buildProps("autumn"), middle = VAULT.wide / 2;
+  for (const { shape, numbers } of roots!.parts) {
+    if (shape === "box") continue; // the light behind the bars
+    const [x, y] = numbers as [number, number];
+    if (y > VAULT.porch) expect(Math.abs(x - middle)).toBeGreaterThan(60);
+  }
+});
+
+test("baked shade is darker under a ledge than in the open, and leaves windows alone", () => {
+  // A wall that looks along y, with a ledge above its left half.
+  const quad = (points: number[][], normal: number[]) => ({ points, normal });
+  const faces = [
+    quad([[0, 0, 0], [100, 0, 0], [100, 0, 40], [0, 0, 40]], [0, 127, 0]),
+    quad([[0, 0, 40], [50, 0, 40], [50, 20, 40], [0, 20, 40]], [0, 0, 127]),
+  ];
+  const mesh = {
+    positions: new Float32Array(faces.flatMap(({ points }) => points.flat())),
+    normals: new Int8Array(faces.flatMap(({ points, normal }) => points.flatMap(() => normal))),
+    materials: new Uint8Array(8), shade: new Uint8Array(8).fill(255), indices: new Uint32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]),
+  };
+  const options = { sun: [0, 0.5, 1] as const, reach: 20, longest: 10, seenFrom: [0, 1, 0] as const };
+  const { positions, shade, indices } = bakeShade(mesh, { ...options, except: [] });
+  const shadeNear = (x: number, z: number) => {
+    let best = 0, nearest = Infinity;
+    for (let i = 0; i < shade.length; i++) {
+      const away = Math.hypot(positions[i * 3]! - x, positions[i * 3 + 1]!, positions[i * 3 + 2]! - z);
+      if (away < nearest) [nearest, best] = [away, shade[i]!];
+    }
+    return best;
+  };
+  expect(indices.length).toBeGreaterThan(mesh.indices.length);
+  expect(shadeNear(20, 35)).toBeLessThan(shadeNear(80, 35) * 0.7);
+  expect([...bakeShade(mesh, { ...options, except: [0] }).shade].every((value) => value === 255)).toBe(true);
 });

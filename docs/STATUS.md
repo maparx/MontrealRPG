@@ -33,24 +33,24 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
   evening, laid out from the city's open data, with yards and an alley.
 - The same block [in summer](https://maparx.github.io/MontrealRPG/?place=plateau-block&season=summer&peaceful). Any place
   can be shown in summer.
-- The path of the first look, in simple shapes, in [Montreal](https://maparx.github.io/MontrealRPG/?place=first-look) and in
+- The path of the first look, with a detailed mausoleum and simple graves, in [Montreal](https://maparx.github.io/MontrealRPG/?place=first-look) and in
   [L'Envers](https://maparx.github.io/MontrealRPG/?place=first-look-envers). It leads to an overlook on the Oratoire.
 - A [district editor](https://maparx.github.io/MontrealRPG/editor.html) to move, add and remove things, paint the ground
   and play the result.
 
 ## Next
 
-1. Measure the path on Matth's Mac.
-2. The place in detail: mausoleum, angel, trees, ash and roots. Then the crossing between the worlds.
+1. Measure the path again on Matth's Mac, now that the mausoleum, the ground and the Oratoire are detailed.
+2. The place in detail: angel, graves, trees, ash and roots. Then the crossing between the worlds.
 
 ## Waiting on Matth
 
 - Whether the plot may be public. Until then it stays out of this repository.
-- The speed test in Chrome on their Mac.
 - Before phase 2: the open questions of the story.
 
 ## Not proven yet
 
-- 30 frames per second on the Mac. The quiet street reached 17 at 1600 x 900 on 2026-12-29.
+- A steady 30 frames per second on the Mac. In Chrome at 1280 x 720 on 2026-12-30 the cemetery path reached 39 and the quiet
+  street 33, with short stops. The detailed cemetery has not been measured.
 - That the light of the Oratoire can guide the player while the dome itself is out of the picture.
 - How the sounds are to listen to, now that the steps are quieter. Matth found them too loud on 24 December.

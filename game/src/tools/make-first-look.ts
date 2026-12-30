@@ -57,12 +57,18 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     taken.every((other) => Math.hypot(x - other.at[0], y - other.at[1]) > radius + other.radius);
   const awayFromPath = (along: number, right: number) => Math.abs(right - bend(along));
 
+  // A low fence around the plot, with an opening in front of the door. Metres from the corner of the vault.
+  const fence: [number, number, number][] = [];
+  for (let i = 0; i < 6; i++) fence.push([9.4, 0.4 + i * CELL, Math.PI / 2]);
+  for (const x of [-0.6, 0.65, 5.65, 6.9, 8.15]) fence.push([x, 7.9, 0]);
   const corner = toMap(MAUSOLEUM[0]!, MAUSOLEUM[1]!).map((value) => Math.round(value / CELL) * CELL) as [number, number];
   add("mausoleum", corner);
+  add(isEnvers ? "vault-roots" : "vault-garden", corner);
+  fence.forEach(([x, y, turn]) => add("grave-fence", [corner[0] + x, corner[1] + y], turn));
   taken.push({ at: [corner[0] + 3.75, corner[1] + 3.1 + DOOR_SIDE / 2], radius: 6.5 });
   // The angel looks at the path.
   add("angel", toMap(ANGEL[0], bend(ANGEL[0]) + ANGEL[1]), -Math.PI / 4 + Math.PI, 2.5);
-  add("oratory", toMap(ORATORY.along, ORATORY.right), -Math.PI / 4, 16);
+  for (const model of ["oratory", "oratory-wood"]) add(model, toMap(ORATORY.along, ORATORY.right), -Math.PI / 4, 16);
   LAMPS.forEach((along, i) => add(isEnvers ? "dead-lamp" : "street-lamp", toMap(along, bend(along) + (i % 2 === 0 ? 2.5 : -2.5)), 0, 1));
   if (isEnvers) ARCHES.forEach((along, i) => add(`root-arch-${i + 1}`, onPath(along), Math.PI * 0.75));
 
@@ -87,13 +93,15 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
 
   const rows = Array.from({ length: SIZE }, (_, fromTop) => Array.from({ length: SIZE }, (_, x) => {
     const [along, right] = fromMap((x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL);
+    const [mapX, mapY] = [(x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL];
+    if (Math.abs(mapX - corner[0] - 3.75) < 1.4 && mapY > corner[1] && mapY < corner[1] + 9.4) return "f"; // a paved way to the vault
     if (along > HILL[0]! - 6) return "h";
     return along > -25 && along < PATH_LENGTH + 2 && awayFromPath(along, right) < HALF_PATH ? "f" : "s";
   }).join(""));
   const heights = Array.from({ length: SIZE + 1 }, (_, fromTop) =>
     Array.from({ length: SIZE + 1 }, (_, x) => Math.round(heightAt(x * CELL, (SIZE - fromTop) * CELL) * 100)));
   return {
-    ground: { legend: { f: "flagstone", s: soil, h: "snowy-soil" }, outside: soil, rows, heights },
+    ground: { legend: { f: isEnvers ? "ash-path" : "cemetery-path", s: soil, h: "hill-grass" }, outside: soil, rows, heights },
     models, scatter: { ...scatter, wildSurfaces: [soil] }, season: "autumn", look: isEnvers ? "envers" : "november-dusk",
     hero: { figure: "warrior", at: onPath(3), turn: -Math.PI * 0.75 },
     overlooks: [{ at: onPath(PATH_LENGTH), reach: 24, pitch: 0.1, distance: 13 }],
