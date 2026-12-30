@@ -18,6 +18,7 @@
 
 - By test: nothing blocks the path, both worlds share land and stones, the dome shows at the overlook and not before.
 - By eye: still pictures in both worlds at the bend, in the wood and at the overlook. Two of them are new approved pictures.
+- The approved picture of the corner house in the gallery was renewed, because new models now stand beside the house.
 
 ## Remaining
 

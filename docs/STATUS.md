@@ -2,7 +2,7 @@
 
 **Phase:** L'Envers, phase 1 of 6: first look ([plan](plans/lenvers.md))
 
-The new direction is in the [game brief](design/brief.md). None of it is built yet.
+The new direction is in the [game brief](design/brief.md). Its first path is laid out in simple shapes.
 
 ## Works today
 
@@ -33,13 +33,15 @@ The new direction is in the [game brief](design/brief.md). None of it is built y
   evening, laid out from the city's open data, with yards and an alley.
 - The same block [in summer](https://maparx.github.io/MontrealRPG/?place=plateau-block&season=summer&peaceful). Any place
   can be shown in summer.
+- The path of the first look, in simple shapes, in [Montreal](https://maparx.github.io/MontrealRPG/?place=first-look) and in
+  [L'Envers](https://maparx.github.io/MontrealRPG/?place=first-look-envers). It leads to an overlook on the Oratoire.
 - A [district editor](https://maparx.github.io/MontrealRPG/editor.html) to move, add and remove things, paint the ground
   and play the result.
 
 ## Next
 
-1. Engine: compute only visible surfaces, let the camera lower to the horizon, and give distant trees simple versions.
-2. The test path in bare shapes with final light and fog, measured on Matth's Mac.
+1. Measure the path on Matth's Mac.
+2. The place in detail: mausoleum, angel, trees, ash and roots. Then the crossing between the worlds.
 
 ## Waiting on Matth
 
