@@ -116,11 +116,17 @@ export function createTexture(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
   const sharper = options.mipmaps && gl.getExtension("EXT_texture_filter_anisotropic");
-  if (sharper) {
-    const most = gl.getParameter(sharper.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number;
-    gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, most));
-  }
+  if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, findSharpest(gl, sharper));
   return { handle, width, height };
+}
+
+const sharpest = new WeakMap<WebGL2RenderingContext, number>();
+
+/** Every question to the graphics card waits until it has caught up, which can take several frames. So ask this once. */
+function findSharpest(gl: WebGL2RenderingContext, sharper: EXT_texture_filter_anisotropic): number {
+  let most = sharpest.get(gl);
+  if (!most) sharpest.set(gl, (most = Math.min(8, gl.getParameter(sharper.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number)));
+  return most;
 }
 
 /** A picture file, with smaller copies for figures seen from far away. It holds colours, or else plain numbers. */
@@ -146,7 +152,8 @@ export class Target {
   private readonly gl: WebGL2RenderingContext;
   private readonly framebuffer: WebGLFramebuffer;
 
-  constructor(gl: WebGL2RenderingContext, colours: readonly Texture[], depth?: Texture) {
+  /** `isKnown` skips the check, which waits for the graphics card. Use it when the same formats worked before. */
+  constructor(gl: WebGL2RenderingContext, colours: readonly Texture[], depth?: Texture, isKnown = false) {
     this.gl = gl;
     this.textures = depth ? [...colours, depth] : colours;
     this.width = this.textures[0]!.width;
@@ -157,7 +164,7 @@ export class Target {
     colours.forEach(({ handle }, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, slots[i]!, gl.TEXTURE_2D, handle, 0));
     if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.handle, 0);
     gl.drawBuffers(slots.length > 0 ? slots : [gl.NONE]);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    if (!isKnown && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
       throw new GraphicsUnavailableError("This graphics card cannot draw into the picture formats that the game needs");
     }
   }

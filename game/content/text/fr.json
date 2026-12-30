@@ -21,6 +21,7 @@
   "target": "objectif",
   "slowFrame": "1 % des images les plus lentes",
   "slowWork": "1 % les plus lentes : processeur seul",
+  "pauses": "Images les plus lentes, et quand",
   "drawTime": "Temps pour dessiner une image",
   "drawCalls": "Appels de dessin",
   "graphicsCard": "Carte graphique",

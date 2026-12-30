@@ -22,6 +22,8 @@ interface Result extends Smoothness {
   readonly level: Level;
   /** Milliseconds. One frame in a hundred keeps the processor busy this long or longer, without the graphics card. */
   readonly slowWork: number;
+  /** The slowest frames, so that a pause can be traced to a place on the way. Seconds since the measurement began, and milliseconds. */
+  readonly pauses: readonly { readonly after: number; readonly length: number }[];
   /** Milliseconds to draw one frame when nothing else waits. */
   readonly drawTime: number;
   readonly drawCalls: number;
@@ -35,6 +37,7 @@ const LEVELS: readonly Level[] = [
   { ...OLD_LAPTOP, scene: "cemetery" },
   ...[OLD_LAPTOP, PHONE, COMPUTER].flatMap((level) => (["quietStreet", "fight", "largeMap"] as const).map((scene) => ({ ...level, scene }))),
 ];
+const PAUSES = 3; // how many of the slowest frames to name
 const FIRST_MOMENT = 10; // seconds. The figure walks past the fire and has left prints
 const TRIP_START = [100, 203] as const, TRIP_SPEED = 8; // metres, and metres per second: twice as fast as the hero
 const PATH_START = 30, PATH_SPEED = 6; // metres along the path in the cemetery, and metres per second. It ends at the overlook
@@ -97,7 +100,7 @@ async function measure({ models, file }: Scene, level: Level): Promise<Result> {
   };
   try {
     const frames = async (length: number) => {
-      const times: number[] = [], work: number[] = [], start = await nextFrame();
+      const times: number[] = [], work: number[] = [], ends: number[] = [], start = await nextFrame();
       let before = start, drawCalls = 0, passed = 0;
       while (before - start < length * 1000 || times.length < fewestFrames) {
         const begin = performance.now();
@@ -106,13 +109,15 @@ async function measure({ models, file }: Scene, level: Level): Promise<Result> {
         const now = await nextFrame();
         if (document.hidden) throw new InterruptedError();
         times.push(now - before);
+        ends.push(now - start);
         passed = (now - before) / 1000;
         before = now;
       }
-      return { times, work, drawCalls };
+      const pauses = times.map((length, i) => ({ length, after: ends[i]! / 1000 })).sort((a, b) => b.length - a.length).slice(0, PAUSES);
+      return { times, work, drawCalls, pauses };
     };
     await frames(seconds / 4); // the first frames prepare the ground and are slower
-    const { times, work, drawCalls } = await frames(seconds);
+    const { times, work, drawCalls, pauses } = await frames(seconds);
 
     // The screen limits the frame rate. To see how much room is left, time single frames from start to finish.
     const drawTimes: number[] = [], start = performance.now();
@@ -127,20 +132,21 @@ async function measure({ models, file }: Scene, level: Level): Promise<Result> {
     }
     return {
       level, ...measureSmoothness(times), slowWork: measureSmoothness(work).slowFrame, drawTime: median(drawTimes),
-      drawCalls, card: renderer.card,
+      drawCalls, pauses, card: renderer.card,
     };
   } finally {
     renderer.release();
   }
 }
 
-function describe({ level, framesPerSecond, slowFrame, slowWork, drawTime, drawCalls }: Result): readonly (readonly [string, string])[] {
+function describe({ level, framesPerSecond, slowFrame, slowWork, pauses, drawTime, drawCalls }: Result): readonly (readonly [string, string])[] {
   const number = (value: number, digits: number) =>
     value.toLocaleString(language, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return [
     [say("framesPerSecond"), `${number(framesPerSecond, 0)} (${say("target")} ${level.target})`],
     [say("slowFrame"), `${number(slowFrame, 1)} ms`],
     [say("slowWork"), `${number(slowWork, 1)} ms`],
+    [say("pauses"), pauses.map(({ after, length }) => `${number(length, 0)} ms (${number(after, 1)} s)`).join(", ")],
     [say("drawTime"), `${number(drawTime, 1)} ms`],
     [say("drawCalls"), number(drawCalls, 0)],
   ];

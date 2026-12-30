@@ -15,6 +15,7 @@ test("the speed test measures both qualities, in all four scenes, and names its 
     "Phone quality, cemetery path, 1280 × 720", "Phone quality, fight, 1280 × 720",
     "Phone quality, large map, 1600 × 900", "Computer quality, quiet street, 1920 × 1080",
   ]) await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByText("Slowest frames, and when")).toHaveCount(4);
   await expect(page.getByText(/^Graphics card: ./)).toBeVisible();
   await expect(page.getByText(/^Browser: .*Chrome/)).toBeVisible();
   await expect(page.getByText(/^Version: \w+$/)).toBeVisible();

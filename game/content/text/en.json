@@ -21,6 +21,7 @@
   "target": "target",
   "slowFrame": "Slowest 1% of frames",
   "slowWork": "Slowest 1%: processor only",
+  "pauses": "Slowest frames, and when",
   "drawTime": "Time to draw one frame",
   "drawCalls": "Draw calls",
   "graphicsCard": "Graphics card",

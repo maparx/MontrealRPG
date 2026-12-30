@@ -2,7 +2,7 @@ import { clamp } from "../core/numbers.ts";
 import type { GroundGrid } from "../core/place.ts";
 import type { Terrain } from "../core/terrain.ts";
 import { CELL } from "../core/units.ts";
-import { FARTHEST, type View, createViewTest, groundInView } from "./view.ts";
+import { FARTHEST, type View, createGroundSearch, createViewTest } from "./view.ts";
 
 export const TILE = 8; // Ground squares along each side of one of the smallest painted tiles.
 const AHEAD = 2.5; // Metres around the picture in which tiles are painted before they are needed.
@@ -64,6 +64,8 @@ interface Seen {
   readonly tile: TilePlace;
   /** Metres from the camera to the nearest point of the tile. */
   readonly away: number;
+  /** The width of the tile for each metre of distance. */
+  readonly coarseness: number;
 }
 
 /** Decides which tiles a view needs, up to `reach` metres ahead. `most` is how many fit in memory. */
@@ -91,26 +93,25 @@ function findLargest({ eye }: View, reach: number): TilePlace[] {
 function divide(
   view: View, land: TiledLand, largest: readonly TilePlace[], most: number, reach: number, margin: number,
 ): Seen[] {
-  const isSeen = createViewTest(view.matrix), { eye } = view;
+  const isSeen = createViewTest(view.matrix), findGround = createGroundSearch(view, reach), { eye } = view;
   const look = (tile: TilePlace): Seen[] => {
     const [column, row, level] = tile, width = widthOf(level), [lowest, highest] = land.rangeOf(tile), rise = (highest - lowest) / 2;
     const low = [column * width, row * width] as const;
     if (!isSeen([low[0] + width / 2, low[1] + width / 2, lowest + rise], Math.hypot(width * REACH, rise) + margin)) return [];
-    const box = groundInView(view, lowest, highest, reach);
+    const box = findGround(lowest, highest);
     const overlaps = (axis: 0 | 1) => low[axis] <= box.high[axis] + margin && low[axis] + width >= box.low[axis] - margin;
     if (!overlaps(0) || !overlaps(1)) return [];
     const gap = (value: number, from: number, to: number) => Math.max(from - value, value - to, 0);
     const away = Math.hypot(gap(eye[0], low[0], low[0] + width), gap(eye[1], low[1], low[1] + width), gap(eye[2], lowest, highest));
-    return [{ tile, away }];
+    return [{ tile, away, coarseness: width / Math.max(away, 1) }];
   };
   const done: Seen[] = [], open = largest.flatMap(look);
-  const coarseness = ({ tile, away }: Seen) => widthOf(tile[2]) / Math.max(away, 1);
   while (open.length > 0) {
     // The coarsest goes first, so that a lack of memory is spread over the whole picture.
-    const next = open.reduce((a, b) => (coarseness(b) > coarseness(a) ? b : a));
+    const next = open.reduce((a, b) => (b.coarseness > a.coarseness ? b : a));
     open.splice(open.indexOf(next), 1);
     const [column, row, level] = next.tile;
-    if (level > 0 && coarseness(next) > SHARP) {
+    if (level > 0 && next.coarseness > SHARP) {
       const parts = [[0, 0], [1, 0], [0, 1], [1, 1]].flatMap(([x, y]) => look([column * 2 + x!, row * 2 + y!, level - 1]));
       if (open.length + done.length + parts.length <= most) {
         open.push(...parts);

@@ -8,6 +8,7 @@ import { type Program, createBuffer } from "./gl.ts";
 import { createViewTest } from "./view.ts";
 
 const FLOATS = 24; // six groups of four numbers
+const SEED = 22; // where the number of a part is that decides its pattern
 const BLOCK = 15; // Metres. Parts are drawn in blocks, so that whole blocks outside the picture can be skipped.
 
 /** A model in its place. */
@@ -15,6 +16,21 @@ export interface Standing {
   readonly model: Model;
   readonly at: Vec3;
   readonly turn: number;
+}
+
+/** Parts of one shape in a model that stands at the origin. */
+interface PreparedParts {
+  /** How many of the first groups of four numbers are points. */
+  readonly points: number;
+  readonly numbers: Float32Array;
+  /** The first half of the pattern of a part without a seed. The other half comes from the place of the model. */
+  readonly seeds: readonly (number | undefined)[];
+}
+
+/** The parts of a model for each shape, and fewer and simpler ones for the distance. */
+interface PreparedModel {
+  readonly near: readonly PreparedParts[];
+  readonly distant: readonly PreparedParts[];
 }
 
 interface ShapeMesh {
@@ -43,39 +59,51 @@ export class PartField {
   private readonly gl: WebGL2RenderingContext;
   private readonly meshes: readonly ShapeMesh[];
   private readonly roughMeshes: readonly ShapeMesh[];
-  /** Fewer and simpler parts for the distance, for each model that was used. */
-  private readonly simplified = new Map<Model, readonly NumberedPart[]>();
+  private readonly wanted: (part: Part) => boolean;
+  private readonly prepared = new Map<Model, PreparedModel>();
   private readonly groups = new Map<string, readonly Group[]>();
 
-  constructor(gl: WebGL2RenderingContext) {
+  /** Holds only the wanted parts of each model. */
+  constructor(gl: WebGL2RenderingContext, wanted: (part: Part) => boolean) {
     this.gl = gl;
+    this.wanted = wanted;
     this.meshes = PART_SHAPES.map((shape) => createShape(gl, shape, false));
     this.roughMeshes = PART_SHAPES.map((shape) => createShape(gl, shape, true));
   }
 
-  /** Loads things under a name that removes them again. Metres and radians. */
-  add(name: string, things: readonly Standing[], wanted: (part: Part) => boolean): void {
-    const blocks = new Map<string, { readonly near: number[][]; readonly distant: number[][] }>();
-    for (const { model, at, turn } of things) {
-      const key = `${Math.floor(at[0] / BLOCK)},${Math.floor(at[1] / BLOCK)}`;
-      let block = blocks.get(key);
-      if (!block) blocks.set(key, (block = { near: PART_SHAPES.map(() => []), distant: PART_SHAPES.map(() => []) }));
-      const move = at.map((value) => value * UNITS_PER_METRE) as unknown as Vec3;
-      const addTo = (lists: number[][]) => ([part, i]: NumberedPart) => {
-        if (!wanted(part)) return;
-        const { material } = part;
-        const seed = part.seed ?? (i * 7.31 + ((move[0] * 0.13 + move[1] * 0.37) % 53)) % 97;
-        lists[PART_SHAPES.indexOf(part.shape)]!.push(
-          ...placeNumbers(part, move, turn),
-          ...material.colour, MATERIAL_KINDS.indexOf(material.kind), material.glow, material.snow, Math.abs(seed), 0,
-        );
+  /** Gets the numbers of a model ready, so that loading it later is quick. */
+  prepare(model: Model): PreparedModel {
+    let prepared = this.prepared.get(model);
+    if (!prepared) {
+      const list = (parts: readonly NumberedPart[]) => {
+        const wanted = parts.filter(([part]) => this.wanted(part));
+        return PART_SHAPES.map((shape) => prepareParts(shape, wanted.filter(([part]) => part.shape === shape)));
       };
-      model.parts.forEach((part, i) => addTo(block.near)([part, i]));
-      let simple = this.simplified.get(model);
-      if (!simple) this.simplified.set(model, (simple = simplifyParts(model.parts)));
-      simple.forEach(addTo(block.distant));
+      prepared = { near: list(model.parts.map((part, i) => [part, i])), distant: list(simplifyParts(model.parts)) };
+      this.prepared.set(model, prepared);
     }
-    this.groups.set(name, [...blocks.values()].map(({ near, distant }) => this.createGroup(near, distant)));
+    return prepared;
+  }
+
+  /** Loads things under a name that removes them again. Metres and radians. */
+  add(name: string, things: readonly Standing[]): void {
+    const blocks = new Map<string, Standing[]>();
+    for (const thing of things) {
+      const key = `${Math.floor(thing.at[0] / BLOCK)},${Math.floor(thing.at[1] / BLOCK)}`, block = blocks.get(key);
+      if (block) block.push(thing);
+      else blocks.set(key, [thing]);
+    }
+    const place = (block: readonly Standing[], version: keyof PreparedModel) => PART_SHAPES.map((_, shape) => {
+      const lists = block.map((thing) => ({ thing, parts: this.prepare(thing.model)[version][shape]! }));
+      const placed = new Float32Array(lists.reduce((sum, { parts }) => sum + parts.numbers.length, 0));
+      let first = 0;
+      for (const { thing, parts } of lists) {
+        placeParts(parts, thing, placed, first);
+        first += parts.numbers.length;
+      }
+      return placed;
+    });
+    this.groups.set(name, [...blocks.values()].map((block) => this.createGroup(place(block, "near"), place(block, "distant"))));
   }
 
   remove(name: string): void {
@@ -86,7 +114,7 @@ export class PartField {
     this.groups.delete(name);
   }
 
-  private createGroup(lists: readonly (readonly number[])[], distant: readonly (readonly number[])[]): Group {
+  private createGroup(lists: readonly Float32Array[], distant: readonly Float32Array[]): Group {
     const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
     for (const numbers of lists) {
       for (let i = 0; i < numbers.length; i += FLOATS) for (let axis = 0; axis < 3; axis++) {
@@ -95,7 +123,7 @@ export class PartField {
         high[axis] = Math.max(high[axis]!, value);
       }
     }
-    const createBatches = (all: readonly (readonly number[])[], meshes: readonly ShapeMesh[]) => all.flatMap((numbers, shape) =>
+    const createBatches = (all: readonly Float32Array[], meshes: readonly ShapeMesh[]) => all.flatMap((numbers, shape) =>
       (numbers.length === 0 ? [] : [{ shape, ...this.createLayout(meshes[shape]!, numbers), count: numbers.length / FLOATS }]));
     const centre = low.map((value, axis) => (value + high[axis]!) / 2) as unknown as Vec3;
     const size = Math.hypot(...low.map((value, axis) => high[axis]! - value));
@@ -123,11 +151,11 @@ export class PartField {
     return calls;
   }
 
-  private createLayout(mesh: ShapeMesh, numbers: readonly number[]) {
+  private createLayout(mesh: ShapeMesh, numbers: Float32Array) {
     const { gl } = this;
     const layout = gl.createVertexArray();
     gl.bindVertexArray(layout);
-    const buffer = createBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(numbers));
+    const buffer = createBuffer(gl, gl.ARRAY_BUFFER, numbers);
     for (let slot = 0; slot < 6; slot++) {
       gl.enableVertexAttribArray(2 + slot);
       gl.vertexAttribPointer(2 + slot, 4, gl.FLOAT, false, FLOATS * 4, slot * 16);
@@ -144,24 +172,39 @@ export class PartField {
   }
 }
 
-/** Moves the sixteen numbers of a part to their place in the world, still in model units. */
-function placeNumbers({ shape, numbers }: Part, move: Vec3, turn: number): number[] {
-  const placed = [...numbers];
-  const c = Math.cos(turn), s = Math.sin(turn);
-  const points = shape === "blade" ? 4 : shape === "rod" || shape === "cylinder" ? 2 : 1;
-  for (let i = 0; i < points * 4; i += 4) {
-    const x = numbers[i]!, y = numbers[i + 1]!;
-    placed[i] = x * c - y * s + move[0];
-    placed[i + 1] = x * s + y * c + move[1];
-    placed[i + 2]! += move[2];
+function prepareParts(shape: PartShape, parts: readonly NumberedPart[]): PreparedParts {
+  return {
+    points: shape === "blade" ? 4 : shape === "rod" || shape === "cylinder" ? 2 : 1,
+    numbers: Float32Array.from(parts.flatMap(([{ numbers, material, seed }]) => [
+      ...numbers, ...material.colour, MATERIAL_KINDS.indexOf(material.kind), material.glow, material.snow, Math.abs(seed ?? 0), 0,
+    ])),
+    seeds: parts.map(([{ seed }, i]) => (seed === undefined ? i * 7.31 : undefined)),
+  };
+}
+
+/** Copies the parts of a model to their place in the world, still in model units. */
+function placeParts({ points, numbers, seeds }: PreparedParts, { at, turn }: Standing, placed: Float32Array, first: number): void {
+  const c = Math.cos(turn), s = Math.sin(turn), [moveX, moveY, moveZ] = at.map((value) => value * UNITS_PER_METRE) as unknown as Vec3;
+  placed.set(numbers, first);
+  for (let part = 0; part < seeds.length; part++) {
+    const start = first + part * FLOATS, seed = seeds[part];
+    for (let i = start; i < start + points * 4; i += 4) {
+      const x = placed[i]!, y = placed[i + 1]!;
+      placed[i] = x * c - y * s + moveX;
+      placed[i + 1] = x * s + y * c + moveY;
+      placed[i + 2]! += moveZ;
+    }
+    if (points === 1) {
+      // Turn the quaternion around the vertical axis as well.
+      const [x, y, z, w] = [placed[start + 8]!, placed[start + 9]!, placed[start + 10]!, placed[start + 11]!];
+      const hc = Math.cos(turn / 2), hs = Math.sin(turn / 2);
+      placed[start + 8] = hc * x - hs * y;
+      placed[start + 9] = hc * y + hs * x;
+      placed[start + 10] = hc * z + hs * w;
+      placed[start + 11] = hc * w - hs * z;
+    }
+    if (seed !== undefined) placed[start + SEED] = Math.abs((seed + ((moveX * 0.13 + moveY * 0.37) % 53)) % 97);
   }
-  if (points === 1) {
-    // Turn the quaternion around the vertical axis as well.
-    const [x, y, z, w] = numbers.slice(8, 12) as [number, number, number, number];
-    const hc = Math.cos(turn / 2), hs = Math.sin(turn / 2);
-    placed.splice(8, 4, hc * x - hs * y, hc * y + hs * x, hc * z + hs * w, hc * w - hs * z);
-  }
-  return placed;
 }
 
 /** Each point has a position and three extra numbers: a normal, or which end of a rod it belongs to. */
