@@ -1,6 +1,6 @@
 # 0005: Build the game on our own browser engine
 
-- **Status:** Accepted
+- **Status:** Accepted, except for speed and phones: see [0011](0011-speed-on-the-mac.md)
 - **Date:** 2026-12-23
 - **Decided by:** Matth
 

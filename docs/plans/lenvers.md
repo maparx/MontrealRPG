@@ -1,0 +1,92 @@
+# Plan: L'Envers, first chapter
+
+- **Status:** Active
+- **Updated:** 2026-12-30
+
+## Goal
+
+A player explores the first chapter from beginning to end in 10 to 15 minutes, on Matth's Mac, in French or English.
+The [game brief](../design/brief.md) describes it.
+
+Matth approved phase 1. Every later phase needs its own approval.
+
+## Out of scope
+
+- Combat, enemies, loot and other districts. See [decision 0009](../decisions/0009-lenvers-first-chapter.md).
+- Music and recorded voices.
+- The plot, which stays out of this public plan.
+
+## Phases
+
+### Phase 1: first look
+
+**Result:** Matth walks past a mausoleum on their Mac, sees the world change, and recognizes the Oratoire through trees and
+fog.
+
+Step 1, speed:
+
+- [ ] Compute only visible surfaces, and add 1280 x 720 to the speed test
+- [ ] A camera that lowers to the horizon, with complete ground and a far limit of its own
+- [ ] Simple distant versions of trees
+- [ ] The test path in bare shapes with final light and fog, measured on the Mac
+
+Step 2, the place:
+
+- [ ] The bend, mausoleum, angel, autumn trees, drizzle, ash, roots and uphill opening
+- [ ] The crossing between the worlds, the lowering camera and the distant dome
+
+Step 3, the hero:
+
+- [ ] A design document for movement, the dash and the camera
+- [ ] The civilian with a moving coat, walk, run, dodge, dash and manual zoom
+
+**Exit criteria**
+
+- [ ] The same carving is recognizable before and after the crossing, in clearly different light and weather
+- [ ] Matth recognizes the Oratoire without a label
+- [ ] Someone who does not know the path finds the way by the light alone
+- [ ] The landing of the dash is visible in the darkest stretch, and a missed dash returns to safe ground
+- [ ] The path works with the mouse alone and with the keyboard alone
+- [ ] The Mac meets [the speed target](../decisions/0011-speed-on-the-mac.md) in Firefox and Chrome
+- [ ] Matth approves the look, separately from the speed
+
+### Phase 2: the whole journey in plain shapes
+
+**Result:** the chapter can be walked from beginning to end, in simple shapes with draft texts.
+
+**Exit criteria**
+
+- [ ] A first-time player finishes in 10 to 15 minutes without help, and so does one who misses every secret
+- [ ] Closing the browser after the crossing and returning restores the right world, place and abilities
+- [ ] Every text exists in French and English
+- [ ] Matth approves the route and the story
+
+### Phases 3 to 5: finish the places, a third of the chapter at a time
+
+**Result:** each third reaches the quality of the first look, with final texts, sounds and events.
+
+**Exit criteria**
+
+- [ ] Each place meets the speed target on the Mac
+- [ ] Each real monument has its source, rights and transcription recorded
+- [ ] The next place loads while the player walks, without a visible stop. A short transition indoors is allowed
+- [ ] Matth approves each third before the next one starts
+
+### Phase 6: finish the chapter
+
+**Result:** the chapter is ready to share.
+
+**Exit criteria**
+
+- [ ] The full journey meets the speed target in both browsers
+- [ ] A native speaker has reviewed the Quebec French
+- [ ] A setting for reduced motion shows the same information
+- [ ] Matth approves the chapter
+
+## Risks and open questions
+
+- **Speed:** hidden surfaces cost the most today. Computing only visible ones should bring the street to about 33 ms per frame at
+  1280 x 720, and a stable 30 frames per second needs about 25. These are estimates from software drawing.
+- **The horizon:** today most ground disappears when the horizon shows, and the far limit is 6 times the camera distance.
+- **Trees** are the expensive part of the scene, and leaves add about a third.
+- **Land** has one height at each point, so rooms below a path must be a place of their own.

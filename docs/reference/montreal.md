@@ -7,6 +7,9 @@
 | [Crowns](https://portail-m4s.s3.montreal.ca/pdf/pmr_fiche_patrimoine_couronnements.pdf), Plateau-Mont-Royal heritage sheet | Cornices and parapets by period | Facts only. Do not copy its drawings or photos |
 | [Property assessment units](https://donnees.montreal.ca/dataset/unites-evaluation-fonciere), Ville de Montréal | Place, area, storeys, flats and year of each lot | CC BY 4.0, credit required |
 | [Public trees](https://donnees.montreal.ca/dataset/arbres), Ville de Montréal | Place and trunk size of street trees | CC BY 4.0, credit required |
+| [Terrain model 2015](https://donnees.montreal.ca/dataset/modele-numerique-de-terrain-mnt), Ville de Montréal | Shape of the land around the cemetery | CC BY 4.0, credit required |
+| [Notre-Dame-des-Neiges](https://pc.gc.ca/apps/dfhd/page_nhs_eng.aspx?id=1864), Parks Canada | Layout, monuments and views of the cemetery | Facts only |
+| [Rules of the cemetery](https://www.cimetierenotredamedesneiges.ca/en/rules-and-regulations) | What visitors may do | Facts only |
 
 Roof heights in the 3D model are accurate to about 30 to 40 cm. Walls are extrapolated from the roofs, not measured.
 Whether the models are clean enough to use in the game has not been tested.
@@ -41,3 +44,13 @@ large map files.
 - Styles, the depth of houses, yards, sheds, lamps and the streets at both ends are our own choices.
 - The trees are those of today along the road. Some moved up to 3 m to clear our stairs. The trees in the front gardens
   are left out, because they would grow through our balconies.
+
+## The cemetery
+
+- Parks Canada describes 113 hectares of varied land with winding paths, 8 mausoleums and 71 family vaults. It names
+  panoramic views of the Université de Montréal, the Oratoire Saint-Joseph and the summit of Westmount.
+- The cemetery forbids candles and other open flames, so nobody lights one in the present-day scenes.
+- The terrain model comes as one file per borough. The address of the file for Côte-des-Neiges–Notre-Dame-de-Grâce
+  answered a program on 2026-12-29, but the file has not been opened or tested.
+- The dome of the Oratoire was finished in 1941. Its [lantern was renovated](https://en.wikipedia.org/wiki/Saint_Joseph%27s_Oratory)
+  recently, so model the historic state and check the rights first.

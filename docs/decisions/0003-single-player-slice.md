@@ -1,6 +1,6 @@
 # 0003: Aim for a single-player vertical slice
 
-- **Status:** Accepted
+- **Status:** Superseded by [0009](0009-lenvers-first-chapter.md)
 - **Date:** 2026-12-22
 - **Decided by:** Matth
 

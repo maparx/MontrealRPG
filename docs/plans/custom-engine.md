@@ -1,7 +1,9 @@
 # Plan: custom engine
 
-- **Status:** Active
-- **Updated:** 2026-12-27
+- **Status:** Done, continued by [L'Envers](lenvers.md)
+- **Updated:** 2026-12-30
+
+The open points of phases 3 to 5 no longer hold anything up. Speed is now judged on Matth's Mac, and rue Fabre waits.
 
 ## Goal
 
@@ -101,27 +103,16 @@ The [design of the fight](../design/systems/combat.md) holds the rules and numbe
 
 - [ ] Matth approves the street in winter and in summer
 
-### Phase 6: add the game rules
+### Phases 6 and 7
 
-**Result:** movement, combat and loot follow the approved brief and design documents.
-
-**Exit criteria**
-
-- [ ] Matth has approved the brief before this phase starts
-- [ ] The rules are tested without a screen
-
-### Phase 7: build the first district
-
-**Result:** a playable slice, planned separately.
+Replaced by [the L'Envers plan](lenvers.md), as [decision 0009](../decisions/0009-lenvers-first-chapter.md) explains.
 
 ## Budgets
 
-These are proposals until phases 2 and 3 measure them.
+The frame rates are replaced by [decision 0011](../decisions/0011-speed-on-the-mac.md). The others still hold.
 
 | Measure | Target |
 | --- | --- |
-| Frame rate on Matth's computer | 60 per second at 1080p |
-| Frame rate on a mid-range phone | 30 per second |
 | First download before play | 15 MB or less |
 | Download for one district | 60 MB or less |
 | Draw calls in any view | 500 or fewer |

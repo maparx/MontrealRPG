@@ -1,6 +1,7 @@
 # MontrealRPG
 
-A single-player action RPG with Diablo-style combat, set in a city inspired by Montreal.
+L'Envers is a single-player game set in Montreal and in its distorted counterpart. The first chapter is about exploring.
+Diablo-style combat comes later.
 
 Play the current version at <https://maparx.github.io/MontrealRPG/>.
 
