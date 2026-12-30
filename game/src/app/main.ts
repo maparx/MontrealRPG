@@ -32,6 +32,13 @@ function start(models: Models, file: PlayableFile): void {
   const options = new URLSearchParams(location.search), stillTime = options.get("time");
   // `?low` looks along the ground, to try places with the horizon in view.
   const street = openStreet(canvas, models, detail, file, options.has("low") ? LOW_CAMERA : CAMERA);
+  if (stillTime !== null && file.overlooks) {
+    // Places with a path show the hero on their spot. `&at=30,40` moves it, in metres on the map.
+    const at = options.get("at")?.split(",").map(Number) as [number, number] | undefined;
+    const game = street.startGame(false, at), size = pictureSize(canvas, detail);
+    canvas.dataset.drawCalls = String(street.renderer.draw(game.camera, game.moment(Number(stillTime)), Number(stillTime), ...size).drawCalls);
+    return;
+  }
   if (stillTime !== null) {
     const { drawCalls } = street.draw(Number(stillTime), ...pictureSize(canvas, detail));
     canvas.dataset.drawCalls = String(drawCalls);
@@ -65,10 +72,8 @@ try {
   const options = new URLSearchParams(location.search), season = options.get("season"), name = options.get("place") ?? "street-corner";
   const load = () => (options.has("draft") ? loadDraft(name) : undefined) ?? (PLACES[name] ?? PLACES["street-corner"]!)();
   // `?season=summer` shows any place in summer.
-  if (isSeason(season)) {
-    const [models, place] = await Promise.all([loadModels(season), load()]);
-    start(models, changeSeason(place, season));
-  } else start(...await Promise.all([loadModels(), load()]));
+  const file = await load();
+  start(await loadModels(isSeason(season) ? season : file.season), isSeason(season) ? changeSeason(file, season) : file);
 } catch (error) {
   showMessage(error instanceof GraphicsUnavailableError ? "graphicsUnavailable" : "loadingFailed");
   if (!(error instanceof GraphicsUnavailableError)) throw error;

@@ -1,3 +1,4 @@
+import { UNITS_PER_METRE } from "../src/core/units.ts";
 import { expect, test } from "vitest";
 import houses from "../content/models/houses.json";
 import corner from "../content/places/street-corner.json";
@@ -6,6 +7,7 @@ import { BUILDING_PIECES } from "../src/models/building-pieces.ts";
 import { type HouseRecipe, buildHouse, roofName } from "../src/models/house.ts";
 import { PALETTE } from "../src/models/palette.ts";
 import { sculptPiece } from "../src/models/piece.ts";
+import { ORATORY_MESH, ORATORY_SCALE, buildOratoryMesh } from "../src/models/oratory.ts";
 import { buildProps } from "../src/models/props.ts";
 import { Shape } from "../src/models/sculpt.ts";
 import { simplify } from "../src/models/simplify.ts";
@@ -58,6 +60,7 @@ test("every model only uses meshes that exist, and the street corner only uses m
     models[name] = buildHouse(name, recipe).model;
     meshes.add(roofName(name));
   }
+  meshes.add(ORATORY_MESH);
   for (const { pieces } of Object.values(models)) for (const { mesh } of pieces) expect(meshes).toContain(mesh);
   const placed = [...corner.models.map(({ model }) => model), ...corner.scatter.rules.flatMap((rule) => rule.models)];
   for (const name of placed) expect(models).toHaveProperty(name);
@@ -80,4 +83,18 @@ test("the model file gives back what was put in", () => {
 
 test("a file that is not a model file is refused", () => {
   expect(() => decodePack(new TextEncoder().encode("<!doctype html>").buffer as ArrayBuffer)).toThrow("not a model file");
+});
+
+test("the Oratoire keeps the proportions of the real one", () => {
+  const { positions, indices } = buildOratoryMesh(), metre = ORATORY_SCALE * UNITS_PER_METRE;
+  let widest = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const [x, y, z] = [0, 1, 2].map((axis) => positions[i + axis]! / metre) as [number, number, number];
+    if (z > 34 + 56) widest = Math.max(widest, Math.hypot(x, y) * 2);
+  }
+  // The outer dome is 39 m wide between its flat sides, and a little more between its corners.
+  expect(widest).toBeGreaterThan(39);
+  expect(widest).toBeLessThan(44);
+  expect(positions.length / 3).toBeLessThan(65_536);
+  expect(Math.max(...indices)).toBeLessThan(positions.length / 3);
 });

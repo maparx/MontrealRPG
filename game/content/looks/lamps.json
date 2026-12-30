@@ -26,5 +26,14 @@
     "flames": 0.5,
     "sound": "fire",
     "castsShadow": true
+  },
+  "sanctuary": {
+    "colour": [0.62, 0.74, 1.0],
+    "strength": 60,
+    "reach": 26,
+    "flicker": 0,
+    "halo": 9,
+    "flames": 0,
+    "castsShadow": false
   }
 }

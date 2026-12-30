@@ -1,16 +1,18 @@
 import { type Smoothness, measureSmoothness, median } from "../core/frame-times.ts";
 import type { Held } from "../app/controls.ts";
 import { chooseLanguage, text } from "../app/text.ts";
-import { CAMERA, type Models, type PlayableFile, loadModels, loadTestArea, openStreet } from "../app/street.ts";
+import { CAMERA, type Models, type PlayableFile, loadFirstLook, loadModels, loadTestArea, openStreet } from "../app/street.ts";
+import { lowerCamera } from "../app/overlook.ts";
 import { GraphicsUnavailableError } from "../engine/gl.ts";
 import { type Detail, HIGH_DETAIL, LOW_DETAIL } from "../engine/look.ts";
+import { PATH_LENGTH, heightAt, onPath } from "./make-first-look.ts";
 
 // Measures how fast the street corner is drawn, quiet and during a fight, and then a trip across a large map. Every device draws pictures of the same size, so results compare.
 
 interface Level {
   readonly name: "computerQuality" | "phoneQuality";
   readonly detail: Detail;
-  readonly scene: "quietStreet" | "fight" | "largeMap";
+  readonly scene: "quietStreet" | "fight" | "largeMap" | "cemetery";
   readonly size: readonly [number, number];
   /** Frames per second, from the budgets in docs/plans/custom-engine.md. */
   readonly target: number;
@@ -29,10 +31,13 @@ interface Result extends Smoothness {
 const OLD_LAPTOP = { name: "phoneQuality", detail: LOW_DETAIL, size: [1280, 720], target: 30 } as const;
 const PHONE = { name: "phoneQuality", detail: LOW_DETAIL, size: [1600, 900], target: 30 } as const;
 const COMPUTER = { name: "computerQuality", detail: HIGH_DETAIL, size: [1920, 1080], target: 60 } as const;
-const LEVELS: readonly Level[] = [OLD_LAPTOP, PHONE, COMPUTER].flatMap((level) =>
-  (["quietStreet", "fight", "largeMap"] as const).map((scene) => ({ ...level, scene })));
+const LEVELS: readonly Level[] = [
+  { ...OLD_LAPTOP, scene: "cemetery" },
+  ...[OLD_LAPTOP, PHONE, COMPUTER].flatMap((level) => (["quietStreet", "fight", "largeMap"] as const).map((scene) => ({ ...level, scene }))),
+];
 const FIRST_MOMENT = 10; // seconds. The figure walks past the fire and has left prints
 const TRIP_START = [100, 203] as const, TRIP_SPEED = 8; // metres, and metres per second: twice as fast as the hero
+const PATH_START = 30, PATH_SPEED = 6; // metres along the path in the cemetery, and metres per second. It ends at the overlook
 const FEWEST_FRAMES = 3;
 
 const language = chooseLanguage(navigator.languages);
@@ -43,7 +48,13 @@ const stage = find("#stage"), status = find("#status"), report = find("#report")
 // `?quick` draws a few small pictures only, for automatic checks.
 const isQuick = new URLSearchParams(location.search).has("quick");
 const seconds = isQuick ? 0.1 : 8, scale = isQuick ? 0.2 : 1;
-const levels = isQuick ? LEVELS.filter(({ size: [width], scene }) => width === PHONE.size[0] || scene === "fight") : LEVELS;
+const levels = isQuick ? LEVELS.filter(({ size: [width], scene }) => width === PHONE.size[0] || scene === "fight" || scene === "cemetery") : LEVELS;
+
+/** What to draw. Without a file, it is the street corner. */
+interface Scene {
+  readonly models: Models;
+  readonly file?: PlayableFile;
+}
 
 class InterruptedError extends Error {}
 
@@ -55,11 +66,11 @@ function playAlone(time: number): Held {
   return { direction: [Math.cos(angle), Math.sin(angle)], strike: time % 2 < 0.6 };
 }
 
-async function measure(models: Models, largeMap: PlayableFile, level: Level): Promise<Result> {
+async function measure({ models, file }: Scene, level: Level): Promise<Result> {
   const canvas = document.createElement("canvas");
   stage.replaceChildren(canvas);
   const { renderer, draw, startGame } = openStreet(
-    canvas, models, level.detail, level.scene === "largeMap" ? largeMap : undefined,
+    canvas, models, level.detail, file,
   );
   const [width, height] = level.size.map((length) => Math.round(length * scale)) as [number, number];
   const game = level.scene === "fight" ? startGame(true) : undefined;
@@ -70,6 +81,11 @@ async function measure(models: Models, largeMap: PlayableFile, level: Level): Pr
     const time = FIRST_MOMENT + played;
     if (level.scene === "largeMap") {
       const camera = { ...CAMERA, target: [TRIP_START[0] + played * TRIP_SPEED, TRIP_START[1], CAMERA.target[2]] as const };
+      return renderer.draw(camera, { actors: [], footprints: [] }, time, width, height).drawCalls;
+    }
+    if (level.scene === "cemetery") {
+      const along = Math.min(PATH_START + played * PATH_SPEED, PATH_LENGTH), [x, y] = onPath(along);
+      const camera = { ...lowerCamera(CAMERA, file?.overlooks ?? [], [x, y]), target: [x, y, heightAt(x, y) + CAMERA.target[2]] as const };
       return renderer.draw(camera, { actors: [], footprints: [] }, time, width, height).drawCalls;
     }
     if (!game) return draw(time, width, height).drawCalls;
@@ -161,11 +177,13 @@ async function run(): Promise<void> {
   report.replaceChildren();
   status.textContent = say("loading");
   try {
-    const [models, largeMap] = await Promise.all([loadModels(), loadTestArea()]), results: Result[] = [];
+    const [models, largeMap, autumn, cemetery] = await Promise.all([
+      loadModels(), loadTestArea(), loadModels("autumn"), loadFirstLook(),
+    ]), results: Result[] = [];
     for (const level of levels) {
       status.textContent = `${say("measuring")} ${results.length + 1}/${levels.length}`;
       await nextFrame(); // shows the line above before the page is busy
-      results.push(await measure(models, largeMap, level));
+      results.push(await measure(level.scene === "cemetery" ? { models: autumn, file: cemetery } : { models, ...(level.scene === "largeMap" ? { file: largeMap } : {}) }, level));
     }
     show(results);
     status.textContent = say("finished");

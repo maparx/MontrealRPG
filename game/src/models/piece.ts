@@ -27,7 +27,7 @@ export function sculptPiece(recipe: PieceRecipe, quality: Quality, season: Seaso
   const shape = new Shape();
   shape.snow = recipe.snow;
   recipe.build(shape, seededRandom(recipe.seed));
-  if (season === "summer") shape.thaw();
+  if (season !== "winter") shape.thaw();
   // Shadows need the back as well.
   const againstWall = quality === "fine" && recipe.againstWall;
   return simplify(shape.build(recipe.step * step, recipe.low, recipe.high, againstWall), error);

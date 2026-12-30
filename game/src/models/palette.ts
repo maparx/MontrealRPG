@@ -2,7 +2,8 @@ import { type Material, material } from "../core/materials.ts";
 
 /** The materials a sculpted piece may use. Each point of a mesh stores one of these numbers. */
 export const WALL = 0, PAINTED = 1, SNOW = 2, IRON = 3, PANE = 4, SLATE = 5, BRICK = 6, ICE = 7, TRIM = 8, BARK = 9,
-  WOOD = 10, ROPE = 11, COPPER = 12, HOLLOW = 13, TAR = 14;
+  WOOD = 10, ROPE = 11, COPPER = 12, HOLLOW = 13, TAR = 14,
+  GRANITE = 15, DARK_GRANITE = 16, FLOODLIT = 17, VERDIGRIS = 18, LIT_WINDOW = 19, PALE_COPPER = 20, BRONZE = 21;
 
 /** `WALL` and `PAINTED` take their colour from each placed copy, so one mesh serves many buildings. */
 export const PALETTE: readonly Material[] = [
@@ -21,4 +22,12 @@ export const PALETTE: readonly Material[] = [
   material("copper", "#4f7f6d", { snow: 1.05 }),
   material("flat", "#07080a"),
   material("stone", "#4a4945", { snow: 1 }),
+  // The Oratoire is lit from below at night, so its stone gives off a little light.
+  material("flat", "#8a8b8c", { glow: 0.12 }),
+  material("flat", "#5c5e62", { glow: 0.06 }),
+  material("flat", "#b0aca2", { glow: 0.3 }),
+  material("copper", "#4d7a6a", { glow: 0.1 }),
+  material("flat", "#ffd090", { glow: 0.55 }),
+  material("flat", "#739a88", { glow: 0.14 }),
+  material("flat", "#4b3a34", { glow: 0.12 }),
 ];

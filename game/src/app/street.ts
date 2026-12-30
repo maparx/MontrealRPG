@@ -1,6 +1,8 @@
 import fightNumbers from "../../content/balance/fight.json";
 import surfaces from "../../content/ground/surfaces.json";
 import lamps from "../../content/looks/lamps.json";
+import envers from "../../content/looks/envers.json";
+import novemberDusk from "../../content/looks/november-dusk.json";
 import seasons from "../../content/looks/seasons.json";
 import summerEvening from "../../content/looks/summer-evening.json";
 import winterDay from "../../content/looks/winter-day.json";
@@ -27,6 +29,7 @@ import type { FightNumbers } from "../rules/fight.ts";
 import type { Obstacles, Spot } from "../rules/obstacles.ts";
 import type { Look } from "./animate.ts";
 import { type FightPlace, Game } from "./game.ts";
+import type { Overlook } from "./overlook.ts";
 import { type Gait, type StandIn, moveStandIn, standInFootprints } from "./stand-in.ts";
 
 export const CAMERA: Camera = {
@@ -52,6 +55,7 @@ const loadBytes = async (name: string) => (await load(`${name}.bin`)).arrayBuffe
 
 /** Light and weather. A place names one of them. */
 const LOOKS = {
+  "envers": envers, "november-dusk": novemberDusk,
   "summer-evening": summerEvening, "winter-day": winterDay, "winter-evening": winterEvening, "winter-morning": winterMorning,
 } as const;
 
@@ -59,6 +63,10 @@ const LOOKS = {
 export interface PlayableFile extends PlaceFile {
   /** Without it, the place has the light of a winter day. */
   readonly look?: keyof typeof LOOKS;
+  /** The season of its models, when the place is not drawn up in winter. */
+  readonly season?: Season;
+  /** Where the camera lowers to show the distance. */
+  readonly overlooks?: readonly Overlook[];
   readonly hero: Start;
   readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
   readonly standIns?: readonly StandIn[];
@@ -105,6 +113,9 @@ export async function loadTestArea(): Promise<PlayableFile> {
 /** One block of rue Fabre in the Plateau, made by `src/tools/make-plateau-block.ts` from the city's open data. */
 export const loadPlateauBlock = async () => await (await load("plateau-block.json")).json() as PlayableFile;
 
+/** A path in a cemetery in simple shapes, as it is in Montreal or in L'Envers. Made by `src/tools/make-first-look.ts`. */
+export const loadFirstLook = async (world: "" | "-envers" = "") => await (await load(`first-look${world}.json`)).json() as PlayableFile;
+
 const draftKey = (place: string) => `draft-${place}`;
 
 /** A place as the player changed it in the editor. It is kept in the browser, one for each place. */
@@ -118,7 +129,7 @@ export const keepDraft = (place: string, file: PlayableFile) => localStorage.set
 /** Every place with a name. The game and the editor open them by it. */
 export const PLACES: Readonly<Record<string, () => PlayableFile | Promise<PlayableFile>>> = {
   "street-corner": () => STREET_CORNER, "montreal-street": () => MONTREAL_STREET, "plateau-block": loadPlateauBlock,
-  "test-area": loadTestArea,
+  "test-area": loadTestArea, "first-look": () => loadFirstLook(), "first-look-envers": () => loadFirstLook("-envers"),
 };
 
 async function loadFigure(name: string): Promise<FigureSource> {
@@ -160,8 +171,8 @@ export interface Street {
    * the same picture, for tests and speed measurements. The size is in pixels.
    */
   draw(time: number, width: number, height: number): FrameReport;
-  /** Starts a game with the hero on their first spot. */
-  startGame(withEnemies: boolean): Game;
+  /** Starts a game with the hero on their first spot, or on another one. */
+  startGame(withEnemies: boolean, at?: Spot): Game;
 }
 
 export function openStreet(
@@ -188,11 +199,11 @@ export function openStreet(
       };
       return renderer.draw(camera, moment, time, width, height);
     },
-    startGame(withEnemies) {
+    startGame(withEnemies, at) {
       const { hero, enemies = { figure: "fiend", at: [] } } = file;
       const start: FightPlace = {
-        at: hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(models.pack, place),
-        landAt: (x, y) => landAt(place.grid, x, y), isHidden,
+        at: at ?? hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(models.pack, place),
+        landAt: (x, y) => landAt(place.grid, x, y), isHidden, overlooks: file.overlooks ?? [],
       };
       const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
       return new Game(start, fightNumbers as unknown as FightNumbers, looks, camera);

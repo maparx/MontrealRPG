@@ -25,10 +25,10 @@ fog.
 
 Step 1, speed:
 
-- [ ] Compute only visible surfaces, and add 1280 x 720 to the speed test
-- [ ] A camera that lowers to the horizon, with complete ground and a far limit of its own
-- [ ] Simple distant versions of trees
-- [ ] The test path in bare shapes with final light and fog, measured on the Mac
+- [x] Compute only visible surfaces, and add 1280 x 720 to the speed test
+- [x] A camera that lowers to the horizon, with complete ground and a far limit of its own
+- [x] Simple distant versions of trees
+- [ ] The test path in bare shapes with light and fog, measured on the Mac. It is built (`?place=first-look`), not measured
 
 Step 2, the place:
 
