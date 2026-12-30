@@ -41,7 +41,7 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 ## Next
 
 1. Measure the path again on Matth's Mac, now that the mausoleum, the ground and the Oratoire are detailed.
-2. The place in detail: trees, drizzle, ash and roots. Then the crossing between the worlds.
+2. The place in detail: ash and roots. Then the crossing between the worlds.
 
 ## Waiting on Matth
 

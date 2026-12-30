@@ -21,7 +21,8 @@ export interface Look {
   readonly highlightTint: Vec3;
   /** How much snow lies on the ground. 0 leaves it bare, and 0.4 leaves thin patches. */
   readonly snowCover: number;
-  readonly snowfall: { readonly flakes: number; readonly velocity: Vec3 };
+  /** Flakes, or thin drops that fall straight when `isRain` is set. Metres per second. */
+  readonly snowfall: { readonly flakes: number; readonly velocity: Vec3; readonly isRain?: boolean };
   /** How far grass and cloth sway. */
   readonly wind: number;
 }
