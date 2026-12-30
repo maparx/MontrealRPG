@@ -5,7 +5,7 @@ import { seededRandom } from "../core/random.ts";
 import { UNITS_PER_METRE as M } from "../core/units.ts";
 import { material } from "../core/materials.ts";
 import { ball, rod } from "./parts.ts";
-import { BRONZE, DARK_GRANITE, FLOODLIT, GRANITE, LIT_WINDOW, PALE_COPPER, VERDIGRIS } from "./palette.ts";
+import { BRONZE, DARK_GRANITE, DIM_WINDOW, FLOODLIT, GRANITE, LIT_WINDOW, PALE_COPPER, VERDIGRIS, WINDOW_BAR } from "./palette.ts";
 
 // Saint Joseph's Oratory from afar, looking along y. All numbers here are metres of the real building, as far as sources
 // give them: see `docs/reference/montreal.md`. It stands nearer than the real one and is smaller, so it looks as large.
@@ -63,10 +63,14 @@ class Faces {
   }
 
   block([x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span, paint: number, open?: (z: number) => number): void {
-    this.face([[x1, y1, z0], [x0, y1, z0], [x0, y1, z1], [x1, y1, z1]], paint, open);
-    this.face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], paint, open);
-    this.face([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], paint, open);
-    this.face([[x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1]], paint, open);
+    const parts = open ? Math.ceil((z1 - z0) / 3) : 1;
+    for (let i = 0; i < parts; i++) {
+      const low = z0 + ((z1 - z0) * i) / parts, high = z0 + ((z1 - z0) * (i + 1)) / parts;
+      this.face([[x1, y1, low], [x0, y1, low], [x0, y1, high], [x1, y1, high]], paint, open);
+      this.face([[x0, y0, low], [x1, y0, low], [x1, y0, high], [x0, y0, high]], paint, open);
+      this.face([[x1, y0, low], [x1, y1, low], [x1, y1, high], [x1, y0, high]], paint, open);
+      this.face([[x0, y1, low], [x0, y0, low], [x0, y0, high], [x0, y1, high]], paint, open);
+    }
     this.face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], paint, open);
   }
 
@@ -94,11 +98,47 @@ class Faces {
   /** A window with a round top, on a wall that looks along y. */
   arch(x: number, y: number, z: number, wide: number, high: number, paint: number): void {
     const r = wide / 2, points: Vec3[] = [[x + r, y, z], [x - r, y, z]];
-    for (let i = 0; i <= 6; i++) {
-      const angle = Math.PI - (i / 6) * Math.PI;
+    for (let i = 0; i <= 10; i++) {
+      const angle = Math.PI - (i / 10) * Math.PI;
       points.push([x + Math.cos(angle) * r, y, z + high - r + Math.sin(angle) * r]);
     }
     this.face(points, paint);
+  }
+
+  /** A window with a frame of stone that stands out, a dark gap behind it and bars across the glass. */
+  window(x: number, y: number, z: number, wide: number, high: number, isRound: boolean, glass: number, stone = FLOODLIT): void {
+    const out = 0.7, frame = 0.6, r = wide / 2, spring = isRound ? high - r : high;
+    for (const side of [-1, 1]) this.block(span(x + side * r, x + side * (r + frame)), [y - 0.3, y + out], [z - 0.4, z + spring], stone);
+    this.block([x - r - frame - 0.3, x + r + frame + 0.3], [y - 0.3, y + out + 0.4], [z - 1, z - 0.2], stone);
+    if (isRound) this.ring(x, y + out, z + spring, r, r + frame, out, stone);
+    else this.block([x - r - frame - 0.2, x + r + frame + 0.2], [y - 0.3, y + out + 0.2], [z + spring, z + spring + frame], stone);
+    if (isRound) {
+      this.arch(x, y + 0.04, z - 0.2, wide, high + 0.2, WINDOW_BAR);
+      this.arch(x, y + 0.08, z, wide - 0.5, high - 0.25, glass);
+    } else {
+      this.face([[x + r, y + 0.04, z - 0.2], [x - r, y + 0.04, z - 0.2], [x - r, y + 0.04, z + high], [x + r, y + 0.04, z + high]], WINDOW_BAR);
+      this.face([[x + r - 0.25, y + 0.08, z], [x - r + 0.25, y + 0.08, z], [x - r + 0.25, y + 0.08, z + high - 0.3], [x + r - 0.25, y + 0.08, z + high - 0.3]], glass);
+    }
+    const bar = 0.13, uprights = wide > 3 ? 2 : 1, rails = high > 7 ? 3 : 1;
+    for (let i = 1; i <= uprights; i++) {
+      const at = x - r + (wide * i) / (uprights + 1), tall = isRound ? spring + Math.sqrt(Math.max(0, r * r - (at - x) ** 2)) - 0.2 : high;
+      this.block([at - bar, at + bar], [y, y + 0.2], [z, z + tall], WINDOW_BAR);
+    }
+    for (let i = 1; i <= rails; i++) {
+      const up = z + (high * i) / (rails + 1), half = up > z + spring ? Math.sqrt(Math.max(0, r * r - (up - z - spring) ** 2)) : r;
+      this.block([x - half, x + half], [y, y + 0.2], [up - bar, up + bar], WINDOW_BAR);
+    }
+  }
+
+  /** Half a ring of stone around a round top, with its front at `y`. */
+  ring(x: number, y: number, z: number, inner: number, outer: number, deep: number, paint = FLOODLIT): void {
+    const parts = 12, point = (i: number, r: number, back: number): Vec3 =>
+      [x + Math.cos((i / parts) * Math.PI) * r, y - back, z + Math.sin((i / parts) * Math.PI) * r];
+    for (let i = 0; i < parts; i++) {
+      this.face([point(i, inner, 0), point(i, outer, 0), point(i + 1, outer, 0), point(i + 1, inner, 0)].reverse(), paint);
+      this.face([point(i, outer, 0), point(i, outer, deep), point(i + 1, outer, deep), point(i + 1, outer, 0)], paint);
+      this.face([point(i, inner, deep), point(i, inner, 0), point(i + 1, inner, 0), point(i + 1, inner, deep)], paint, () => 0.3);
+    }
   }
 
   finish(): MeshData {
@@ -110,9 +150,15 @@ class Faces {
 }
 
 type Span = readonly [number, number];
+const span = (a: number, b: number): Span => [Math.min(a, b), Math.max(a, b)];
+/** Some rooms are darker than others. */
+const glassOf = (number: number) => (Math.abs(Math.sin(number * 12.9898) * 43758.5453) % 1 < 0.35 ? DIM_WINDOW : LIT_WINDOW);
 
-/** Light from below: walls are bright at the foot and fade upwards. */
-const fade = (from: number, to: number) => (z: number) => 1 - 0.85 * Math.min(1, Math.max(0, (z - from) / (to - from)));
+/** Light from below: walls are bright at the foot, fade upwards, and end in the shadow of a ledge. */
+const fade = (from: number, to: number, ledge = to + 99) => (z: number) => {
+  const up = Math.min(1, Math.max(0, (z - from) / (to - from))), under = Math.min(1, Math.max(0, (ledge - z) / 4));
+  return (1 - 0.7 * up) * (0.35 + 0.65 * under);
+};
 
 export function buildOratoryMesh(): MeshData {
   const shape = new Faces();
@@ -124,42 +170,95 @@ export function buildOratoryMesh(): MeshData {
 
 /** The cross-shaped church. The middle of its front is tall, with a porch of four columns under a large round window. */
 function basilica(shape: Faces): void {
-  const wall = fade(0, 40), low = -CRYPT.foot;
-  shape.block([-16.5, 16.5], [-62, 36], [-low, 33], GRANITE, wall);
-  shape.block([-33, 33], [-16.5, 16.5], [-low, 33], GRANITE, wall);
-  shape.block([-29, 29], [-60, 35], [-low, 18], GRANITE, wall);
-  shape.block([-30, 30], [-61, 36], [18, 20], FLOODLIT);
-  const roof = () => {
-    shape.block([-18, 18], [-41, 41.4], [31.6, 33], FLOODLIT);
-    shape.gable([-18, 18], [-41, 41.4], 33, 6.2, GRANITE, BRONZE);
-    shape.gable([-13, 13], [0, 41.6], 33.8, 4.4, DARK_GRANITE, BRONZE);
-  };
-  roof();
-  shape.around(0, 0, TAU / 4, () => shape.gable([-17.5, 17.5], [-34, 34], 33, 6.2, GRANITE, BRONZE));
-  shape.around(0, 0, TAU / 4, () => shape.block([-17.5, 17.5], [-34, 34], [31.6, 33], FLOODLIT));
+  const low = CRYPT.foot, tall = fade(0, 44, 32), wing = fade(0, 40, 18);
+  shape.block([-16.5, 16.5], [-62, 36], [low, 33], GRANITE, tall);
+  shape.block([-33, 33], [-16.5, 16.5], [low, 33], GRANITE, tall);
+  shape.block([-29, 29], [-60, 35], [low, 18], GRANITE, wing);
+  shape.block([-16.5, -11], [36, 40], [-1, 31.6], GRANITE, tall);
+  shape.block([11, 16.5], [36, 40], [-1, 31.6], GRANITE, tall);
+
+  // The foot of the walls has deep level joints, and the corners have larger stones.
+  for (let z = -14; z < -1; z += 2.2) {
+    shape.block([-29.5, 29.5], [-60, 35.5], [z, z + 1.7], GRANITE);
+    shape.block([-33.5, 33.5], [-17, 17], [z, z + 1.7], GRANITE);
+  }
+  for (let i = 0; i < 16; i++) {
+    const z = i * 2 + 0.3, long = i % 2 === 0 ? 2.4 : 1.5;
+    for (const side of [-1, 1]) {
+      if (z < 30) shape.block(span(side * 16.8, side * (16.8 - long)), [38, 40.3], [z, z + 1.6], GRANITE, tall);
+      if (z < 30) shape.block(span(side * 33.3, side * (33.3 - long)), [14, 16.8], [z, z + 1.6], GRANITE, tall);
+      if (z < 16) shape.block(span(side * 29.3, side * (29.3 - long)), [33, 35.3], [z, z + 1.6], GRANITE, wing);
+    }
+  }
+  // Ledges run around the walls. Small blocks carry the upper ones.
+  shape.block([-29.7, 29.7], [-60.7, 35.7], [-0.6, 0.2], FLOODLIT);
+  cornice(shape, 29, 35, 18);
+  shape.block([-28.6, 28.6], [-60, 34.6], [19.6, 21.6], GRANITE);
+  shape.around(0, 0, TAU / 4, () => cornice(shape, 16.5, 33, 31.6));
+  shape.around(0, 0, TAU / 4, () => shape.gable([-18, 18], [-34.4, 34.4], 33.2, 6.2, GRANITE, BRONZE));
+  cornice(shape, 16.5, 40, 31.6);
+  gable(shape, 18, 41.6, 33.2, 6.4);
+
+  // Windows of the wings and of the arms of the cross.
+  for (const side of [-1, 1]) {
+    shape.window(side * 23, 35, 6.6, 2.2, 5, false, glassOf(side));
+    shape.window(side * 23, 35, -9.5, 1.8, 3.4, false, DIM_WINDOW);
+    shape.window(side * 26.2, 16.5, 22.6, 1.8, 6.2, true, glassOf(side + 5));
+  }
 
   // The porch lies back between two piers. Its wall stays dark, so the columns stand out.
-  for (const side of [-1, 1]) {
-    shape.block(side < 0 ? [-16.5, -11] : [11, 16.5], [36, 40], [-1, 31.6], GRANITE, wall);
-    shape.block([side * 23 - 1.4, side * 23 + 1.4], [35, 35.3], [6.4, 12.6], DARK_GRANITE);
-    shape.arch(side * 23, 35.4, 7, 1.7, 5, LIT_WINDOW);
+  shape.block([-11, 11], [36, 36.2], [0, 15], DARK_GRANITE, () => 0.45);
+  for (const [i, x] of [-5.8, 0, 5.8].entries()) {
+    shape.window(x, 36.2, 0.4, 2.4, 6.2, false, i === 1 ? LIT_WINDOW : DIM_WINDOW, DARK_GRANITE);
+    shape.window(x, 36.2, 9.4, 1.8, 3.2, false, DIM_WINDOW, DARK_GRANITE);
   }
-  shape.face([[11, 36.2, 0], [-11, 36.2, 0], [-11, 36.2, 15], [11, 36.2, 15]], DARK_GRANITE);
-  for (const x of [-5.8, 0, 5.8]) {
-    shape.face([[x + 1.2, 36.4, 0], [x - 1.2, 36.4, 0], [x - 1.2, 36.4, 6.6], [x + 1.2, 36.4, 6.6]], LIT_WINDOW);
-    shape.face([[x + 0.8, 36.4, 9.4], [x - 0.8, 36.4, 9.4], [x - 0.8, 36.4, 12.6], [x + 0.8, 36.4, 12.6]], LIT_WINDOW);
+  for (const x of [-10.4, -8, -2.9, 2.9, 8, 10.4]) column(shape, x, Math.abs(x) > 10 ? 38 : 39.2);
+  shape.block([-12, 12], [36, 41], [15, 15.9], GRANITE);
+  shape.block([-11.8, 11.8], [36, 40.7], [15.9, 17.6], GRANITE, () => 0.7);
+  for (let x = -11.6; x < 11.6; x += 1.3) shape.block([x, x + 0.65], [40.5, 41.4], [17, 17.6], GRANITE);
+  shape.block([-12.8, 12.8], [36, 42], [17.6, 18.5], FLOODLIT);
+  shape.block([-11, 11], [36, 39.4], [18.5, 31.6], GRANITE, tall);
+
+  // The round window lies deep in two rings of stone.
+  shape.ring(0, 40.5, 20, 8.3, 9.6, 1.2);
+  shape.ring(0, 40, 20, 7.2, 8.3, 0.8, GRANITE);
+  shape.arch(0, 39.45, 20, 14.6, 7.3, DARK_GRANITE);
+  shape.arch(0, 39.5, 20, 12.6, 6.3, LIT_WINDOW);
+  shape.block([-9.8, 9.8], [39, 40.9], [18.9, 20], FLOODLIT);
+  for (const x of [-2.4, 2.4]) shape.block([x - 0.5, x + 0.5], [39.4, 40.1], [20, 25.7], GRANITE);
+  for (const x of [-4.4, 0, 4.4]) shape.block([x - 0.12, x + 0.12], [39.4, 39.7], [20, 20 + Math.sqrt(39 - x * x)], WINDOW_BAR);
+  for (const up of [2.6]) shape.block([-Math.sqrt(39 - up * up), Math.sqrt(39 - up * up)], [39.4, 39.7], [20 + up - 0.12, 20 + up + 0.12], WINDOW_BAR);
+}
+
+/** A ledge around a block with its front at `front`, on a row of small blocks. */
+function cornice(shape: Faces, half: number, front: number, z: number): void {
+  const back = front === 33 ? -front : front === 40 ? -41 : -60;
+  shape.block([-half - 0.4, half + 0.4], [back, front + 0.4], [z - 1.6, z - 1], FLOODLIT);
+  for (let x = -half; x < half; x += 1.5) shape.block([x, x + 0.75], [front, front + 1.1], [z - 0.7, z], GRANITE);
+  shape.block([-half - 1.2, half + 1.2], [back, front + 1.3], [z, z + 0.8], FLOODLIT);
+  shape.block([-half - 1.6, half + 1.6], [back, front + 1.7], [z + 0.8, z + 1.6], FLOODLIT);
+}
+
+/** The gable of the front: a sunken field between sloping ledges. */
+function gable(shape: Faces, half: number, front: number, base: number, rise: number): void {
+  shape.gable([-half, half], [-41, front - 1.2], base, rise, DARK_GRANITE, BRONZE);
+  const slope = (x: number) => base + rise * (1 - Math.abs(x) / half), parts = 12;
+  for (const side of [-1, 1]) for (let i = 0; i < parts; i++) {
+    const a = side * half * (i / parts), b = side * half * ((i + 1) / parts), [x0, x1] = span(a, b);
+    shape.face([[x1, front, slope(x1) - 1.2], [x0, front, slope(x0) - 1.2], [x0, front, slope(x0) + 0.3], [x1, front, slope(x1) + 0.3]], FLOODLIT);
+    shape.face([[x0, front - 1.4, slope(x0) - 1.2], [x0, front, slope(x0) - 1.2], [x1, front, slope(x1) - 1.2], [x1, front - 1.4, slope(x1) - 1.2]], GRANITE, () => 0.2);
+    shape.face([[x0, front, slope(x0) + 0.3], [x0, -41, slope(x0) + 0.3], [x1, -41, slope(x1) + 0.3], [x1, front, slope(x1) + 0.3]], BRONZE);
+    const middle = (x0 + x1) / 2;
+    shape.block([middle - 0.4, middle + 0.4], [front - 1.3, front - 0.5], [slope(middle) - 2, slope(middle) - 1.2], GRANITE);
   }
-  for (const x of [-8.7, -2.9, 2.9, 8.7]) {
-    shape.block([x - 1.4, x + 1.4], [37.6, 40.4], [0, 1.2], GRANITE);
-    shape.rings(x, 39, 10, [[1.1, 1.2], [1.1, 7], [0.95, 13.2], [1.5, 15]], FLOODLIT, fade(6, 30));
-  }
-  shape.block([-12, 12], [36, 41], [15, 17.6], GRANITE);
-  shape.block([-12.8, 12.8], [36, 41.8], [17.6, 18.5], FLOODLIT);
-  shape.block([-11, 11], [36, 39.4], [18.5, 31.6], GRANITE, wall);
-  shape.arch(0, 39.5, 20, 19, 9.5, FLOODLIT);
-  shape.arch(0, 39.6, 20, 16.4, 8.2, DARK_GRANITE);
-  shape.arch(0, 39.7, 20, 12.6, 6.3, LIT_WINDOW);
-  for (const x of [-2.4, 2.4]) shape.block([x - 0.45, x + 0.45], [39.6, 39.9], [20, 26], DARK_GRANITE);
+}
+
+/** A column on a square foot, with a leafy top that widens in two steps. */
+function column(shape: Faces, x: number, y: number): void {
+  shape.block([x - 1.3, x + 1.3], [y - 1.3, y + 1.3], [0, 0.9], GRANITE);
+  shape.rings(x, y, 14, [[1.25, 0.9], [1.25, 1.5], [1.02, 1.8], [1.02, 6], [0.86, 12.6]], FLOODLIT, fade(6, 34));
+  shape.rings(x, y, 14, [[1.05, 12.6], [1.05, 12.9], [0.9, 13], [1.2, 13.8], [1.05, 13.9], [1.5, 14.6]], FLOODLIT, () => 0.75);
+  shape.block([x - 1.4, x + 1.4], [y - 1.4, y + 1.4], [14.6, 15], GRANITE);
 }
 
 /** The dome with eight sides on its drum, the lantern above it and the four turrets around it. */
@@ -177,7 +276,14 @@ function dome(shape: Faces): void {
   for (let side = 0; side < 8; side++) {
     shape.around(0, 0, side * EIGHTH, () => {
       // Five narrow windows on each side, and a row of small buttresses above them.
-      for (let i = -2; i <= 2; i++) shape.arch(i * 2.7, wall + 0.1, low + 3.6, 1.6, 6.6, LIT_WINDOW);
+      for (let i = -2; i <= 2; i++) {
+        const glass = glassOf(side * 5 + i);
+        shape.arch(i * 2.7, wall + 0.08, low + 3.4, 1.9, 7, WINDOW_BAR);
+        shape.arch(i * 2.7, wall + 0.12, low + 3.6, 1.4, 6.5, glass);
+        shape.ring(i * 2.7, wall + 0.6, low + 9.4, 0.95, 1.35, 0.6);
+        shape.block([i * 2.7 - 0.1, i * 2.7 + 0.1], [wall, wall + 0.25], [low + 3.6, low + 10], WINDOW_BAR);
+        shape.block([i * 2.7 - 0.8, i * 2.7 + 0.8], [wall, wall + 0.25], [low + 6.6, low + 6.85], WINDOW_BAR);
+      }
       for (let i = -3; i <= 2; i++) shape.block([i * 2.7 + 1, i * 2.7 + 1.7], [wall, wall + 0.6], [low + 1.6, high - 4.4], FLOODLIT, fade(low, high));
       for (let i = -5; i <= 4; i++) shape.block([i * 1.6 + 0.4, i * 1.6 + 1.1], [HALF_DRUM, HALF_DRUM + 0.4], [high - 3.8, high - 1.2], DARK_GRANITE);
     });
@@ -202,9 +308,13 @@ function dome(shape: Faces): void {
 
   for (const x of [-1, 1]) for (const y of [-1, 1]) {
     const at = [x * 20, y * 20] as const;
-    shape.rings(...at, 8, [[3.6, 0], [3.6, 33], [4, 33], [4, 34.4], [3.2, 34.4], [3.2, 41]], GRANITE, fade(24, 48));
+    shape.rings(...at, 8, [[3.6, 0], [3.6, 33], [4, 33], [4, 34.4], [3.2, 34.4], [3.2, 41]], GRANITE, fade(20, 52));
+    for (const z of [8, 20]) shape.rings(...at, 8, [[3.6, z], [4, z + 0.3], [4, z + 1], [3.6, z + 1.2]], FLOODLIT);
     shape.rings(...at, 8, [[4.2, 40.6], [4.2, 41.8], [2.4, 46.4], [0, 51.5]], BRONZE);
-    for (let i = 0; i < 8; i++) shape.around(...at, i * EIGHTH, () => shape.arch(0, 3.3, 35.6, 1.1, 4, LIT_WINDOW));
+    for (let i = 0; i < 8; i++) shape.around(...at, i * EIGHTH, () => {
+      shape.arch(0, 3.26, 35.4, 1.5, 4.5, WINDOW_BAR);
+      shape.arch(0, 3.3, 35.6, 1, 4, glassOf(i + x + y * 3));
+    });
   }
 }
 
@@ -212,22 +322,25 @@ function dome(shape: Faces): void {
 function terraces(shape: Faces): void {
   const { roof, foot, front, half } = CRYPT, bow = 18;
   // Steps rise from the terrace to the church, between two low walls.
-  for (let step = 0; step < 12; step++) shape.block([-15, 15], [36, 76 - step * 2.6], [roof, roof + ((step + 1) / 12) * -roof], step % 2 === 0 ? GRANITE : FLOODLIT);
+  for (let step = 0; step < 20; step++) shape.block([-15, 15], [36, 76 - step * 1.56], [roof, roof + ((step + 1) / 20) * -roof], step % 2 === 0 ? FLOODLIT : GRANITE);
   for (const x of [-16.6, 16.6]) for (let i = 0; i < 3; i++) shape.block([x - 1.6, x + 1.6], [36, 76 - i * 11], [roof, roof + 4.4 + i * 5], GRANITE);
-  shape.block([-half, half], [-62, front], [foot, roof - 1.4], GRANITE, fade(foot, 0));
+  shape.block([-half, half], [-62, front], [foot, roof - 1.4], GRANITE, fade(foot, 0, roof - 1.4));
+  for (let z = foot; z < foot + 3; z += 1.1) shape.block([-half, half], [-62, front + 0.5], [z, z + 0.8], GRANITE);
   shape.block([-half - 0.8, half + 0.8], [-62, front + 0.8], [roof - 1.4, roof], FLOODLIT);
   for (const side of [-1, 1]) {
     // The ends of the crypt are round.
-    shape.rings(side * half, front - bow, 20, [[bow, foot], [bow, roof - 2.6]], GRANITE, fade(foot, 0));
+    shape.rings(side * half, front - bow, 20, [[bow, foot], [bow, foot + 6], [bow, roof - 5], [bow, roof - 2.6]], GRANITE, fade(foot, 0, roof - 2));
     shape.rings(side * half, front - bow, 20, [[bow + 0.8, roof - 2.6], [bow + 0.8, roof - 1.4], [0, roof - 1.4]], FLOODLIT);
     shape.block([side * 40 - 5, side * 40 + 5], [front, front + 1.6], [foot, foot + 10], GRANITE, fade(foot, 0));
     shape.block([side * 40 - 5.6, side * 40 + 5.6], [front, front + 2.2], [foot + 10, foot + 11], FLOODLIT);
-    shape.face([[side * 40 + 1.3, front + 1.7, foot], [side * 40 - 1.3, front + 1.7, foot], [side * 40 - 1.3, front + 1.7, foot + 5.4], [side * 40 + 1.3, front + 1.7, foot + 5.4]], LIT_WINDOW);
+    shape.window(side * 40, front + 1.6, foot + 0.6, 2.8, 5.4, false, DIM_WINDOW);
   }
-  for (let i = -2; i <= 2; i++) {
-    shape.arch(i * 11.5, front + 0.1, foot, 6.4, 11.4, DARK_GRANITE);
-    shape.arch(i * 11.5, front + 0.2, foot + (i === 0 ? 0 : 1.6), 4.4, i === 0 ? 10.2 : 8.6, LIT_WINDOW);
-  }
+  for (let i = -2; i <= 2; i++) shape.window(i * 11.5, front + 0.5, foot + (i === 0 ? 0.6 : 2), 4.8, i === 0 ? 10 : 8.6, true, i === 1 ? DIM_WINDOW : LIT_WINDOW);
+  for (let i = -3; i <= 2; i++) shape.block([i * 11.5 + 4.8, i * 11.5 + 6.7], [front, front + 0.7], [foot, roof - 3], GRANITE, fade(foot, 0, roof - 1.4));
+  shape.block([-half, half], [front, front + 0.9], [roof - 3, roof - 2.3], FLOODLIT);
+  // A low wall with openings runs along the edge of the terrace.
+  shape.block([-half, half], [front - 0.4, front + 0.4], [roof + 1.4, roof + 1.9], GRANITE);
+  for (let x = -half; x < half; x += 1.5) shape.block([x, x + (Math.round((x + half) / 1.5) % 6 === 0 ? 1.3 : 0.55)], [front - 0.3, front + 0.3], [roof, roof + 1.5], GRANITE);
   shape.block([-half - bow - 6, half + bow + 6], [-62, STAIRS.from], [-90, foot], DARK_GRANITE, fade(foot - 12, foot));
   // Three lanes of steps, in flights with landings between them, go down to the valley.
   const flights = 7, steps = 9, long = (STAIRS.to - STAIRS.from) / flights, high = (STAIRS.drop + foot) / flights;
