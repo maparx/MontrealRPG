@@ -65,4 +65,6 @@ large map files.
   It gives them 18 m. On photos they look shorter, so ours are 15 m with their base.
 - The order of the parts, the half-round window, the brown roofs beside a green dome and the three lanes of stairs were
   seen on public photos and videos. None of them is copied or kept here. Heights between the known sizes are estimates.
+- The stone is pale granite in large smooth blocks. Its own material, `granite`, has joints that fade out where they would be
+  finer than a pixel, and dirt below ledges.
 - `game/src/models/oratory.ts` uses these metres and shrinks them, because the building stands nearer than the real one.

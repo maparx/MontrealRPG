@@ -32,7 +32,7 @@ void main() {
   vNormal = turn(normal);
   int kind = int(vColour.w + 0.5);
   // Masonry runs on from one piece to the next. Everything else gets its own pattern per copy.
-  bool masonry = kind == M_ASHLAR || kind == M_BRICK || kind == M_STONE;
+  bool masonry = kind == M_ASHLAR || kind == M_GRANITE || kind == M_BRICK || kind == M_STONE;
   vPattern = masonry ? vWorld * UNITS_PER_METRE : point + seed * vec3(3.7, 1.9, 2.3);
   vPatternNormal = masonry ? vNormal : normal;
   if (kind == M_PANE) {

@@ -110,7 +110,8 @@ export function encodePack(pack: ModelPack): Uint8Array {
 
   const meshes: Header["meshes"] = {};
   for (const [name, { fine, rough }] of Object.entries(pack.meshes)) {
-    meshes[name] = { fine: addMesh(fine), rough: addMesh(rough) };
+    const header = addMesh(fine);
+    meshes[name] = { fine: header, rough: rough === fine ? header : addMesh(rough) };
   }
   const header: Header = { palette: pack.palette, meshes, models: pack.models };
   return writeChunkFile(FILE_KIND, header, blocks);

@@ -109,6 +109,23 @@ void ashlar(inout Surface s, vec2 uv, vec4 broad, vec4 fine) {
   s.rough = 0.84;
 }
 
+// Large smooth blocks of a public building, washed by rain. The joints fade out before they are finer than a pixel.
+void granite(inout Surface s, vec2 uv, vec4 broad, vec4 fine) {
+  vec2 at = uv + 400.0;
+  float rowHeight = 4.6, row = floor(at.y / rowHeight), width = 11.0 + hash(vec2(row, 5.0)) * 8.0;
+  float along = at.x + hash(vec2(row, 1.0)) * 19.0, column = floor(along / width);
+  vec2 inside = vec2(along - column * width, at.y - row * rowHeight), change = fwidth(uv);
+  float pixel = max(change.x, change.y), seen = 1.0 - smoothstep(1.4, 3.2, pixel);
+  float edge = min(min(inside.x, width - inside.x), min(inside.y, rowHeight - inside.y));
+  float joint = (1.0 - smoothstep(0.1, max(0.7, pixel), edge)) * seen, each = hash(vec2(column, row + 77.0));
+  float rain = texture(uNoise, vec2(uv.x * 0.021, uv.y * 0.0021)).r, soot = smoothstep(0.42, 0.78, broad.r * 0.5 + rain * 0.5 + 0.45 * (1.0 - vShade));
+  s.height = broad.r * 1.2 + fine.r * 0.6 + (each - 0.5) * 0.3 * seen - joint * 0.45;
+  s.bright = (1.0 + (each - 0.5) * 0.2 + 0.24 * (fine.g - 0.5)) * (1.0 - 0.3 * joint) * (0.66 + 0.68 * rain);
+  s.colour = mix(s.colour, s.colour * vec3(1.05, 1.0, 0.92), step(0.7, each));
+  s.colour = mix(s.colour, s.colour * vec3(0.42, 0.42, 0.4), soot * 0.7);
+  s.rough = 0.82;
+}
+
 void slate(inout Surface s, vec2 uv, vec4 fine) {
   vec2 at = uv + 300.0;
   float row = floor(at.y / 5.0), along = at.x + mod(row, 2.0) * 4.0, column = floor(along / 8.0);
@@ -227,6 +244,7 @@ void main() {
     s.bright = 0.38 + 0.85 * broad.r * (0.55 + 0.9 * fine.g);
     s.rough = 0.86;
   } else if (kind == M_ASHLAR) ashlar(s, uv, broad, fine);
+  else if (kind == M_GRANITE) granite(s, uv, broad, fine);
   else if (kind == M_SLATE) slate(s, uv, fine);
   else if (kind == M_SNOW) {
     s.height = broad.r * 3.0 + fine.r * 0.9 + fine.g * 0.3;
