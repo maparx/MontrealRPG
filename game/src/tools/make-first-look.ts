@@ -68,7 +68,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
   taken.push({ at: [corner[0] + 3.75, corner[1] + 3.1 + DOOR_SIDE / 2], radius: 6.5 });
   // The angel looks at the path.
   add("angel", toMap(ANGEL[0], bend(ANGEL[0]) + ANGEL[1]), -Math.PI / 4 + Math.PI, 2.5);
-  add("oratory", toMap(ORATORY.along, ORATORY.right), -Math.PI / 4, 16);
+  for (const model of ["oratory", "oratory-wood"]) add(model, toMap(ORATORY.along, ORATORY.right), -Math.PI / 4, 16);
   LAMPS.forEach((along, i) => add(isEnvers ? "dead-lamp" : "street-lamp", toMap(along, bend(along) + (i % 2 === 0 ? 2.5 : -2.5)), 0, 1));
   if (isEnvers) ARCHES.forEach((along, i) => add(`root-arch-${i + 1}`, onPath(along), Math.PI * 0.75));
 

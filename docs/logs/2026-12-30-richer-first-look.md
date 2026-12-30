@@ -14,12 +14,14 @@ light and a detailed ground. The cemetery had one pale stone on bare brown soil.
   candles by the door, ivy and two small cedars. A low iron fence surrounds the plot in both worlds.
 - **Oratoire:** `bake-shade.ts` works out the shade under ledges and beside towers before release, because the shadows of the
   engine do not reach that far. Wooded slopes stand on both sides. They are one mesh instead of 2,100 separate parts.
+  The gallery leaves them out, because they would bury what stands beside them.
 - **Light:** the sun of the November evening comes more from the side, so the columns throw shadows.
 
 ## Checked
 
 - By test: shade is darker under a ledge, windows stay bright, and the fence leaves the door free. The path stays clear.
-- By eye: still pictures of both worlds at the mausoleum and at the overlook. Both approved pictures were renewed.
+- By eye: still pictures of both worlds at the mausoleum and at the overlook. Both approved pictures were
+  renewed, and the one of the corner house, which has the angel's stone beside it.
 - At most 308 draw calls at the places looked at. The limit is 500.
 
 ## Remaining

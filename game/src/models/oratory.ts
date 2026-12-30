@@ -1,5 +1,5 @@
 import type { Vec3 } from "../core/matrix.ts";
-import type { MeshData, Model, Part } from "../core/model-pack.ts";
+import type { MeshData, Model, Part, Piece } from "../core/model-pack.ts";
 import { TAU, clamp } from "../core/numbers.ts";
 import { type Random, seededRandom } from "../core/random.ts";
 import { UNITS_PER_METRE as M } from "../core/units.ts";
@@ -412,7 +412,7 @@ function terraces(shape: Faces): void {
   }
 }
 
-/** The meshes with what gives light or is too thin for a face: the lantern, the cross and the lamps. */
+/** The mesh with what gives light or is too thin for a face: the lantern, the cross and the lamps. */
 export function oratory(): Model {
   const small = ORATORY_SCALE * M, at = place;
   const lantern = at(0, 0, (DOME_TOP + LANTERN_TOP) / 2);
@@ -428,7 +428,11 @@ export function oratory(): Model {
   }
   return {
     parts, lights: [{ kind: "sanctuary", at: lantern }],
-    pieces: [ORATORY_MESH, WOOD_MESH].map((mesh) =>
-      ({ mesh, at: [0, 0, 0], turn: 0, scale: 1, wall: [1, 1, 1], paint: [1, 1, 1], seed: 0, lit: false, shadow: true })),
+    pieces: [whole(ORATORY_MESH)],
   };
 }
+
+export const oratoryWood = (): Model => ({ parts: [], pieces: [whole(WOOD_MESH)], lights: [] });
+
+const whole = (mesh: string): Piece =>
+  ({ mesh, at: [0, 0, 0], turn: 0, scale: 1, wall: [1, 1, 1], paint: [1, 1, 1], seed: 0, lit: false, shadow: true });

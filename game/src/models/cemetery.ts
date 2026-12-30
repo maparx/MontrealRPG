@@ -5,7 +5,7 @@ import { TAU } from "../core/numbers.ts";
 import { type Random, pick, seededRandom } from "../core/random.ts";
 import { UNITS_PER_METRE as M } from "../core/units.ts";
 import { VAULT } from "./cemetery-pieces.ts";
-import { oratory } from "./oratory.ts";
+import { oratory, oratoryWood } from "./oratory.ts";
 import { ball, blade, box, rod, rods } from "./parts.ts";
 
 // Plain shapes for the first look of L'Envers. They have the size and place of the real things, so that light, fog and
@@ -22,7 +22,7 @@ const BREACH = material("glow", "#b9cdf0", { glow: 1.1 });
 const MAUSOLEUM = [6, 5] as const;
 
 export function buildCemetery(): Record<string, Model> {
-  const models: Record<string, Model> = { mausoleum: mausoleum(), angel: angel(), oratory: oratory(), "vault-roots": vaultRoots(), "vault-garden": vaultGarden(), "grave-fence": { ...carved("grave-fence"), solids: [[8, 0, 7], [23, 0, 7], [38, 0, 7]] } };
+  const models: Record<string, Model> = { mausoleum: mausoleum(), angel: angel(), oratory: oratory(), "oratory-wood": oratoryWood(), "vault-roots": vaultRoots(), "vault-garden": vaultGarden(), "grave-fence": { ...carved("grave-fence"), solids: [[8, 0, 7], [23, 0, 7], [38, 0, 7]] } };
   for (let i = 1; i <= 6; i++) models[`headstone-${i}`] = plain(headstone(i));
   for (let i = 1; i <= 3; i++) models[`root-arch-${i}`] = rootArch(i);
   return models;
