@@ -1,7 +1,7 @@
 # Simple versions of distant things
 
 - **Date:** 2026-12-30
-- **Plan or task:** The third engine step for places where the camera lowers to the horizon
+- **Plan or task:** [L'Envers](../plans/lenvers.md), phase 1, the engine for a low camera
 
 ## Changed
 
