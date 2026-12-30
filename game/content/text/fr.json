@@ -24,6 +24,8 @@
   "drawTime": "Temps pour dessiner une image",
   "drawCalls": "Appels de dessin",
   "graphicsCard": "Carte graphique",
+  "browser": "Navigateur",
+  "version": "Version",
   "copyResults": "Copier les résultats",
   "copied": "Copié",
   "gallery": "Galerie de modèles",

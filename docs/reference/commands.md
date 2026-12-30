@@ -45,6 +45,8 @@ GitHub runs every check on each pull request and keeps the build for 14 days.
 
 The game is published at <https://maparx.github.io/MontrealRPG/>. After each merge to `main`, GitHub runs the checks
 again and publishes the build they tested. If a check fails, the previous version stays online.
+Merges wait for each other, so an older version never replaces a newer one. When several wait, only the newest is published.
+The speed test shows which commit it was built from.
 
 This needs one repository setting: Settings, Pages, Source, "GitHub Actions". If the publish job failed because the
 setting was off, turn it on and run the failed job again.

@@ -5,16 +5,19 @@ import { skipDrawing } from "./skip-drawing.ts";
 /** Letters look different on every computer, so they stay out of the approved pictures. */
 const hideControls = (page: Page) => page.addStyleTag({ content: "#controls { display: none }" });
 
-test("the speed test measures both qualities, in all three scenes", async ({ page }) => {
+test("the speed test measures both qualities, in all four scenes, and names its version", async ({ page }) => {
   test.setTimeout(240_000); // draws in software, and each scene paints its ground first
   await page.goto("/speed-test.html?quick");
+  await expect(page.getByRole("status")).toHaveText(/^Version: \w+$/);
   await page.getByRole("button", { name: "Start the test" }).click();
   await expect(page.getByRole("status")).toHaveText("Finished", { timeout: 220_000 });
-  await expect(page.getByRole("heading", { name: "Phone quality, quiet street, 1600 × 900" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Phone quality, fight, 1280 × 720" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Computer quality, fight, 1920 × 1080" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Phone quality, large map, 1600 × 900" })).toBeVisible();
+  for (const name of [
+    "Phone quality, cemetery path, 1280 × 720", "Phone quality, fight, 1280 × 720",
+    "Phone quality, large map, 1600 × 900", "Computer quality, quiet street, 1920 × 1080",
+  ]) await expect(page.getByRole("heading", { name })).toBeVisible();
   await expect(page.getByText(/^Graphics card: ./)).toBeVisible();
+  await expect(page.getByText(/^Browser: .*Chrome/)).toBeVisible();
+  await expect(page.getByText(/^Version: \w+$/)).toBeVisible();
   await page.screenshot({ path: "test-results/speed-test.png", fullPage: true });
 });
 

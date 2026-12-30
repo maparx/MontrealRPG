@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# Merges are checked and published one after another, so an older version never replaces a newer one on the website.
+# When several wait, only the newest runs. Pull requests do not wait.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'main' || github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   project:
     runs-on: ubuntu-latest
@@ -37,8 +43,12 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+        env:
+          VITE_VERSION: ${{ github.sha }}
+      # The system libraries come with the runner. Installing them again once stalled for 15 minutes.
       - name: Install the test browser
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: npx playwright install chromium
       - name: Test the build in a browser
         run: npm run test:browser
       - name: Keep the build and its pictures
@@ -68,9 +78,6 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     steps:
       - name: Publish the game
         id: deployment
