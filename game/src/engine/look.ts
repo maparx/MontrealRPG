@@ -36,6 +36,8 @@ export interface LampKind {
   readonly flicker: number;
   /** Radius of the visible glow in metres. 0 shows none. */
   readonly halo: number;
+  /** Lights things without showing where the light comes from. */
+  readonly hidden?: boolean;
   /** Height of open flames in metres, with sparks and smoke above them. 0 shows none. */
   readonly flames: number;
   readonly castsShadow: boolean;

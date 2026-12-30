@@ -7,6 +7,7 @@ import { BUILDING_PIECES } from "../src/models/building-pieces.ts";
 import { type HouseRecipe, buildHouse, roofName } from "../src/models/house.ts";
 import { PALETTE } from "../src/models/palette.ts";
 import { sculptPiece } from "../src/models/piece.ts";
+import { CEMETERY_PIECES, VAULT } from "../src/models/cemetery-pieces.ts";
 import { ORATORY_MESH, ORATORY_SCALE, buildOratoryMesh } from "../src/models/oratory.ts";
 import { buildProps } from "../src/models/props.ts";
 import { Shape } from "../src/models/sculpt.ts";
@@ -54,7 +55,7 @@ test("sculpting a piece twice gives the same mesh", () => {
 });
 
 test("every model only uses meshes that exist, and the street corner only uses models that exist", () => {
-  const meshes = new Set([...Object.keys(BUILDING_PIECES), ...Object.keys(STREET_PIECES)]);
+  const meshes = new Set([...Object.keys(BUILDING_PIECES), ...Object.keys(STREET_PIECES), ...Object.keys(CEMETERY_PIECES)]);
   const models = buildProps();
   for (const [name, recipe] of Object.entries(recipes)) {
     models[name] = buildHouse(name, recipe).model;
@@ -97,4 +98,13 @@ test("the Oratoire keeps the proportions of the real one", () => {
   expect(widest).toBeLessThan(44);
   expect(positions.length / 3).toBeLessThan(65_536);
   expect(Math.max(...indices)).toBeLessThan(positions.length / 3);
+});
+
+test("the roots in L'Envers leave the door and the carving of the vault free", () => {
+  const { "vault-roots": roots } = buildProps("autumn"), middle = VAULT.wide / 2;
+  for (const { shape, numbers } of roots!.parts) {
+    if (shape === "box") continue; // the light behind the bars
+    const [x, y] = numbers as [number, number];
+    if (y > VAULT.porch) expect(Math.abs(x - middle)).toBeGreaterThan(60);
+  }
 });

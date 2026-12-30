@@ -6,7 +6,7 @@ import type { Vec3 } from "./matrix.ts";
  */
 export const MATERIAL_KINDS = [
   "rope", "leather", "wood", "iron", "ice", "stone", "ashlar", "slate", "snow", "glow", "bark", "brass", "brick", "flat",
-  "pane", "copper", "granite", "glass",
+  "pane", "copper", "granite", "limestone", "glass",
 ] as const;
 export type MaterialKind = (typeof MATERIAL_KINDS)[number];
 

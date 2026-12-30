@@ -54,7 +54,7 @@ vec3 lightPoint(vec3 point, vec3 toEye) {
     if (snow) angle = angle * 0.85 + 0.15;
     if (angle <= 0.0) continue;
     float fade = 1.0 - squared * squared / (reach * reach * reach * reach);
-    vec4 light = texelFetch(uLamps, ivec2(lamp, L_COLOUR), 0); // colour, then 1 for a lamp that casts shadows
+    vec4 light = texelFetch(uLamps, ivec2(lamp, L_COLOUR), 0); // colour, then 1 for a lamp that casts shadows and -1 for a hidden one
     float strength = fade * fade / (squared + 1.406);
     if (light.w > 0.5) strength *= lampShadow(point, toLamp, min(size, 6.25), normal);
     result += (matt * angle + highlight(normal, toEye, toLamp, max(rough, 0.14), shine) * 1.2) * light.rgb *
@@ -98,7 +98,8 @@ void main() {
     float closest = sqrt(max(dot(fromLamp, fromLamp) - along * along, 0.019));
     float amount = (atan((distance(point, uEye) + along) / closest) - atan(along / closest)) / closest;
     amount *= smoothstep(reach, reach * 0.15, closest);
-    colour += texelFetch(uLamps, ivec2(lamp, L_COLOUR), 0).rgb * max(amount, 0.0) * uFog.z * 0.016;
+    vec4 light = texelFetch(uLamps, ivec2(lamp, L_COLOUR), 0);
+    if (light.w > -0.5) colour += light.rgb * max(amount, 0.0) * uFog.z * 0.016;
   }
   result = vec4(max(colour, 0.0), 1.0);
 }

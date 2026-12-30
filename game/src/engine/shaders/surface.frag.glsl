@@ -126,6 +126,17 @@ void granite(inout Surface s, vec2 uv, vec4 broad, vec4 fine) {
   s.rough = 0.82;
 }
 
+// Smooth carved stone. Dirt gathers in what is carved deep, rain leaves streaks, and moss grows near the ground.
+void limestone(inout Surface s, vec2 uv, vec3 normal, vec4 broad, vec4 fine) {
+  float rain = texture(uNoise, vec2(uv.x * 0.03, uv.y * 0.004)).r, deep = 1.0 - vShade;
+  s.height = broad.r * 0.9 + fine.r * 0.5 - smoothstep(0.88, 0.99, broad.b) * 1.2;
+  s.bright = 0.84 + 0.3 * (broad.r - 0.5) + 0.16 * (fine.g - 0.5);
+  s.bright *= mix(1.0, 0.66 + 0.6 * rain, 1.0 - abs(normal.z)) * (1.0 - 0.62 * smoothstep(0.12, 0.6, deep));
+  float moss = smoothstep(0.5, 0.72, broad.g * 0.6 + fine.g * 0.2 + 0.35 * (1.0 - smoothstep(0.0, 1.1, vAboveLand)) + 0.15 * deep);
+  s.colour = mix(s.colour, vec3(0.05, 0.062, 0.026), moss * 0.55);
+  s.rough = 0.84;
+}
+
 void slate(inout Surface s, vec2 uv, vec4 fine) {
   vec2 at = uv + 300.0;
   float row = floor(at.y / 5.0), along = at.x + mod(row, 2.0) * 4.0, column = floor(along / 8.0);
@@ -245,6 +256,7 @@ void main() {
     s.rough = 0.86;
   } else if (kind == M_ASHLAR) ashlar(s, uv, broad, fine);
   else if (kind == M_GRANITE) granite(s, uv, broad, fine);
+  else if (kind == M_LIMESTONE) limestone(s, uv, patternNormal, broad, fine);
   else if (kind == M_SLATE) slate(s, uv, fine);
   else if (kind == M_SNOW) {
     s.height = broad.r * 3.0 + fine.r * 0.9 + fine.g * 0.3;

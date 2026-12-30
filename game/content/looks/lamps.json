@@ -27,6 +27,16 @@
     "sound": "fire",
     "castsShadow": true
   },
+  "breach": {
+    "colour": [0.66, 0.78, 1.0],
+    "strength": 8,
+    "reach": 10,
+    "flicker": 0.15,
+    "halo": 0,
+    "flames": 0,
+    "castsShadow": false,
+    "hidden": true
+  },
   "sanctuary": {
     "colour": [0.62, 0.74, 1.0],
     "strength": 60,

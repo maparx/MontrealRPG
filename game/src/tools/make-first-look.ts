@@ -59,6 +59,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
 
   const corner = toMap(MAUSOLEUM[0]!, MAUSOLEUM[1]!).map((value) => Math.round(value / CELL) * CELL) as [number, number];
   add("mausoleum", corner);
+  if (isEnvers) add("vault-roots", corner);
   taken.push({ at: [corner[0] + 3.75, corner[1] + 3.1 + DOOR_SIDE / 2], radius: 6.5 });
   // The angel looks at the path.
   add("angel", toMap(ANGEL[0], bend(ANGEL[0]) + ANGEL[1]), -Math.PI / 4 + Math.PI, 2.5);
@@ -87,6 +88,8 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
 
   const rows = Array.from({ length: SIZE }, (_, fromTop) => Array.from({ length: SIZE }, (_, x) => {
     const [along, right] = fromMap((x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL);
+    const [mapX, mapY] = [(x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL];
+    if (Math.abs(mapX - corner[0] - 3.75) < 1.4 && mapY > corner[1] && mapY < corner[1] + 9.4) return "f"; // a paved way to the vault
     if (along > HILL[0]! - 6) return "h";
     return along > -25 && along < PATH_LENGTH + 2 && awayFromPath(along, right) < HALF_PATH ? "f" : "s";
   }).join(""));
