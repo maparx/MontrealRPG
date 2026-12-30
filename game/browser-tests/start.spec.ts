@@ -143,14 +143,27 @@ for (const [name, metres] of [["test-area", 40], ["plateau-block", 15], ["platea
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
+  // An answer from a busy graphics card takes several frames, so the game asks its questions before it starts.
+  await page.addInitScript(() => {
+    const card = WebGL2RenderingContext.prototype, asked: string[] = Object.assign(window, { asked: [] }).asked;
+    for (const question of ["getParameter", "checkFramebufferStatus", "getError", "finish"] as const) {
+      const ask = card[question] as (...given: unknown[]) => unknown;
+      Object.assign(card, { [question](this: WebGL2RenderingContext, ...given: unknown[]) {
+        asked.push(question);
+        return ask.apply(this, given);
+      } });
+    }
+  });
+  const questions = () => page.evaluate(() => (window as unknown as { asked: string[] }).asked);
   await page.goto(`/?place=${name}&peaceful`);
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-hero", /,/, { timeout: 60_000 });
   const place = async () => Number((await view.getAttribute("data-hero"))!.split(",")[0]);
-  const start = await place();
+  const start = await place(), before = await questions();
   await page.keyboard.down("s");
   await page.keyboard.down("a");
   await expect.poll(place, { timeout: 90_000 }).toBeGreaterThan(start + metres);
+  expect((await questions()).slice(before.length)).toEqual([]);
   expect(errors).toEqual([]);
 });
 

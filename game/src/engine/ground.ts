@@ -173,7 +173,7 @@ export class Ground {
     const target = oldTarget ?? new Target(gl, [
       createTexture(gl, size, size, "colour", { mipmaps: true }),
       createTexture(gl, size, size, "colour", { mipmaps: true }),
-    ]);
+    ], undefined, this.tiles.size > 0);
     const squares = TILE * 2 ** level, margin = (squares * MARGIN) / (size - 2 * MARGIN);
     target.bind();
     this.paintArea([x * squares - margin, y * squares - margin, squares + 2 * margin, squares + 2 * margin]);

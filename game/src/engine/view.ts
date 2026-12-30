@@ -86,17 +86,31 @@ export function pointOnGround(
 }
 
 /** The box around all points in the picture that lie between two heights and at most `reach` ahead. All in metres. */
-export function groundInView(
-  view: View, lowest = 0, highest = 0, reach = FARTHEST,
-): { low: readonly [number, number]; high: readonly [number, number] } {
-  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].flatMap(([sx, sy]) => {
-    const line = subtract(project(view.inverse, [sx!, sy!, 0.5]), view.eye);
-    const most = reach / dot(line, view.ahead); // where a line of sight above the horizon ends
-    return [lowest, highest].map((height) => {
-      const share = (height - view.eye[2]) / line[2];
-      return add(view.eye, line, share >= 0 && share < most ? share : most);
-    });
+export function groundInView(view: View, lowest = 0, highest = 0, reach = FARTHEST): Box {
+  return createGroundSearch(view, reach)(lowest, highest);
+}
+
+interface Box {
+  readonly low: readonly [number, number];
+  readonly high: readonly [number, number];
+}
+
+/** The same for many heights in one view. */
+export function createGroundSearch(view: View, reach: number): (lowest: number, highest: number) => Box {
+  const { eye } = view, lines = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => {
+    const line = subtract(project(view.inverse, [sx!, sy!, 0.5]), eye);
+    return { line, most: reach / dot(line, view.ahead) }; // where a line of sight above the horizon ends
   });
-  const xs = corners.map((corner) => corner[0]), ys = corners.map((corner) => corner[1]);
-  return { low: [Math.min(...xs), Math.min(...ys)], high: [Math.max(...xs), Math.max(...ys)] };
+  return (lowest, highest) => {
+    const low: [number, number] = [Infinity, Infinity], high: [number, number] = [-Infinity, -Infinity];
+    for (const { line, most } of lines) for (const height of [lowest, highest]) {
+      const share = (height - eye[2]) / line[2], length = share >= 0 && share < most ? share : most;
+      for (const axis of [0, 1] as const) {
+        const value = eye[axis] + line[axis] * length;
+        low[axis] = Math.min(low[axis], value);
+        high[axis] = Math.max(high[axis], value);
+      }
+    }
+    return { low, high };
+  };
 }

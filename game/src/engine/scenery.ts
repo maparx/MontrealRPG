@@ -48,8 +48,8 @@ export class Scenery {
     this.kinds = kinds;
     this.heights = heights;
     this.terrain = terrain;
-    this.parts = new PartField(gl);
-    this.glass = new PartField(gl);
+    this.parts = new PartField(gl, (part) => !isGlass(part));
+    this.glass = new PartField(gl, isGlass);
     this.pieces = new PieceField(gl, pack);
     this.change(placements);
   }
@@ -58,6 +58,9 @@ export class Scenery {
   change(placements: readonly Placement[]): void {
     for (const { square } of [...this.loaded.values()]) this.unload(square);
     this.squares = divideIntoSquares(placements);
+    for (const name of new Set(placements.map(({ model }) => model))) for (const field of [this.parts, this.glass]) {
+      field.prepare(this.find(name));
+    }
     let lamps = 0;
     this.lampsBefore = Uint32Array.from(placements, ({ model }) => {
       const before = lamps;
@@ -123,8 +126,8 @@ export class Scenery {
       const height = landAt(this.terrain, x, y) + rest;
       return { model: this.find(placement.model), at: [x, y, height] as Vec3, turn: placement.turn, placement };
     });
-    this.parts.add(square.key, placed, (part) => !isGlass(part));
-    this.glass.add(square.key, placed, isGlass);
+    this.parts.add(square.key, placed);
+    this.glass.add(square.key, placed);
     this.pieces.add(square.key, placed);
     this.loaded.set(square.key, { square, isExact, lamps: placed.flatMap(({ at, placement }) => this.findLamps(placement, at)) });
   }

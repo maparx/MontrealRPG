@@ -152,6 +152,9 @@ everywhere, but no ground is missing. A tile is painted once, which takes long. 
 paints one tile per frame, also for ground that may soon come into view. Until then a larger tile stands in. `src/engine/ground-heights.ts` paints
 smaller pictures for the heights, and the graphics card sends them back a few frames later, so the game does not wait.
 
+Every question to the graphics card, such as `getParameter` or `checkFramebufferStatus`, waits until the card has caught up.
+On a busy card that takes several frames, so the engine asks all of them before the first picture. A browser test watches this.
+
 ## Pages for making the game
 
 - `gallery.html` shows every model and figure in the light of the game. `gallery.html#tree` opens one of them, and new
@@ -170,7 +173,7 @@ All are published with the game.
 
 ## Measured speed
 
-Results of `speed-test.html` for the quiet street. The numbers below are from before the engine looked for the depth first.
+Results of `speed-test.html` for the quiet street. Up to 29 December, the engine did not yet look for the depth first.
 
 | Date | Graphics | Quality | Frames per second | Slowest 1% | One frame |
 | --- | --- | --- | --- | --- | --- |
@@ -178,6 +181,18 @@ Results of `speed-test.html` for the quiet street. The numbers below are from be
 | 2026-12-25 | Phone, Mali-G715 | Computer, 1920 x 1080 | 33 (no target on a phone) | 100.9 ms | 34.5 ms |
 | 2026-12-29 | Laptop, Intel | Phone, 1600 x 900 | 17 (target 30) | 122.3 ms | 64.0 ms |
 | 2026-12-29 | Laptop, Intel | Computer, 1920 x 1080 | 11 (target 60) | 183.8 ms | 100.0 ms |
+| 2026-12-30 | Laptop, Intel UHD 617, Chrome | Phone, 1280 x 720 | 33 (target 30) | 34.2 ms | 38.7 ms |
+| 2026-12-30 | Laptop, Intel UHD 617, Chrome | Phone, 1600 x 900 | 21 (target 30) | 50.9 ms | 53.5 ms |
+| 2026-12-30 | Laptop, Intel UHD 617, Chrome | Computer, 1920 x 1080 | 12 (target 60) | 100.7 ms | 89.7 ms |
+
+On 30 December, the other scenes at 1280 x 720 on that laptop, with version 220818b:
+
+| Scene | Frames per second | Slowest 1% | Slowest 1%, processor only | One frame |
+| --- | --- | --- | --- | --- |
+| Cemetery path | 39 | 149.4 ms | 73.5 ms | 34.2 ms |
+| Fight | 31 | 34.3 ms | 9.9 ms | 40.8 ms |
+| Large map | 60 | 17.5 ms | 7.6 ms | 26.8 ms |
+
 
 On the phone at phone quality, 10 ms of the 33 ms for each frame remain for a fight. The slowest frames miss the target.
 
