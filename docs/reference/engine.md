@@ -111,7 +111,9 @@ Shaders that can skip pixels are slower on many graphics cards, so the engine us
 Everything that stands on a map is divided into squares of 15 m. `src/engine/squares.ts` plans which squares the camera
 needs now, and which it may need soon. `src/engine/scenery.ts` loads at most one of the later ones per frame, and removes
 squares far away. When the camera looks along the ground, it also loads squares in the distance, up to `sight` in
-`look.ts` or the haze. Shadows of the sun then reach farther ahead. Add `?low` to the address to look at a place this way. The list of things and the ground itself stay in memory for the whole map, because they are small: the
+`look.ts` or the haze. Shadows of the sun then reach farther ahead.
+Farther than 55 m from the camera, pieces use the rough version that also casts their shadow, and `src/engine/distant.ts`
+leaves out small parts and joins leaves into fewer, larger ones. Add `?low` to the address to look at a place this way. The list of things and the ground itself stay in memory for the whole map, because they are small: the
 test area of 500 by 500 metres takes 0.04 MB to download.
 
 `src/tools/make-test-area.ts` lays out that test area. Add `?place=test-area` to the address to walk in it.

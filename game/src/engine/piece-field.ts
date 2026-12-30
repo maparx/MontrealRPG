@@ -2,6 +2,7 @@ import { MATERIAL_KINDS } from "../core/materials.ts";
 import type { Mat4, Vec3 } from "../core/matrix.ts";
 import type { MeshData, ModelPack } from "../core/model-pack.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
+import { isDistant } from "./distant.ts";
 import { type Program, createBuffer } from "./gl.ts";
 import type { Standing } from "./part-field.ts";
 import { PIECE_SHAPE } from "./shaders.ts";
@@ -79,10 +80,10 @@ export class PieceField {
     for (const { copies } of this.meshes.values()) copies.delete(name);
   }
 
-  /** Returns the number of draw calls. */
-  draw(program: Program, matrix: Mat4, forShadows: boolean): number {
+  /** Pieces far from the eye are drawn in their rough version. Returns the number of draw calls. */
+  draw(program: Program, matrix: Mat4, eye: Vec3, forShadows: boolean): number {
     const { gl } = this;
-    if (matrix !== this.listed.matrix) this.listed = { matrix, runs: this.list(matrix, forShadows) };
+    if (matrix !== this.listed.matrix) this.listed = { matrix, runs: this.list(matrix, eye, forShadows) };
     const { runs } = this.listed;
     program.set("uShape", PIECE_SHAPE);
     program.set("uPaletteColour", this.palette.colour).set("uPaletteSurface", this.palette.surface);
@@ -100,17 +101,19 @@ export class PieceField {
   }
 
   /** Sends all copies in view to the graphics card, one mesh after the other. */
-  private list(matrix: Mat4, forShadows: boolean): Run[] {
+  private list(matrix: Mat4, eye: Vec3, forShadows: boolean): Run[] {
     const { gl } = this, isSeen = createViewTest(matrix), runs: Run[] = [];
     const numbers: number[] = [];
     for (const { fine, rough, copies } of this.meshes.values()) {
-      const first = numbers.length;
+      const near: number[] = [], distant: number[] = [];
       for (const group of copies.values()) for (const copy of group) {
         if (forShadows && !copy.shadow) continue;
-        if (isSeen(copy.centre, copy.radius)) numbers.push(...copy.numbers);
+        if (isSeen(copy.centre, copy.radius)) (forShadows || isDistant(eye, copy.centre) ? distant : near).push(...copy.numbers);
       }
-      const count = (numbers.length - first) / FLOATS;
-      if (count > 0) runs.push({ mesh: forShadows ? rough : fine, first, count });
+      for (const [mesh, list] of [[fine, near], [rough, distant]] as const) {
+        if (list.length > 0) runs.push({ mesh, first: numbers.length, count: list.length / FLOATS });
+        numbers.push(...list);
+      }
     }
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);

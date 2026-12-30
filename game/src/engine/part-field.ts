@@ -3,6 +3,7 @@ import type { Mat4, Vec3 } from "../core/matrix.ts";
 import { type Model, PART_SHAPES, type Part, type PartShape } from "../core/model-pack.ts";
 import { TAU } from "../core/numbers.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
+import { type NumberedPart, isDistant, simplifyParts } from "./distant.ts";
 import { type Program, createBuffer } from "./gl.ts";
 import { createViewTest } from "./view.ts";
 
@@ -33,28 +34,34 @@ interface Group {
   readonly centre: Vec3;
   readonly radius: number;
   readonly batches: readonly Batch[];
+  /** What is drawn instead when the group is far from the camera. */
+  readonly distant: readonly Batch[];
 }
 
 /** Every loose part near the camera: rods, balls, boxes, rocks and blades of grass. They never move after loading. */
 export class PartField {
   private readonly gl: WebGL2RenderingContext;
   private readonly meshes: readonly ShapeMesh[];
+  private readonly roughMeshes: readonly ShapeMesh[];
+  /** Fewer and simpler parts for the distance, for each model that was used. */
+  private readonly simplified = new Map<Model, readonly NumberedPart[]>();
   private readonly groups = new Map<string, readonly Group[]>();
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
-    this.meshes = PART_SHAPES.map((shape) => createShape(gl, shape));
+    this.meshes = PART_SHAPES.map((shape) => createShape(gl, shape, false));
+    this.roughMeshes = PART_SHAPES.map((shape) => createShape(gl, shape, true));
   }
 
   /** Loads things under a name that removes them again. Metres and radians. */
   add(name: string, things: readonly Standing[], wanted: (part: Part) => boolean): void {
-    const blocks = new Map<string, number[][]>();
+    const blocks = new Map<string, { readonly near: number[][]; readonly distant: number[][] }>();
     for (const { model, at, turn } of things) {
       const key = `${Math.floor(at[0] / BLOCK)},${Math.floor(at[1] / BLOCK)}`;
-      let lists = blocks.get(key);
-      if (!lists) blocks.set(key, (lists = PART_SHAPES.map(() => [])));
+      let block = blocks.get(key);
+      if (!block) blocks.set(key, (block = { near: PART_SHAPES.map(() => []), distant: PART_SHAPES.map(() => []) }));
       const move = at.map((value) => value * UNITS_PER_METRE) as unknown as Vec3;
-      model.parts.forEach((part, i) => {
+      const addTo = (lists: number[][]) => ([part, i]: NumberedPart) => {
         if (!wanted(part)) return;
         const { material } = part;
         const seed = part.seed ?? (i * 7.31 + ((move[0] * 0.13 + move[1] * 0.37) % 53)) % 97;
@@ -62,57 +69,62 @@ export class PartField {
           ...placeNumbers(part, move, turn),
           ...material.colour, MATERIAL_KINDS.indexOf(material.kind), material.glow, material.snow, Math.abs(seed), 0,
         );
-      });
+      };
+      model.parts.forEach((part, i) => addTo(block.near)([part, i]));
+      let simple = this.simplified.get(model);
+      if (!simple) this.simplified.set(model, (simple = simplifyParts(model.parts)));
+      simple.forEach(addTo(block.distant));
     }
-    this.groups.set(name, [...blocks.values()].map((lists) => this.createGroup(lists)));
+    this.groups.set(name, [...blocks.values()].map(({ near, distant }) => this.createGroup(near, distant)));
   }
 
   remove(name: string): void {
-    for (const { batches } of this.groups.get(name) ?? []) for (const { layout, numbers } of batches) {
+    for (const { batches, distant } of this.groups.get(name) ?? []) for (const { layout, numbers } of [...batches, ...distant]) {
       this.gl.deleteVertexArray(layout);
       this.gl.deleteBuffer(numbers);
     }
     this.groups.delete(name);
   }
 
-  private createGroup(lists: readonly (readonly number[])[]): Group {
-    const batches: Batch[] = [];
+  private createGroup(lists: readonly (readonly number[])[], distant: readonly (readonly number[])[]): Group {
     const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
-    lists.forEach((numbers, shape) => {
-      if (numbers.length === 0) return;
+    for (const numbers of lists) {
       for (let i = 0; i < numbers.length; i += FLOATS) for (let axis = 0; axis < 3; axis++) {
         const value = numbers[i + axis]! / UNITS_PER_METRE;
         low[axis] = Math.min(low[axis]!, value);
         high[axis] = Math.max(high[axis]!, value);
       }
-      batches.push({ shape, ...this.createLayout(shape, numbers), count: numbers.length / FLOATS });
-    });
+    }
+    const createBatches = (all: readonly (readonly number[])[], meshes: readonly ShapeMesh[]) => all.flatMap((numbers, shape) =>
+      (numbers.length === 0 ? [] : [{ shape, ...this.createLayout(meshes[shape]!, numbers), count: numbers.length / FLOATS }]));
     const centre = low.map((value, axis) => (value + high[axis]!) / 2) as unknown as Vec3;
     const size = Math.hypot(...low.map((value, axis) => high[axis]! - value));
     // Allow for parts that reach past their first point, such as the walls of a house.
-    return { centre, radius: size / 2 + 8, batches };
+    return {
+      centre, radius: size / 2 + 8, batches: createBatches(lists, this.meshes), distant: createBatches(distant, this.roughMeshes),
+    };
   }
 
-  /** Returns the number of draw calls. */
-  draw(program: Program, matrix: Mat4): number {
+  /** Things far from the eye are drawn in a simpler version, or not at all. Returns the number of draw calls. */
+  draw(program: Program, matrix: Mat4, eye: Vec3, withDistant = true): number {
     const { gl } = this, isSeen = createViewTest(matrix);
-    const visible = [...this.groups.values()].flat().filter(({ centre, radius }) => isSeen(centre, radius));
+    const visible = [...this.groups.values()].flat().filter(({ centre, radius }) => isSeen(centre, radius) && (withDistant || !isDistant(eye, centre)))
+      .map(({ centre, batches, distant }) => (isDistant(eye, centre) ? { meshes: this.roughMeshes, batches: distant } : { meshes: this.meshes, batches }));
     let calls = 0;
-    this.meshes.forEach((mesh, shape) => {
+    PART_SHAPES.forEach((_, shape) => {
       program.set("uShape", shape);
-      for (const { batches } of visible) for (const batch of batches) {
+      for (const { meshes, batches } of visible) for (const batch of batches) {
         if (batch.shape !== shape) continue;
         gl.bindVertexArray(batch.layout);
-        gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0, batch.count);
+        gl.drawElementsInstanced(gl.TRIANGLES, meshes[shape]!.count, gl.UNSIGNED_SHORT, 0, batch.count);
         calls++;
       }
     });
     return calls;
   }
 
-  private createLayout(shape: number, numbers: readonly number[]) {
+  private createLayout(mesh: ShapeMesh, numbers: readonly number[]) {
     const { gl } = this;
-    const mesh = this.meshes[shape]!;
     const layout = gl.createVertexArray();
     gl.bindVertexArray(layout);
     const buffer = createBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(numbers));
@@ -153,7 +165,7 @@ function placeNumbers({ shape, numbers }: Part, move: Vec3, turn: number): numbe
 }
 
 /** Each point has a position and three extra numbers: a normal, or which end of a rod it belongs to. */
-function createShape(gl: WebGL2RenderingContext, shape: PartShape): ShapeMesh {
+function createShape(gl: WebGL2RenderingContext, shape: PartShape, isRough: boolean): ShapeMesh {
   const points: number[] = [], indices: number[] = [];
   const grid = (columns: number, rows: number, at: (u: number, v: number) => readonly number[]) => {
     const first = points.length / 6;
@@ -164,12 +176,12 @@ function createShape(gl: WebGL2RenderingContext, shape: PartShape): ShapeMesh {
       indices.push(a, a + 1, b, a + 1, b + 1, b);
     }
   };
-  const sides = 12;
+  const sides = isRough ? 5 : 12;
   switch (shape) {
     case "rod": {
-      const rings = [[-1, 0], [-0.55, 0], [0, 0], [0, 1], [0.55, 1], [1, 1]] as const;
-      grid(sides, 5, (u, v) => {
-        const [height, end] = rings[Math.round(v * 5)]!;
+      const rings = isRough ? [[0, 0], [0, 1]] as const : [[-1, 0], [-0.55, 0], [0, 0], [0, 1], [0.55, 1], [1, 1]] as const;
+      grid(sides, rings.length - 1, (u, v) => {
+        const [height, end] = rings[Math.round(v * (rings.length - 1))]!;
         const angle = u * TAU, tilt = (height * Math.PI) / 2;
         return [Math.cos(angle) * Math.cos(tilt), Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), end, 0, 0];
       });
@@ -182,7 +194,7 @@ function createShape(gl: WebGL2RenderingContext, shape: PartShape): ShapeMesh {
       }
       break;
     case "ball":
-      grid(sides, 8, (u, v) => {
+      grid(sides, isRough ? 4 : 8, (u, v) => {
         const angle = u * TAU, tilt = (v - 0.5) * Math.PI;
         return [Math.cos(angle) * Math.cos(tilt), Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), 0, 0, 0];
       });
@@ -190,7 +202,7 @@ function createShape(gl: WebGL2RenderingContext, shape: PartShape): ShapeMesh {
     case "box":
     case "rock":
       for (let axis = 0; axis < 3; axis++) for (const side of [1, -1]) {
-        const steps = shape === "box" ? 1 : 6;
+        const steps = shape === "box" ? 1 : isRough ? 2 : 6;
         grid(steps, steps, (u, v) => {
           const point = [0, 0, 0], normal = [0, 0, 0];
           point[axis] = normal[axis] = side;
@@ -201,7 +213,7 @@ function createShape(gl: WebGL2RenderingContext, shape: PartShape): ShapeMesh {
       }
       break;
     case "blade":
-      grid(1, 3, (u, v) => [u, v, 0, 0, 0, 0]);
+      grid(1, isRough ? 1 : 3, (u, v) => [u, v, 0, 0, 0, 0]);
   }
   gl.bindVertexArray(null);
   return {

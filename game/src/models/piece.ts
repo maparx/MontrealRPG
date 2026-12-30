@@ -18,7 +18,7 @@ export interface PieceRecipe {
   readonly build: (shape: Shape, random: Random) => void;
 }
 
-/** `fine` is seen by the player. `rough` only casts shadows. */
+/** `fine` is seen by the player. `rough` casts shadows and is seen in the distance. */
 export type Quality = "fine" | "rough";
 const QUALITY = { fine: { step: 1.25, error: 0.5 }, rough: { step: 2.4, error: 4 } } as const;
 

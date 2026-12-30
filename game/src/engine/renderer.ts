@@ -159,7 +159,7 @@ export class Renderer {
     gl.depthMask(true);
     const { at, half } = placeSunShadows(view, camera);
     const sunView = createSunView(look.sun.direction, [...at, this.landUnder(camera)], half, this.shadowMap.width);
-    drawCalls += this.drawShadows(sunView, time);
+    drawCalls += this.drawShadows(sunView, view.eye, time);
 
     targets.surfaces.bind();
     gl.clearColor(0, 0, 0, 0);
@@ -196,13 +196,13 @@ export class Renderer {
     return landAt(this.place.grid, target[0], target[1]);
   }
 
-  private drawShadows(sunView: Mat4, time: number): number {
+  private drawShadows(sunView: Mat4, eye: Vec3, time: number): number {
     const { gl } = this;
     this.shadowMap.bind();
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.6, 3); // keeps surfaces from shadowing themselves
-    const calls = this.drawThings("shadows", sunView, [0, 0, 0], time) +
+    const calls = this.drawThings("shadows", sunView, eye, time) +
       this.figures.draw(this.programs.figureShadows.use().set("uView", sunView), sunView);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     return calls;
@@ -218,11 +218,11 @@ export class Renderer {
     const parts = partProgram.use();
     parts.set("uView", matrix).set("uEye", eye).set("uTime", time).set("uWind", look.wind);
     parts.set("uOpening", cut).texture("uLand", this.ground.land.handle).texture("uNoise", this.noise.handle);
-    let calls = this.scenery.parts.draw(parts, matrix);
+    let calls = this.scenery.parts.draw(parts, matrix, eye, step !== "depth");
     const pieces = pieceProgram.use();
     pieces.set("uView", matrix).set("uEye", eye).set("uOpening", cut).texture("uNoise", this.noise.handle);
     pieces.texture("uLand", this.ground.land.handle);
-    return calls + this.scenery.pieces.draw(pieces, matrix, step === "shadows");
+    return calls + this.scenery.pieces.draw(pieces, matrix, eye, step === "shadows");
   }
 
   private drawLight(
@@ -282,7 +282,7 @@ export class Renderer {
     }
     this.useLighting(glass.use(), targets, view, sunView, sunHalf, camera, time)
       .set("uView", view.matrix).set("uWind", 0).texture("uLand", this.ground.land.handle);
-    const calls = sheets.length + this.scenery.glass.draw(glass, view.matrix);
+    const calls = sheets.length + this.scenery.glass.draw(glass, view.matrix, view.eye);
     gl.disable(gl.BLEND);
     return calls;
   }
