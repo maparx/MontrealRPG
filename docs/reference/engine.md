@@ -120,6 +120,11 @@ test area of 500 by 500 metres takes 0.04 MB to download.
 `src/tools/make-plateau-block.ts` lays out a real block for `?place=plateau-block`, from
 [the city's open data](montreal.md#the-block-of-rue-fabre).
 
+`src/tools/make-first-look.ts` lays out the path of the first look of L'Envers in simple shapes, for `?place=first-look` and
+`?place=first-look-envers`. Both worlds share the land, the stones and the trees. Its `overlooks` say where the camera lowers
+(`src/app/overlook.ts`). `&time=5&at=30,40` shows a still picture of the hero at a spot, in metres. The distant dome is small and
+stands about 90 metres past the overlook, because things farther than 140 metres are not drawn at the lower detail.
+
 A map can have a height for each corner of its ground squares (`heights` in the place file). `src/core/terrain.ts` and
 `src/engine/shaders/land.glsl` calculate the height between the corners in the same way, so change both together.
 Buildings need level ground. Stairs are a model on an even slope: the ground under them uses the surface `steps`, which

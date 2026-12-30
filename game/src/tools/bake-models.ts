@@ -18,6 +18,7 @@ import { STREET_PIECES } from "../models/street-pieces.ts";
 import streetCorner from "../../content/places/street-corner.json" with { type: "json" };
 import type { PlaceFile } from "../core/place.ts";
 import { type FigureRecipe, importFigure } from "./import-figure.ts";
+import { makeFirstLook } from "./make-first-look.ts";
 import { makePlateauBlock } from "./make-plateau-block.ts";
 import { makeTestArea } from "./make-test-area.ts";
 
@@ -27,7 +28,7 @@ import { makeTestArea } from "./make-test-area.ts";
 const game = new URL("../../", import.meta.url);
 const folder = new URL("public/models/", game);
 const stamp = new URL("models.source", folder);
-const outputs = ["street.bin", "street-summer.bin", "test-area.json", "plateau-block.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
+const outputs = ["street.bin", "street-summer.bin", "street-autumn.bin", "test-area.json", "plateau-block.json", "first-look.json", "first-look-envers.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
 
 const version = hashSources();
 if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.every((url) => existsSync(url))) {
@@ -36,11 +37,15 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
   mkdirSync(folder, { recursive: true });
   save("street.bin", bakePack("winter"));
   save("street-summer.bin", bakePack("summer"));
+  save("street-autumn.bin", bakePack("autumn"));
   for (const [name, recipe] of Object.entries(figures)) {
     save(`${name}.bin`, encodeFigure(importFigure(readFileSync(new URL(`assets/${recipe.file}`, game)), recipe as FigureRecipe)));
   }
   const scatter = streetCorner.scatter as PlaceFile["scatter"];
-  for (const [name, place] of Object.entries({ "test-area": makeTestArea(scatter), "plateau-block": makePlateauBlock(scatter) })) {
+  for (const [name, place] of Object.entries({
+    "test-area": makeTestArea(scatter), "plateau-block": makePlateauBlock(scatter),
+    "first-look": makeFirstLook(scatter, "montreal"), "first-look-envers": makeFirstLook(scatter, "envers"),
+  })) {
     save(`${name}.json`, new TextEncoder().encode(JSON.stringify(place)));
   }
   writeFileSync(stamp, version);
@@ -48,9 +53,9 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
 
 /** Every model of the street in one file, as it looks in a season. */
 function bakePack(season: Season): Uint8Array {
-  const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {}, isSummer = season === "summer";
+  const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {}, isThawed = season !== "winter";
   for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES })) {
-    if (isSummer && isSnowbank(name)) continue;
+    if (isThawed && isSnowbank(name)) continue;
     meshes[name] = { fine: sculptPiece(recipe, "fine", season), rough: sculptPiece(recipe, "rough", season) };
   }
   const models = buildProps(season);
@@ -60,7 +65,7 @@ function bakePack(season: Season): Uint8Array {
   };
   for (const [name, recipe] of Object.entries(houses)) addHouse(name, buildHouse(name, recipe as unknown as HouseRecipe, season));
   for (const [name, recipe] of Object.entries(triplexes)) addHouse(name, buildTriplex(name, recipe as unknown as TriplexRecipe, season));
-  if (!isSummer) return encodePack({ palette: PALETTE, meshes, models });
+  if (!isThawed) return encodePack({ palette: PALETTE, meshes, models });
   return encodePack({
     palette: PALETTE.map(withoutSnow), meshes, models: Object.fromEntries(Object.entries(models).map(([name, model]) => [name, thaw(model)])),
   });

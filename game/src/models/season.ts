@@ -1,8 +1,8 @@
 import type { Model } from "../core/model-pack.ts";
 import type { Material } from "../core/materials.ts";
 
-/** Winter puts snow and ice on every model. Summer takes them off and puts leaves on the trees. */
-export type Season = "winter" | "summer";
+/** Winter puts snow and ice on every model. The others take them off. Trees are green in summer, and keep a few leaves in autumn. */
+export type Season = "winter" | "summer" | "autumn";
 
 const FROZEN: readonly string[] = ["snow", "ice"];
 

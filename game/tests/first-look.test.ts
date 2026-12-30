@@ -1,0 +1,56 @@
+import { expect, test } from "vitest";
+import obstacleSizes from "../content/models/obstacles.json";
+import corner from "../content/places/street-corner.json";
+import { CAMERA } from "../src/app/street.ts";
+import { lowerCamera } from "../src/app/overlook.ts";
+import { type PlaceFile, blockWildLand, isBlocked, readGround } from "../src/core/place.ts";
+import { landAt } from "../src/core/terrain.ts";
+import { buildProps } from "../src/models/props.ts";
+import { PATH_LENGTH, heightAt, makeFirstLook, onPath } from "../src/tools/make-first-look.ts";
+import { createView } from "../src/engine/view.ts";
+import { project } from "../src/core/matrix.ts";
+
+const models = buildProps("autumn"), scatter = corner.scatter as PlaceFile["scatter"], limits = { steepest: 0.6, deepestWade: 0.45 };
+const montreal = makeFirstLook(scatter, "montreal"), envers = makeFirstLook(scatter, "envers");
+const steps = Array.from({ length: PATH_LENGTH + 1 }, (_, along) => onPath(along));
+
+for (const [name, file] of Object.entries({ montreal, envers })) test(`nothing stands in the way on the path in ${name}`, () => {
+  const grid = blockWildLand(readGround(file, (model) => models[model]?.footprint), [], limits);
+  const sizes: Readonly<Record<string, number>> = obstacleSizes;
+  for (const [x, y] of steps) {
+    expect(isBlocked(grid, x, y)).toBe(false);
+    for (const { model, at } of file.models) expect(Math.hypot(at[0] - x, at[1] - y)).toBeGreaterThan(model.startsWith("root-arch") ? -1 : (sizes[model] ?? 0) + 0.4);
+  }
+});
+
+test("both worlds share the land, the mausoleum, the angel and every grave", () => {
+  const stones = ({ models: all }: typeof montreal) => all.filter(({ model }) => /headstone|mausoleum|angel|oratory/.test(model));
+  expect(stones(envers)).toEqual(stones(montreal));
+  expect(stones(montreal).length).toBeGreaterThan(100);
+  expect(envers.ground.heights).toEqual(montreal.ground.heights);
+  expect(envers.look).not.toBe(montreal.look);
+});
+
+test("the dome shows at the overlook, and not on the way there", () => {
+  const { at: [x, y] } = montreal.models.find(({ model }) => model === "oratory")!;
+  const top = [x, y, heightAt(x, y) + 11.5] as const; // the light above the dome
+  const isSeen = (along: number) => {
+    const spot = onPath(along), camera = lowerCamera(CAMERA, montreal.overlooks!, spot);
+    const [across, up, depth] = project(createView({ ...camera, target: [...spot, heightAt(...spot) + 0.6] }, 16 / 9).matrix, top);
+    return depth < 1 && Math.abs(across) < 0.8 && Math.abs(up) < 0.95;
+  };
+  expect(isSeen(PATH_LENGTH)).toBe(true);
+  for (const along of [0, 30, 60]) expect(isSeen(along)).toBe(false);
+});
+
+test("the camera lowers evenly and returns when the hero walks back", () => {
+  const pitches = steps.map((spot) => lowerCamera(CAMERA, montreal.overlooks!, spot).pitch);
+  expect(pitches[0]).toBe(CAMERA.pitch);
+  expect(pitches.at(-1)).toBeCloseTo(montreal.overlooks![0]!.pitch);
+  for (let i = 1; i < pitches.length; i++) expect(pitches[i - 1]! - pitches[i]!).toBeLessThan(0.1);
+});
+
+test("the land of the map is the land that the path was planned on", () => {
+  const grid = readGround(montreal, (model) => models[model]?.footprint), [x, y] = onPath(PATH_LENGTH);
+  expect(landAt(grid, x, y)).toBeCloseTo(heightAt(x, y), 0);
+});

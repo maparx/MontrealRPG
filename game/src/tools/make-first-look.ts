@@ -1,0 +1,99 @@
+import type { PlayableFile } from "../app/street.ts";
+import type { PlaceFile } from "../core/place.ts";
+import { clamp } from "../core/numbers.ts";
+import { seededRandom } from "../core/random.ts";
+import { CELL } from "../core/units.ts";
+
+// The path of the first look, in simple shapes: a bend with graves, a mausoleum and an angel, a wood, and a rise from which
+// the Oratoire shows. Both worlds have the same path, stones and trees. See `docs/plans/lenvers.md`.
+
+export type World = "montreal" | "envers";
+
+const SIZE = 150; // ground squares along each side
+const START = [152, 148] as const; // metres on the map
+export const PATH_LENGTH = 90; // metres, up to the overlook
+const HALF_PATH = 1.7, RISE = [47, 84], TOP = 8, VALLEY = -7, HILL = 9; // metres
+const ORATORY = 176, MAUSOLEUM = [36, -2.8], ANGEL = [26, 4.4] as const; // metres along the path, and to the right of it
+const DOOR_SIDE = 3; // metres of open ground in front of the mausoleum
+const ARCHES = [54, 63, 71]; // metres along the path
+const LAMPS = [6, 22, 40, 58];
+
+const smooth = (from: number, to: number, value: number) => {
+  const share = clamp((value - from) / (to - from), 0, 1);
+  return share * share * (3 - 2 * share);
+};
+
+/** Metres that the path lies to the right of a straight line. It bends once around the mausoleum. */
+const bend = (along: number) => 6 * Math.sin(clamp(along / PATH_LENGTH, 0, 1) * Math.PI) ** 2;
+
+/** From metres along the path and to the right of the straight line to the map. The path leads away from the camera. */
+const toMap = (along: number, right: number): [number, number] =>
+  [START[0] - (along + right) * Math.SQRT1_2, START[1] - (along - right) * Math.SQRT1_2];
+const fromMap = (x: number, y: number): [number, number] =>
+  [(START[0] - x + START[1] - y) * Math.SQRT1_2, (START[0] - x - START[1] + y) * Math.SQRT1_2];
+
+/** A point on the middle of the path, this many metres from its start. */
+export const onPath = (along: number) => toMap(along, bend(along));
+
+/** The height of the land in metres. */
+export function heightAt(x: number, y: number): number {
+  const [along, right] = fromMap(x, y);
+  const rolling = 0.35 * Math.sin(x / 9) * Math.cos(y / 11) * smooth(HALF_PATH + 2, 14, Math.abs(right - bend(along))) * smooth(44, 56, along);
+  return TOP * smooth(RISE[0]!, RISE[1]!, along) + (VALLEY - TOP) * smooth(PATH_LENGTH + 4, 122, along) +
+    (HILL - VALLEY) * smooth(130, 164, along) + rolling;
+}
+
+export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed = 1854): PlayableFile {
+  const random = seededRandom(seed), isEnvers = world === "envers", soil = isEnvers ? "dead-soil" : "fallen-leaves";
+  const models: { model: string; at: [number, number]; turn?: number }[] = [];
+  const taken: { at: [number, number]; radius: number }[] = [];
+  const add = (model: string, at: readonly [number, number], turn = 0, radius = 0) => {
+    const place = at.map((value) => Math.round(value * 100) / 100) as [number, number];
+    models.push({ model, at: place, turn: Math.round(turn * 1000) / 1000 });
+    taken.push({ at: place, radius });
+  };
+  const isFree = ([x, y]: readonly [number, number], radius: number) =>
+    x > 2 && y > 2 && x < SIZE * CELL - 2 && y < SIZE * CELL - 2 &&
+    taken.every((other) => Math.hypot(x - other.at[0], y - other.at[1]) > radius + other.radius);
+  const awayFromPath = (along: number, right: number) => Math.abs(right - bend(along));
+
+  const corner = toMap(MAUSOLEUM[0]!, MAUSOLEUM[1]!).map((value) => Math.round(value / CELL) * CELL) as [number, number];
+  add("mausoleum", corner);
+  taken.push({ at: [corner[0] + 3.75, corner[1] + 3.1 + DOOR_SIDE / 2], radius: 6.5 });
+  // The angel looks at the path.
+  add("angel", toMap(ANGEL[0], bend(ANGEL[0]) + ANGEL[1]), -Math.PI / 4 + Math.PI, 2.5);
+  add("oratory", toMap(ORATORY, 1), -Math.PI / 4, 16);
+  LAMPS.forEach((along, i) => add(isEnvers ? "dead-lamp" : "street-lamp", toMap(along, bend(along) + (i % 2 === 0 ? 2.5 : -2.5)), 0, 1));
+  if (isEnvers) ARCHES.forEach((along, i) => add(`root-arch-${i + 1}`, onPath(along), Math.PI * 0.75));
+
+  // Rows of graves on both sides of the bend.
+  for (let along = -14; along < 46; along += 3.2) for (let row = -9; row <= 9; row++) {
+    const right = bend(clamp(along, 0, 46)) + row * 2.3 + (random() - 0.5) * 0.4, at = toMap(along + (random() - 0.5) * 0.5, right);
+    const kind = 1 + Math.floor(random() * 6), isMissing = random() < 0.22;
+    if (Math.abs(row) < 2 || isMissing || !isFree(at, 0.6)) continue;
+    add(`headstone-${kind}`, at, -Math.PI / 4 + (random() - 0.5) * 0.12, 0.6);
+  }
+  // The wood stands closer on the rise. A gap stays open towards the Oratoire.
+  for (let i = 0; i < 2600; i++) {
+    const along = -18 + random() * 190, right = (random() - 0.5) * 110, turn = random() * 6, inLeaf = random() < 0.4;
+    const inWood = along > 44 && along < PATH_LENGTH - 4, isPast = along >= PATH_LENGTH - 4;
+    const at = toMap(along, right), spacing = inWood ? 1.9 : 3.4;
+    if (awayFromPath(along, right) < (isPast ? 7 + (along - PATH_LENGTH) * 0.1 : 4.2) || !isFree(at, spacing)) continue;
+    // Trees between the camera and the path would hide the hero.
+    if (along < 40 && awayFromPath(along, right) < 8) continue;
+    add(inLeaf && !isEnvers ? "tree" : "bare-tree", at, turn, spacing);
+  }
+
+  const rows = Array.from({ length: SIZE }, (_, fromTop) => Array.from({ length: SIZE }, (_, x) => {
+    const [along, right] = fromMap((x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL);
+    return along > -25 && along < PATH_LENGTH + 2 && awayFromPath(along, right) < HALF_PATH ? "f" : "s";
+  }).join(""));
+  const heights = Array.from({ length: SIZE + 1 }, (_, fromTop) =>
+    Array.from({ length: SIZE + 1 }, (_, x) => Math.round(heightAt(x * CELL, (SIZE - fromTop) * CELL) * 100)));
+  return {
+    ground: { legend: { f: "flagstone", s: soil }, outside: soil, rows, heights },
+    models, scatter: { ...scatter, wildSurfaces: [soil] }, season: "autumn", look: isEnvers ? "envers" : "november-dusk",
+    hero: { figure: "warrior", at: onPath(3), turn: -Math.PI * 0.75 },
+    overlooks: [{ at: onPath(PATH_LENGTH), reach: 24, pitch: 0.1, distance: 13 }],
+  };
+}

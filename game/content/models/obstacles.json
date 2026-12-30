@@ -6,5 +6,14 @@
   "bollard": 0.2,
   "bench": 0.5,
   "glass-pavilion": 1.4,
-  "tree": 0.35
+  "tree": 0.35,
+  "dead-lamp": 0.25,
+  "bare-tree": 0.35,
+  "angel": 0.75,
+  "headstone-1": 0.4,
+  "headstone-2": 0.4,
+  "headstone-3": 0.4,
+  "headstone-4": 0.4,
+  "headstone-5": 0.4,
+  "headstone-6": 0.4
 }

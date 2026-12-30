@@ -54,6 +54,24 @@
     "hardEdge": false,
     "pavement": false
   },
+  "fallen-leaves": {
+    "pattern": "soil",
+    "tint": [1.25, 0.86, 0.5],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0.6,
+    "hardEdge": false,
+    "pavement": false
+  },
+  "dead-soil": {
+    "pattern": "soil",
+    "tint": [0.62, 0.62, 0.68],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": false,
+    "pavement": false
+  },
   "rock": {
     "pattern": "rock",
     "tint": [1, 1, 1],

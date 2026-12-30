@@ -11,6 +11,7 @@ import {
 import type { Obstacles, Spot } from "../rules/obstacles.ts";
 import { type Look, animate } from "./animate.ts";
 import type { Held } from "./controls.ts";
+import { type Overlook, lowerCamera } from "./overlook.ts";
 
 const STEP = 1 / 60; // seconds. The rules always move on by this much, so they do not depend on the frame rate
 const LONGEST_FRAME = 0.1; // seconds. A slower computer sees the game slow down instead of jump
@@ -42,6 +43,7 @@ export interface FightPlace {
   readonly landAt?: (x: number, y: number) => number;
   /** Whether a building stands between two points. */
   readonly isHidden?: (from: Vec3, eye: Vec3) => boolean;
+  readonly overlooks?: readonly Overlook[];
 }
 
 export interface GameSound {
@@ -122,10 +124,10 @@ export class Game {
 
   get camera(): Camera {
     const [x, y, land] = this.middle, strength = SHAKE * Math.max(1 - this.shaken / SHAKE_TIME, 0) ** 2;
-    const height = land + this.view.target[2];
-    if (strength === 0) return { ...this.view, target: [x, y, height] };
+    const height = land + this.view.target[2], view = lowerCamera(this.view, this.place.overlooks ?? [], [x, y]);
+    if (strength === 0) return { ...view, target: [x, y, height] };
     const shift = (speed: number) => Math.sin(this.shaken * speed) * strength;
-    return { ...this.view, target: [x + shift(95), y + shift(-80), height + shift(110)] };
+    return { ...view, target: [x + shift(95), y + shift(-80), height + shift(110)] };
   }
 
   /** Moves the game on. `aspect` is the width of the picture divided by its height. Returns what can be heard. */

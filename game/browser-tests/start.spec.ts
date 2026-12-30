@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PATH_LENGTH, onPath } from "../src/tools/make-first-look.ts";
 import { skipDrawing } from "./skip-drawing.ts";
 
 // Budgets from docs/plans/custom-engine.md.
@@ -124,6 +125,18 @@ test("a house opens when the hero walks behind it", async ({ page }) => {
   await expect(view).toHaveAttribute("data-opening", "true");
   expect(errors).toEqual([]);
 });
+
+for (const [name, spot] of [["first-look", "mausoleum"], ["first-look-envers", "overlook"]] as const) {
+  test(`${name} looks as approved at the ${spot}`, { tag: "@picture" }, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(`/?place=${name}&time=5&at=${(spot === "overlook" ? onPath(PATH_LENGTH) : onPath(27)).join()}`);
+    await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
+    expect(Number(await page.locator("#view").getAttribute("data-draw-calls"))).toBeLessThan(MOST_DRAW_CALLS);
+    await expect(page).toHaveScreenshot(`${name}.png`);
+    expect(errors).toEqual([]);
+  });
+}
 
 for (const [name, metres] of [["test-area", 40], ["plateau-block", 15], ["plateau-block&season=summer", 15]] as const) test(`${name} loads as the hero walks`, async ({ page }) => {
   const errors: string[] = [];

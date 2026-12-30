@@ -4,5 +4,11 @@
     "look": "summer-evening",
     "surfaces": {"snowy-soil": "grass"},
     "plants": 2.5
+  },
+  "autumn": {
+    "models": "street-autumn",
+    "look": "november-dusk",
+    "surfaces": {"snowy-soil": "fallen-leaves"},
+    "plants": 1.4
   }
 }
