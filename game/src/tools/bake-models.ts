@@ -9,7 +9,7 @@ import { type MeshData, encodePack } from "../core/model-pack.ts";
 import { BUILDING_PIECES } from "../models/building-pieces.ts";
 import { CEMETERY_PIECES } from "../models/cemetery-pieces.ts";
 import { type House, type HouseRecipe, buildHouse, roofName } from "../models/house.ts";
-import { ORATORY_MESH, buildOratoryMesh } from "../models/oratory.ts";
+import { ORATORY_MESH, WOOD_MESH, buildOratoryMesh, buildOratoryWood } from "../models/oratory.ts";
 import { PALETTE } from "../models/palette.ts";
 import { sculptPiece } from "../models/piece.ts";
 import { PLEX_PIECES } from "../models/plex-pieces.ts";
@@ -32,11 +32,14 @@ const folder = new URL("public/models/", game);
 const stamp = new URL("models.source", folder);
 const outputs = ["street.bin", "street-summer.bin", "street-autumn.bin", "test-area.json", "plateau-block.json", "first-look.json", "first-look-envers.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
 
+let oratory: MeshData, oratoryWood: MeshData;
 const version = hashSources();
 if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.every((url) => existsSync(url))) {
   console.log("Models are up to date.");
 } else {
   mkdirSync(folder, { recursive: true });
+  oratory = buildOratoryMesh();
+  oratoryWood = buildOratoryWood();
   save("street.bin", bakePack("winter"));
   save("street-summer.bin", bakePack("summer"));
   save("street-autumn.bin", bakePack("autumn"));
@@ -60,8 +63,8 @@ function bakePack(season: Season): Uint8Array {
     if (isThawed && isSnowbank(name)) continue;
     meshes[name] = { fine: sculptPiece(recipe, "fine", season), rough: sculptPiece(recipe, "rough", season) };
   }
-  const oratory = buildOratoryMesh();
   meshes[ORATORY_MESH] = { fine: oratory, rough: oratory };
+  meshes[WOOD_MESH] = { fine: oratoryWood, rough: oratoryWood };
   const models = buildProps(season);
   const addHouse = (name: string, { model, roof }: House) => {
     models[name] = model;

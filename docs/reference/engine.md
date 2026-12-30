@@ -33,7 +33,7 @@ Only `engine` may talk to WebGL. The app and the tools load content, then pass i
 | Data in `game/content/` | Holds |
 | --- | --- |
 | `places/` | A map drawn with letters, the models that stand on it, and rules for scattering straw and stones |
-| `ground/surfaces.json` | Each kind of ground: one of the engine's patterns, with its colour, snow, wetness and paving |
+| `ground/surfaces.json` | Each kind of ground: one of the engine's patterns, with its colour, snow, wetness, paving and fallen leaves |
 | `looks/` | Sun, sky, fog, snow, wind and colour mood, and how each kind of lamp or fire shines |
 | `sounds/sounds.json` | Each sound, as layers of tones and noise |
 | `models/houses.json` | Houses to generate: bays, storeys and a seed that decides the rest |

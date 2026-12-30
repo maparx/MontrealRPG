@@ -1,11 +1,12 @@
 import type { Vec3 } from "../core/matrix.ts";
 import type { MeshData, Model, Part } from "../core/model-pack.ts";
-import { TAU } from "../core/numbers.ts";
-import { seededRandom } from "../core/random.ts";
+import { TAU, clamp } from "../core/numbers.ts";
+import { type Random, seededRandom } from "../core/random.ts";
 import { UNITS_PER_METRE as M } from "../core/units.ts";
 import { material } from "../core/materials.ts";
+import { bakeShade } from "./bake-shade.ts";
 import { ball, rod } from "./parts.ts";
-import { BRONZE, DARK_GRANITE, DIM_WINDOW, FLOODLIT, GRANITE, LIT_WINDOW, PALE_COPPER, VERDIGRIS, WINDOW_BAR } from "./palette.ts";
+import { BRONZE, DARK_GRANITE, DIM_WINDOW, FAR_TWIG, FIR, FLOODLIT, GRANITE, LIT_WINDOW, PALE_COPPER, VERDIGRIS, WINDOW_BAR } from "./palette.ts";
 
 // Saint Joseph's Oratory from afar, looking along y. All numbers here are metres of the real building, as far as sources
 // give them: see `docs/reference/montreal.md`. It stands nearer than the real one and is smaller, so it looks as large.
@@ -19,12 +20,14 @@ const FLOOR = 34;
 /** The low church in front: the heights of its roof and foot, how far in front it is, and half the width between its round ends. */
 const CRYPT = { roof: -15, foot: -32, front: 100, half: 36 };
 const LAMP_POST = 15.2; // to each side of the stairs
-export const ORATORY_MESH = "oratory";
+export const ORATORY_MESH = "oratory", WOOD_MESH = "oratory-wood";
+/** The evening sun of `november-dusk.json`, as the turned building sees it. */
+const SUN: Vec3 = [0.354, 0.778, 0.42];
 
 const HALF_DRUM = 19.5, DRUM = [38, 54], DOME_TOP = 81, LANTERN_TOP = 91, CROSS_TOP = 97;
 const EIGHTH = TAU / 8;
 const STONE = material("stone", "#8d8e8c"), LANTERN = material("glow", "#fff0d2", { glow: 1.6 });
-const LAMP = material("glow", "#ffe0ae", { glow: 1 }), TWIG = material("bark", "#241f1d");
+const LAMP = material("glow", "#ffe0ae", { glow: 1 });
 
 /** From metres of the real building to model units. */
 const place = (x: number, y: number, z: number): Vec3 => [x * ORATORY_SCALE * M, y * ORATORY_SCALE * M, (z + FLOOR) * ORATORY_SCALE * M];
@@ -160,12 +163,63 @@ const fade = (from: number, to: number, ledge = to + 99) => (z: number) => {
   return (1 - 0.7 * up) * (0.35 + 0.65 * under);
 };
 
-export function buildOratoryMesh(): MeshData {
+/** The bare shape of the building, without shade. */
+export function buildOratoryShape(): MeshData {
   const shape = new Faces();
   basilica(shape);
   dome(shape);
   terraces(shape);
   return shape.finish();
+}
+
+/** The shape as the game shows it. Working out its shade takes some seconds. */
+export function buildOratoryMesh(): MeshData {
+  const metre = ORATORY_SCALE * M;
+  return bakeShade(buildOratoryShape(), { sun: SUN, reach: 7 * metre, longest: 8 * metre, seenFrom: [0, 1, 0], except: [LIT_WINDOW, DIM_WINDOW, WINDOW_BAR] });
+}
+
+/** Metres of the real building that the wooded slopes on both sides rise above its foot. */
+function slopeAt(x: number, y: number): number {
+  const smooth = (value: number) => value * value * (3 - 2 * value);
+  const aside = smooth(clamp((Math.abs(x) - 48) / 130, 0, 1)) * smooth(clamp((400 - Math.abs(x)) / 190, 0, 1)), back = smooth(clamp((90 - y) / 150, 0, 1));
+  return aside * back * (x < 0 ? 44 : 31) + 2.5 * aside * back * Math.sin(x / 17) * Math.cos(y / 23);
+}
+
+/** The wood around the church: bare trees and firs that are only seen from afar, on slopes that rise behind it. */
+export function buildOratoryWood(): MeshData {
+  const shape = new Faces(), random = seededRandom(1904), { from, to, drop } = STAIRS, { foot } = CRYPT;
+  const step = 14, ground = (x: number, y: number) => foot - 2 + slopeAt(x, y);
+  for (const side of [-1, 1]) for (let x = 48; x < 400; x += step) for (let y = -150; y < 90; y += step) {
+    const [x0, x1] = span(side * x, side * (x + step)), y1 = y + step;
+    shape.face([[x0, y, ground(x0, y)], [x1, y, ground(x1, y)], [x1, y1, ground(x1, y1)], [x0, y1, ground(x0, y1)]], FIR, () => 0.7);
+  }
+  for (let i = 0; i < 1150; i++) {
+    const side = random() < 0.5 ? -1 : 1, isBelow = i % 4 === 0, y = isBelow ? from + random() * (to - from - 60) : -130 + random() * 225;
+    const x = side * ((isBelow ? 24 : y > 40 ? 62 : 56) + random() ** 1.15 * (isBelow ? 190 : 320));
+    const low = isBelow ? foot - ((y - from) / (to - from)) * (drop + foot) - 3 : ground(x, y);
+    if (random() < 0.36) fir(shape, [x, y, low], 11 + random() * 9, random);
+    else bareTree(shape, [x, y, low], (isBelow ? 8 : 12) + random() * 7, random);
+  }
+  return shape.finish();
+}
+
+function fir(shape: Faces, [x, y, z]: Vec3, high: number, random: Random): void {
+  const sides = 5, turn = random() * TAU;
+  for (let tier = 0; tier < 3; tier++) {
+    const low = z + high * (0.1 + tier * 0.26), top = z + high * (0.52 + tier * 0.24), r = high * (0.25 - tier * 0.065);
+    const at = (i: number): Vec3 => [x + Math.cos(turn + (i / sides) * TAU) * r, y + Math.sin(turn + (i / sides) * TAU) * r, low - (i % 2) * 0.5];
+    for (let i = 0; i < sides; i++) shape.face([at(i), at(i + 1), [x, y, top]], FIR, (height) => 0.35 + 0.65 * clamp((height - z) / high, 0, 1));
+  }
+}
+
+function bareTree(shape: Faces, [x, y, z]: Vec3, high: number, random: Random): void {
+  const fork = z + high * 0.35, twig = (a: Vec3, b: Vec3, wide: number) =>
+    shape.face([[a[0] + wide, a[1], a[2]], [a[0] - wide, a[1], a[2]], b], FAR_TWIG);
+  twig([x, y, z - 1], [x, y, z + high * 0.95], 0.42);
+  for (let i = 0; i < 11; i++) {
+    const angle = random() * TAU, out = high * (0.1 + random() * 0.3), foot = fork + random() * high * 0.25;
+    twig([x, y, foot], [x + Math.cos(angle) * out, y + Math.sin(angle) * out, foot + high * (0.2 + random() * 0.4)], 0.24);
+  }
 }
 
 /** The cross-shaped church. The middle of its front is tall, with a porch of four columns under a large round window. */
@@ -349,7 +403,7 @@ function terraces(shape: Faces): void {
     shape.block([-16, 16], [y, start], [z - 16, z], GRANITE);
     for (let step = 0; step < steps; step++) {
       const from = start + (step / steps) * 0.72 * long, top = z - ((step + 1) / steps) * high;
-      shape.block([-13, 13], [from, from + (long * 0.72) / steps], [top - 14, top], step % 2 === 0 ? GRANITE : DARK_GRANITE);
+      shape.block([-13, 13], [from, from + (long * 0.72) / steps], [top - 14, top], step % 2 === 0 ? FLOODLIT : GRANITE);
     }
     for (const x of [-13.6, -4.4, 4.4, 13.6]) for (let i = 0; i < 3; i++) {
       shape.block([x - 0.6, x + 0.6], [start + i * 0.24 * long, start + (i + 1) * 0.24 * long], [z - high - 14, z - (i / 3) * high + 1.2], GRANITE);
@@ -358,7 +412,7 @@ function terraces(shape: Faces): void {
   }
 }
 
-/** The mesh with what gives light or is too thin for a face: the lantern, the cross, the lamps and the trees of the hill. */
+/** The meshes with what gives light or is too thin for a face: the lantern, the cross and the lamps. */
 export function oratory(): Model {
   const small = ORATORY_SCALE * M, at = place;
   const lantern = at(0, 0, (DOME_TOP + LANTERN_TOP) / 2);
@@ -372,23 +426,9 @@ export function oratory(): Model {
     const y = from + (i * (to - from)) / 7;
     parts.push(ball(at(x, y + 3, slope(y) + 5), 1.15 * small, LAMP));
   }
-  const random = seededRandom(1904);
-  for (let i = 0; i < 300; i++) {
-    const side = random() < 0.5 ? -1 : 1, y = -70 + random() * 400, x = side * ((y < from ? 66 : 20) + random() ** 1.4 * 160);
-    parts.push(...tree(at(x, y, y < from ? -34 : slope(y) - 3), (9 + random() * 8) * small, random));
-  }
   return {
     parts, lights: [{ kind: "sanctuary", at: lantern }],
-    pieces: [{ mesh: ORATORY_MESH, at: [0, 0, 0], turn: 0, scale: 1, wall: [1, 1, 1], paint: [1, 1, 1], seed: 0, lit: false, shadow: true }],
+    pieces: [ORATORY_MESH, WOOD_MESH].map((mesh) =>
+      ({ mesh, at: [0, 0, 0], turn: 0, scale: 1, wall: [1, 1, 1], paint: [1, 1, 1], seed: 0, lit: false, shadow: true })),
   };
-}
-
-/** A small bare tree that is only seen from afar. */
-function tree([x, y, z]: Vec3, high: number, random: () => number): Part[] {
-  const fork: Vec3 = [x, y, z + high * 0.45], parts = [rod([x, y, z - 10], fork, high * 0.035, high * 0.025, TWIG)];
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * TAU + random(), out = high * (0.12 + random() * 0.22), up = high * (0.75 + random() * 0.3);
-    parts.push(rod(fork, [x + Math.cos(angle) * out, y + Math.sin(angle) * out, z + up], high * 0.02, high * 0.008, TWIG));
-  }
-  return parts;
 }

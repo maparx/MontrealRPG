@@ -126,15 +126,21 @@ void granite(inout Surface s, vec2 uv, vec4 broad, vec4 fine) {
   s.rough = 0.82;
 }
 
-// Smooth carved stone. Dirt gathers in what is carved deep, rain leaves streaks, and moss grows near the ground.
+// Cut stone. Dirt gathers in what is carved deep, rain washes the edges and leaves dark streaks below them, and moss
+// grows on ledges and near the ground.
 void limestone(inout Surface s, vec2 uv, vec3 normal, vec4 broad, vec4 fine) {
-  float rain = texture(uNoise, vec2(uv.x * 0.03, uv.y * 0.004)).r, deep = 1.0 - vShade;
-  s.height = broad.r * 0.9 + fine.r * 0.5 - smoothstep(0.88, 0.99, broad.b) * 1.2;
-  s.bright = 0.84 + 0.3 * (broad.r - 0.5) + 0.16 * (fine.g - 0.5);
-  s.bright *= mix(1.0, 0.66 + 0.6 * rain, 1.0 - abs(normal.z)) * (1.0 - 0.62 * smoothstep(0.12, 0.6, deep));
-  float moss = smoothstep(0.5, 0.72, broad.g * 0.6 + fine.g * 0.2 + 0.35 * (1.0 - smoothstep(0.0, 1.1, vAboveLand)) + 0.15 * deep);
-  s.colour = mix(s.colour, vec3(0.05, 0.062, 0.026), moss * 0.55);
-  s.rough = 0.84;
+  float side = 1.0 - abs(normal.z), deep = smoothstep(0.1, 0.62, 1.0 - vShade);
+  float rain = texture(uNoise, vec2(uv.x * 0.034, uv.y * 0.0032)).r, thin = texture(uNoise, vec2(uv.x * 0.11, uv.y * 0.006) + 0.4).r;
+  float streak = side * smoothstep(0.46, 0.84, rain * 0.72 + thin * 0.32);
+  s.height = broad.r * 0.7 + fine.r * 0.32;
+  s.bright = 0.92 + 0.42 * (broad.r - 0.5) + 0.3 * (fine.g - 0.5) + 0.16 * smoothstep(0.55, 0.75, broad.g);
+  s.bright *= (1.0 - 0.46 * streak) * (1.0 - 0.8 * deep);
+  s.colour = mix(s.colour, s.colour * vec3(0.8, 0.84, 0.86), streak);
+  float ground = 1.0 - smoothstep(0.0, 0.9, vAboveLand), ledge = smoothstep(0.55, 0.9, normal.z);
+  float moss = smoothstep(0.5, 0.78, broad.r * 0.62 + broad.g * 0.2 + fine.g * 0.1 + 0.26 * ground + 0.07 * ledge + 0.1 * deep);
+  s.colour = mix(s.colour, vec3(0.046, 0.058, 0.021) * (0.6 + 0.9 * fine.r), moss * 0.8);
+  s.height += moss * fine.r * 1.2;
+  s.rough = mix(0.8, 0.95, moss);
 }
 
 void slate(inout Surface s, vec2 uv, vec4 fine) {
@@ -292,6 +298,7 @@ void main() {
     s.colour *= 1.0 - 0.45 * nearGround * (0.4 + 0.6 * broad.r); // splashed dirt
     if (s.snow > 0.0) settleSnow(s, normal, point, patternNormal, broad, fine, seed);
   }
+  if (kind == M_GRANITE || kind == M_STONE || kind == M_COPPER) s.glow *= vShade * vShade; // floodlight does not reach under ledges
   // Square roots keep more steps for dark values.
   outColour = vec4(sqrt(clamp(s.colour, 0.0, 1.0)), s.rough);
   outNormal = vec4(normal * 0.5 + 0.5, 0.0);

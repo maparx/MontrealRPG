@@ -28,7 +28,8 @@ Step 1, speed:
 - [x] Compute only visible surfaces, and add 1280 x 720 to the speed test
 - [x] A camera that lowers to the horizon, with complete ground and a far limit of its own
 - [x] Simple distant versions of trees
-- [ ] The test path in bare shapes with light and fog, measured on the Mac. It is built (`?place=first-look`), not measured
+- [x] The test path in bare shapes with light and fog, measured on the Mac: 39 frames per second in Chrome at 1280 x 720 on
+  2026-12-30, with short stops of about 150 ms. The detailed place and Firefox are still to be measured
 
 Step 2, the place:
 

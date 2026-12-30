@@ -101,9 +101,9 @@ export class Renderer {
     this.place = place;
     this.empty = gl.createVertexArray();
     this.programs = createPrograms(gl, detail, pack.palette.length);
-    this.noise = this.createNoise();
+    this.noise = this.createPattern(this.programs.noise);
     this.shadowMap = this.createShadowMap(detail.shadowSize);
-    this.ground = new Ground(gl, this.programs, this.noise, place.grid, place.surfaces, place.look.snowCover, detail);
+    this.ground = new Ground(gl, this.programs, this.noise, this.createPattern(this.programs.litter), place.grid, place.surfaces, place.look.snowCover, detail);
     this.footprints = new Footprints(gl, this.programs, this.noise, detail.footprintSize);
     this.figures = new FigureField(gl, place.figures);
     this.lamps = new LampField(gl);
@@ -378,10 +378,11 @@ export class Renderer {
     this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
   }
 
-  private createNoise(): Texture {
+  /** Draws a picture that repeats without a seam. */
+  private createPattern(program: Program): Texture {
     const texture = createTexture(this.gl, 512, 512, "colour", { repeat: true, mipmaps: true });
     new Target(this.gl, [texture]).bind();
-    this.programs.noise.use();
+    program.use();
     this.fillPicture();
     updateMipmaps(this.gl, texture);
     return texture;

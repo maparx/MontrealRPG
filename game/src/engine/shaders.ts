@@ -28,6 +28,7 @@ import land from "./shaders/land.glsl?raw";
 import glass from "./shaders/glass.frag.glsl?raw";
 import lighting from "./shaders/lighting.glsl?raw";
 import light from "./shaders/light.frag.glsl?raw";
+import litter from "./shaders/litter.frag.glsl?raw";
 import noise from "./shaders/noise.frag.glsl?raw";
 import openDepth from "./shaders/open-depth.frag.glsl?raw";
 import opening from "./shaders/opening.glsl?raw";
@@ -45,7 +46,7 @@ import waterVertex from "./shaders/water.vert.glsl?raw";
 
 /** The ground patterns that `ground-paint.frag.glsl` can draw. Data picks them by name. */
 export const GROUND_PATTERNS = [
-  "soil", "cobble", "flagstone", "planks", "broken-ice", "clear-ice", "rock", "gravel", "sunken",
+  "soil", "cobble", "flagstone", "planks", "broken-ice", "clear-ice", "rock", "gravel", "sunken", "turf",
 ] as const;
 export const MAX_SURFACES = 16;
 export const HARD_EDGE = 1, PAVEMENT = 2;
@@ -99,6 +100,7 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
   const landParts = `${rock}\n${land}\n${partsVertex}`, landPieces = `${land}\n${piecesVertex}`;
   return {
     noise: program(fullscreen, noise),
+    litter: program(fullscreen, common, litter),
     parts: program(landParts, common, rock, surface),
     partDepth: program(landParts, shadow),
     pieces: program(landPieces, common, rock, surface),

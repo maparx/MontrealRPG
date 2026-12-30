@@ -2,11 +2,11 @@ import { material } from "../core/materials.ts";
 import type { Vec3 } from "../core/matrix.ts";
 import type { Model, Part, Piece } from "../core/model-pack.ts";
 import { TAU } from "../core/numbers.ts";
-import { seededRandom } from "../core/random.ts";
+import { type Random, pick, seededRandom } from "../core/random.ts";
 import { UNITS_PER_METRE as M } from "../core/units.ts";
 import { VAULT } from "./cemetery-pieces.ts";
 import { oratory } from "./oratory.ts";
-import { ball, box, rod, rods } from "./parts.ts";
+import { ball, blade, box, rod, rods } from "./parts.ts";
 
 // Plain shapes for the first look of L'Envers. They have the size and place of the real things, so that light, fog and
 // speed can be judged before any detail is made.
@@ -22,19 +22,24 @@ const BREACH = material("glow", "#b9cdf0", { glow: 1.1 });
 const MAUSOLEUM = [6, 5] as const;
 
 export function buildCemetery(): Record<string, Model> {
-  const models: Record<string, Model> = { mausoleum: mausoleum(), angel: angel(), oratory: oratory(), "vault-roots": vaultRoots() };
+  const models: Record<string, Model> = { mausoleum: mausoleum(), angel: angel(), oratory: oratory(), "vault-roots": vaultRoots(), "vault-garden": vaultGarden(), "grave-fence": { ...carved("grave-fence"), solids: [[8, 0, 7], [23, 0, 7], [38, 0, 7]] } };
   for (let i = 1; i <= 6; i++) models[`headstone-${i}`] = plain(headstone(i));
   for (let i = 1; i <= 3; i++) models[`root-arch-${i}`] = rootArch(i);
   return models;
 }
 
+const CANDLE = material("glow", "#ffb45a", { glow: 2.4 });
+const IVY = ["#2c3a22", "#38442a", "#232f1d", "#45422a", "#4a2c20"].map((hex) => material("flat", hex));
+const CEDAR = ["#28352a", "#313f2c", "#1f2b22", "#3b4430"].map((hex) => material("flat", hex));
+
+const carved = (mesh: string): Model => ({ parts: [], pieces: [put(mesh, [0, 0, 0])], lights: [] });
+const put = (mesh: string, at: Vec3, turn = 0): Piece =>
+  ({ mesh, at, turn, scale: 1, wall: STONE_COLOUR, paint: STONE_COLOUR, seed: 0, lit: false, shadow: true });
 const plain = (parts: Part[]): Model => ({ parts, pieces: [], lights: [] });
 
 /** A family vault with a porch of four columns. Its left and back walls are never seen, so they are plain. */
 function mausoleum(): Model {
   const { wide, deep, base, wall, inset, porch } = VAULT, top = base + wall, middle = wide / 2;
-  const put = (mesh: string, at: Vec3, turn = 0): Piece =>
-    ({ mesh, at, turn, scale: 1, wall: STONE_COLOUR, paint: STONE_COLOUR, seed: 0, lit: false, shadow: true });
   return {
     parts: [box([middle, (porch + 8) / 2, base], [wide - 2 * inset - 4, porch - 12, wall], DARK)],
     pieces: [
@@ -48,9 +53,53 @@ function mausoleum(): Model {
   };
 }
 
+/** What people and time have left at the vault in Montreal: candles by the door, ivy on the side wall and two small cedars. */
+function vaultGarden(): Model {
+  const random = seededRandom(1911), { wide, deep, porch, base, wall } = VAULT, parts: Part[] = [], pieces: Piece[] = [], lights: Model["lights"][number][] = [];
+  for (const [x, y] of [[wide / 2 - 33, porch + 15], [wide / 2 + 32, porch + 17], [wide / 2 + 43, porch + 12]] as const) {
+    pieces.push(put("grave-lantern", [x, y, base], x * 0.1));
+    parts.push(rod([x, y, base + 2], [x, y, base + 9], 2, 1.6, CANDLE));
+    if (x !== wide / 2 + 43) lights.push({ kind: "candle", at: [x, y + 2, base + 12] });
+  }
+  // Ivy climbs from the ground at the back corner and spreads under the roof.
+  const face = wide - VAULT.inset + 5;
+  for (let stem = 0; stem < 13; stem++) {
+    let y = 8 + random() * 62, z = 0;
+    const reach = (0.45 + random() * 0.6) * (base + wall) * (1 - y / 190), points: Vec3[] = [[face + 9, y, -2]];
+    while (z < reach) {
+      z += 7 + random() * 5;
+      y += (random() - 0.35) * 9;
+      const out = z < base ? 9 - z * 0.3 : 1;
+      points.push([face + out, y, z]);
+      for (let i = 0; i < 6; i++) parts.push(leaf([face + out + 1 + random() * 2.5, y + (random() - 0.5) * 17, z + (random() - 0.5) * 13], 2.1 + random() * 1.5, random));
+    }
+    parts.push(...rods(points, points.map((_, i) => 1.2 - (i / points.length) * 0.8), ROOT));
+  }
+  for (const [x, y, high] of [[wide + 20, deep - 34, 66], [-20, deep - 26, 58]] as const) cedar(parts, [x, y, 0], high, random);
+  return { parts, pieces, lights };
+}
+
+/** A leaf that lies almost flat against a wall that looks along x. */
+function leaf([x, y, z]: Vec3, size: number, random: Random): Part {
+  const turn = (random() - 0.5) * 1.6, c = Math.cos(turn) * size, s = Math.sin(turn) * size, lift = random() * 1.8;
+  return blade([[x, y - c, z + s], [x, y + c, z - s], [x + lift, y + c * 0.35 - s * 1.8, z - s * 0.35 - c * 1.8], [x + lift, y - c * 0.35 - s * 1.8, z + s * 0.35 - c * 1.8]], pick(random, IVY), 0);
+}
+
+/** A dense small evergreen in the shape of a flame. */
+function cedar(parts: Part[], [x, y, z]: Vec3, high: number, random: Random): void {
+  parts.push(rod([x, y, z - 2], [x, y, z + high * 0.8], 2.6, 1, ROOT));
+  for (let i = 0; i < 340; i++) {
+    const up = random() ** 1.25, angle = random() * TAU, r = high * 0.27 * Math.sin(Math.PI * Math.min(1, up * 0.72 + 0.28)) * (0.75 + random() * 0.35);
+    const c = Math.cos(angle), s = Math.sin(angle), low = z + 2 + up * high * 0.86, half = 0.9 + random() * 0.9, long = 5 + random() * 6;
+    const foot: Vec3 = [x + c * r, y + s * r, low], tip: Vec3 = [x + c * r * 1.12, y + s * r * 1.12, low + long];
+    parts.push(blade([[foot[0] + s * half, foot[1] - c * half, foot[2]], [foot[0] - s * half, foot[1] + c * half, foot[2]],
+      [tip[0] - s * half * 0.3, tip[1] + c * half * 0.3, tip[2]], [tip[0] + s * half * 0.3, tip[1] - c * half * 0.3, tip[2]]], pick(random, CEDAR), random() * 40));
+  }
+}
+
 /** Roots that grip the vault in L'Envers. They stay clear of the door and of the carving above it. */
 function vaultRoots(): Model {
-  const random = seededRandom(1880), { wide, porch, base, wall } = VAULT, roof = base + wall + 34, parts: Part[] = [];
+  const random = seededRandom(1880), { wide, porch, base, wall } = VAULT, roof = base + wall + 38, parts: Part[] = [];
   const slope = (x: number) => roof + 58 * (1 - Math.abs(x - wide / 2) / (wide / 2));
   for (let strand = 0; strand < 11; strand++) {
     // From the roof over a side wall to the ground, where it runs on.

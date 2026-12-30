@@ -55,22 +55,53 @@
     "pavement": false
   },
   "fallen-leaves": {
-    "pattern": "soil",
-    "tint": [1.25, 0.86, 0.5],
+    "pattern": "turf",
+    "tint": [1, 1, 1],
     "holdsSnow": 0,
     "extraSnow": 0,
-    "wetness": 0.6,
+    "wetness": 0,
     "hardEdge": false,
-    "pavement": false
+    "pavement": false,
+    "litter": [0.15, 0.088, 0.038, 0.42]
   },
-  "dead-soil": {
-    "pattern": "soil",
-    "tint": [0.62, 0.62, 0.68],
+  "hill-grass": {
+    "pattern": "turf",
+    "tint": [0.8, 0.8, 0.8],
     "holdsSnow": 0,
     "extraSnow": 0,
     "wetness": 0,
     "hardEdge": false,
     "pavement": false
+  },
+  "cemetery-path": {
+    "pattern": "cobble",
+    "tint": [1.15, 1.12, 1.08],
+    "holdsSnow": 1,
+    "extraSnow": 0,
+    "wetness": 1,
+    "hardEdge": false,
+    "pavement": false,
+    "litter": [0.15, 0.086, 0.037, 0.08]
+  },
+  "ash-path": {
+    "pattern": "cobble",
+    "tint": [0.95, 0.98, 1.05],
+    "holdsSnow": 1,
+    "extraSnow": 0,
+    "wetness": 1,
+    "hardEdge": false,
+    "pavement": false,
+    "litter": [0.05, 0.05, 0.056, 0.15]
+  },
+  "dead-soil": {
+    "pattern": "turf",
+    "tint": [0.62, 0.62, 0.72],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": false,
+    "pavement": false,
+    "litter": [0.05, 0.05, 0.056, 0.4]
   },
   "rock": {
     "pattern": "rock",
