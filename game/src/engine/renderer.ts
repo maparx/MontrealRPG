@@ -12,9 +12,10 @@ import { LampField } from "./lamp-field.ts";
 import type { Camera, Detail, LampKind, Look } from "./look.ts";
 import { Scenery } from "./scenery.ts";
 import { FIRE_KINDS, HIT_LASTS, MAX_HITS, type Programs, SPARKS_PER_HIT, createPrograms } from "./shaders.ts";
-import { type View, createSunView, createView, isInView } from "./view.ts";
+import { FARTHEST, type View, createSunView, createView, isInView, placeSunShadows } from "./view.ts";
 
 const GLOW_LEVELS = 5;
+const HIDDEN = 0.01; // the share of a colour that haze has to let through for a thing to be drawn
 
 export interface Place {
   readonly grid: GroundGrid;
@@ -63,6 +64,11 @@ interface Targets {
   readonly glowUp: readonly Target[];
 }
 
+/** Metres ahead of the camera after which haze hides everything. */
+function findReach({ fog }: Look, { distance }: Camera): number {
+  return Math.min(fog.start * distance - Math.log(HIDDEN) / fog.density, FARTHEST);
+}
+
 /** Draws one place. Surfaces are drawn first, then lit all at once, so many lamps cost little. */
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
@@ -77,6 +83,7 @@ export class Renderer {
   private readonly footprints: Footprints;
   private readonly lamps: LampField;
   private readonly look: Look;
+  private readonly sight: number;
   private place: Place;
   private targets: Targets | undefined;
 
@@ -90,6 +97,7 @@ export class Renderer {
     this.canvas = canvas;
     this.gl = gl;
     this.look = place.look;
+    this.sight = detail.sight;
     this.place = place;
     this.empty = gl.createVertexArray();
     this.programs = createPrograms(gl, detail, pack.palette.length);
@@ -136,10 +144,10 @@ export class Renderer {
       this.resize(width, height);
     }
     const targets = this.targets!;
-    const view = createView(camera, width / height);
-    this.scenery.prepare(camera);
+    const view = createView(camera, width / height), reach = findReach(look, camera);
+    this.scenery.prepare(camera, view, Math.min(reach, this.sight));
     this.lamps.prepare(this.scenery.lamps, view, camera.target, time);
-    const tiles = this.ground.prepare(view);
+    const tiles = this.ground.prepare(view, reach);
     const { velocity } = look.snowfall;
     const wind: Vec3 = [velocity[0] * look.wind, velocity[1] * look.wind, 0];
     this.figures.prepare(actors, time, wind, (x, y) => this.standingHeight(x, y));
@@ -149,8 +157,8 @@ export class Renderer {
     gl.disable(gl.BLEND);
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
-    const half = camera.distance * 0.725;
-    const sunView = createSunView(look.sun.direction, [camera.target[0] - 1.5, camera.target[1] - 1.5, this.landUnder(camera)], half, this.shadowMap.width);
+    const { at, half } = placeSunShadows(view, camera);
+    const sunView = createSunView(look.sun.direction, [...at, this.landUnder(camera)], half, this.shadowMap.width);
     drawCalls += this.drawShadows(sunView, time);
 
     targets.surfaces.bind();

@@ -110,7 +110,8 @@ Shaders that can skip pixels are slower on many graphics cards, so the engine us
 
 Everything that stands on a map is divided into squares of 15 m. `src/engine/squares.ts` plans which squares the camera
 needs now, and which it may need soon. `src/engine/scenery.ts` loads at most one of the later ones per frame, and removes
-squares far away. The list of things and the ground itself stay in memory for the whole map, because they are small: the
+squares far away. When the camera looks along the ground, it also loads squares in the distance, up to `sight` in
+`look.ts` or the haze. Shadows of the sun then reach farther ahead. Add `?low` to the address to look at a place this way. The list of things and the ground itself stay in memory for the whole map, because they are small: the
 test area of 500 by 500 metres takes 0.04 MB to download.
 
 `src/tools/make-test-area.ts` lays out that test area. Add `?place=test-area` to the address to walk in it.
@@ -138,10 +139,11 @@ the ground, how many plants grow, and which file of models to load. `src/tools/b
 for each season, and `src/models/season.ts` takes off snow and ice. A model with leaves has a `crown`, and opens like a
 house when it hides the hero.
 
-Each ground tile is painted once, which takes long. `src/engine/ground-tiles.ts` therefore plans the tiles that may soon
-come into view, and the engine paints at most one of those per frame. `src/engine/ground-heights.ts` paints
-smaller pictures for the heights, and the graphics card sends them back a few frames later, so the game does not wait. When more ground is in view than fits in memory, the engine leaves
-out the tiles farthest from the camera.
+Ground tiles come in seven sizes, from 10 to 640 metres, with the same number of pixels. `src/engine/ground-tiles.ts` picks
+small ones nearby and large ones far away, up to the haze or 1,000 metres. When memory is short, they get coarser
+everywhere, but no ground is missing. A tile is painted once, which takes long. After the first picture, the engine
+paints one tile per frame, also for ground that may soon come into view. Until then a larger tile stands in. `src/engine/ground-heights.ts` paints
+smaller pictures for the heights, and the graphics card sends them back a few frames later, so the game does not wait.
 
 ## Pages for making the game
 

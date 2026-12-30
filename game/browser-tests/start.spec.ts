@@ -49,6 +49,13 @@ test("the Montreal street looks as approved", { tag: "@picture" }, async ({ page
   await expect(page).toHaveScreenshot("montreal-street.png");
 });
 
+test("the ground reaches the horizon when the camera looks along it", { tag: "@picture" }, async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 450 });
+  await page.goto("/?place=plateau-block&low&time=5");
+  await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
+  await expect(page).toHaveScreenshot("horizon.png");
+});
+
 test("the player can walk with the keyboard and the mouse", async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);

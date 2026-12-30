@@ -8,7 +8,7 @@ import { Controls } from "./controls.ts";
 import { HealthBars } from "./health-bars.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
 import {
-  CAMERA, type Models, PLACES, type PlayableFile, changeSeason, isSeason, loadDraft, loadModels, openStreet, pictureSize,
+  CAMERA, LOW_CAMERA, type Models, PLACES, type PlayableFile, changeSeason, isSeason, loadDraft, loadModels, openStreet, pictureSize,
 } from "./street.ts";
 import { chooseLanguage, text } from "./text.ts";
 
@@ -28,9 +28,10 @@ function showMessage(key: "graphicsUnavailable" | "loadingFailed"): void {
 
 function start(models: Models, file: PlayableFile): void {
   const detail = isPhone ? LOW_DETAIL : HIGH_DETAIL;
-  const street = openStreet(canvas, models, detail, file);
   // `?time=5` shows one still frame, so that tests and comparisons always get the same picture.
   const options = new URLSearchParams(location.search), stillTime = options.get("time");
+  // `?low` looks along the ground, to try places with the horizon in view.
+  const street = openStreet(canvas, models, detail, file, options.has("low") ? LOW_CAMERA : CAMERA);
   if (stillTime !== null) {
     const { drawCalls } = street.draw(Number(stillTime), ...pictureSize(canvas, detail));
     canvas.dataset.drawCalls = String(drawCalls);

@@ -1,17 +1,26 @@
+import { clamp } from "../core/numbers.ts";
 import type { GroundGrid, GroundSurface } from "../core/place.ts";
-import { CELL } from "../core/units.ts";
 import { type Program, Target, type Texture, createBuffer, createTexture, updateMipmaps } from "./gl.ts";
 import { GroundHeights } from "./ground-heights.ts";
-import { TILE, type TilePlace, type TiledLand, findChangedTiles, measureTiles, planTiles } from "./ground-tiles.ts";
+import {
+  TILE, TOP_LEVEL, type TilePlace, type TiledLand, findChangedTiles, measureTiles, parentOf, planTiles, widthOf,
+} from "./ground-tiles.ts";
 import type { Detail } from "./look.ts";
 import { GROUND_PATTERNS, HARD_EDGE, MAX_SURFACES, PAVEMENT, type Programs } from "./shaders.ts";
 import type { View } from "./view.ts";
 
+const RIM = 0.04; // How far the rim of a tile hangs down, as a share of its width. It closes the gap to a finer neighbour.
+const STAND_IN_DEPTH = 0.3; // Metres that a coarse tile lies lower while it fills in for a finer one.
 const MARGIN = 16; // Extra pixels around each tile, so neighbours blend without a seam.
 
 interface Tile {
   readonly target: Target;
   lastUsed: number;
+}
+
+interface DrawnTile {
+  readonly place: TilePlace;
+  readonly isStandIn: boolean;
 }
 
 /** Paints the ground in tiles when they first come into view, and keeps the ones used last. */
@@ -66,19 +75,35 @@ export class Ground {
   }
 
   /**
-   * Makes sure that the tiles in view are painted. A tile takes long to paint, so in a frame with nothing else to
-   * paint, one tile that may soon come into view gets its turn. When the tiles do not all fit in memory, the ones
-   * farthest from the camera are left out, where haze hides the ground. This changes the drawing target, so call it
-   * before the frame starts.
+   * Chooses the tiles for a picture that shows `reach` metres of ground. A tile takes long to paint, so after the first
+   * picture only one is painted in each frame. Until its turn comes, a coarser one stands in. This changes the drawing
+   * target, so call it before the frame starts.
    */
-  prepare(view: View): readonly TilePlace[] {
-    const { visible, soon } = planTiles(view, this.tiled, this.capacity), before = this.painted;
-    for (const [x, y] of visible) this.tile(x, y);
-    for (const [x, y] of soon) {
-      if (this.painted > before && !this.tiles.has(`${x},${y}`)) continue;
-      this.tile(x, y); // also keeps a painted tile from being thrown away
+  prepare(view: View, reach: number): readonly DrawnTile[] {
+    const { visible, soon } = planTiles(view, this.tiled, this.capacity, reach), drawn = new Map<string, DrawnTile>();
+    const isFirst = this.painted === 0, missing: TilePlace[] = [];
+    for (const place of visible) {
+      const standIn = isFirst ? undefined : this.findStandIn(place);
+      if (!standIn) this.tile(place); // also keeps a painted tile from being thrown away
+      else missing.push(place);
+      const shown = standIn ?? place;
+      if (standIn) this.tile(standIn);
+      drawn.set(String(shown), { place: shown, isStandIn: standIn !== undefined });
     }
-    return visible;
+    for (const place of soon) if (this.tiles.has(String(place))) this.tile(place);
+    const next = missing[0] ?? soon.find((place) => !this.tiles.has(String(place)));
+    if (next) this.tile(next);
+    return [...drawn.values()];
+  }
+
+  /** The smallest painted tile around one that is not painted yet. */
+  private findStandIn(place: TilePlace): TilePlace | undefined {
+    if (this.tiles.has(String(place))) return undefined;
+    for (let around = place; around[2] < TOP_LEVEL;) {
+      around = parentOf(around);
+      if (this.tiles.has(String(around))) return around;
+    }
+    return undefined;
   }
 
   /** Takes over a changed map of the same size and with the same surfaces, and paints the changed parts anew. */
@@ -91,23 +116,27 @@ export class Ground {
     this.gl.deleteTexture(this.map.handle);
     this.map = createMap(this.gl, grid);
     for (const key of findChangedTiles(before, grid)) {
-      const tile = this.tiles.get(key);
-      if (tile) this.spare.push(tile.target);
-      this.tiles.delete(key);
       this.heights.forget(key);
+      const [column, row] = key.split(",").map(Number) as [number, number];
+      for (let place: TilePlace = [column, row, 0]; place[2] <= TOP_LEVEL; place = parentOf(place)) {
+        const tile = this.tiles.get(String(place));
+        if (tile) this.spare.push(tile.target);
+        this.tiles.delete(String(place));
+      }
     }
   }
 
   /** Returns the number of draw calls. */
-  draw(program: Program, tiles: readonly TilePlace[]): number {
+  draw(program: Program, tiles: readonly DrawnTile[]): number {
     const { gl } = this;
     const edge = MARGIN / this.size;
     program.texture("uNoise", this.noise.handle).texture("uLand", this.land.handle).set("uPainted", [edge, edge, 1 - 2 * edge, 1 - 2 * edge]);
     gl.bindVertexArray(this.mesh.layout);
-    for (const [x, y] of tiles) {
-      const [colour, shape] = this.tile(x, y).target.textures as [Texture, Texture];
+    for (const { place, isStandIn } of tiles) {
+      const [x, y, level] = place, width = widthOf(level), [colour, shape] = this.tile(place).target.textures as [Texture, Texture];
       program.texture("uColourMap", colour.handle).texture("uShapeMap", shape.handle);
-      program.set("uArea", [x * TILE * CELL, y * TILE * CELL, TILE * CELL, TILE * CELL]);
+      program.set("uArea", [x * width, y * width, width, width]);
+      program.set("uRim", level === 0 ? 0 : width * RIM).set("uSink", isStandIn ? STAND_IN_DEPTH * 2 ** (level - 1) : 0);
       gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_SHORT, 0);
     }
     return tiles.length;
@@ -118,10 +147,10 @@ export class Ground {
     return this.painted;
   }
 
-  private tile(x: number, y: number): Tile {
-    const key = `${x},${y}`;
+  private tile(place: TilePlace): Tile {
+    const key = String(place);
     let tile = this.tiles.get(key);
-    if (!tile) this.tiles.set(key, (tile = this.paint(x, y, this.takeOldTarget())));
+    if (!tile) this.tiles.set(key, (tile = this.paint(place, this.takeOldTarget())));
     tile.lastUsed = this.uses++;
     return tile;
   }
@@ -134,16 +163,16 @@ export class Ground {
     return tile.target;
   }
 
-  private paint(x: number, y: number, oldTarget: Target | undefined): Tile {
+  private paint([x, y, level]: TilePlace, oldTarget: Target | undefined): Tile {
     const { gl, size } = this;
     this.painted++;
     const target = oldTarget ?? new Target(gl, [
       createTexture(gl, size, size, "colour", { mipmaps: true }),
       createTexture(gl, size, size, "colour", { mipmaps: true }),
     ]);
-    const margin = (TILE * MARGIN) / (size - 2 * MARGIN);
+    const squares = TILE * 2 ** level, margin = (squares * MARGIN) / (size - 2 * MARGIN);
     target.bind();
-    this.paintArea([x * TILE - margin, y * TILE - margin, TILE + 2 * margin, TILE + 2 * margin]);
+    this.paintArea([x * squares - margin, y * squares - margin, squares + 2 * margin, squares + 2 * margin]);
     for (const texture of target.textures) updateMipmaps(gl, texture);
     return { target, lastUsed: 0 };
   }
@@ -171,11 +200,13 @@ function createMap(gl: WebGL2RenderingContext, { width, depth, surface, blocked 
 }
 
 function createGrid(gl: WebGL2RenderingContext, steps: number) {
-  const points: number[] = [], indices: number[] = [];
-  for (let y = 0; y <= steps; y++) for (let x = 0; x <= steps; x++) {
-    points.push(x / steps, y / steps);
-    if (x === steps || y === steps) continue;
-    const a = y * (steps + 1) + x, b = a + steps + 1;
+  // One more row on each side is the foot of the rim.
+  const points: number[] = [], indices: number[] = [], last = steps + 2;
+  for (let y = 0; y <= last; y++) for (let x = 0; x <= last; x++) {
+    const share = (at: number) => clamp(at - 1, 0, steps) / steps;
+    points.push(share(x), share(y), x === 0 || y === 0 || x === last || y === last ? 1 : 0);
+    if (x === last || y === last) continue;
+    const a = y * (last + 1) + x, b = a + last + 1;
     indices.push(a, a + 1, b, a + 1, b + 1, b);
   }
   const layout = gl.createVertexArray();
@@ -183,7 +214,7 @@ function createGrid(gl: WebGL2RenderingContext, steps: number) {
   createBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(points));
   createBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices));
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
   gl.bindVertexArray(null);
   return { layout, count: indices.length };
 }

@@ -8,11 +8,20 @@ import type { Lamp } from "./lamp-field.ts";
 import type { Camera, LampKind } from "./look.ts";
 import { PartField } from "./part-field.ts";
 import { PieceField } from "./piece-field.ts";
+import type { View } from "./view.ts";
 import { type NumberedPlacement, type Square, divideIntoSquares, planSquares } from "./squares.ts";
 
+const DISTANT_PER_FRAME = 2; // squares in the distance that are loaded in one frame
 const TILES_PER_FRAME = 1; // tiles of ground whose heights are asked for in one frame
 
 const isGlass = ({ material }: Part) => material.kind === "glass";
+
+interface LoadedSquare {
+  readonly square: Square;
+  readonly lamps: readonly Lamp[];
+  /** Whether things rest on the stones and snow. In the distance they stand on the bare land, which is faster. */
+  readonly isExact: boolean;
+}
 
 /** Everything that stands in a place and never moves. Only the squares of the map around the camera are loaded. */
 export class Scenery {
@@ -27,7 +36,7 @@ export class Scenery {
   private squares: readonly Square[] = [];
   /** For each placement, how many lamps come before it. Lamps flicker by their number, wherever loading starts. */
   private lampsBefore = new Uint32Array();
-  private readonly loaded = new Map<string, { readonly square: Square; readonly lamps: readonly Lamp[] }>();
+  private readonly loaded = new Map<string, LoadedSquare>();
   /** The lamps of all loaded squares. */
   lamps: readonly Lamp[] = [];
 
@@ -59,21 +68,29 @@ export class Scenery {
 
   /**
    * Loads what the picture needs. In a frame with nothing else to load, it prepares one square that may soon come
-   * near. This changes the drawing target, so call it before the frame starts.
+   * near. Squares in the distance appear a few at a time, except in the first picture. This changes the drawing target,
+   * so call it before the frame starts.
    */
-  prepare(camera: Camera): void {
-    const { needed, soon, isFar } = planSquares(this.squares, camera);
+  prepare(camera: Camera, view: View, sight: number): void {
+    const { needed, soon, distant, isFar } = planSquares(this.squares, camera, view, sight), isFirst = this.loaded.size === 0;
+    const isReady = ({ key }: Square) => this.loaded.get(key)?.isExact ?? false;
     let changed = false;
     for (const { square } of [...this.loaded.values()]) if (isFar(square)) {
       this.unload(square);
       changed = true;
     }
-    const missing = needed.filter(({ key }) => !this.loaded.has(key)), next = soon.find(({ key }) => !this.loaded.has(key));
-    for (const square of missing) this.load(square);
+    const missing = needed.filter((square) => !isReady(square)), next = soon.find((square) => !isReady(square));
+    for (const square of missing) this.load(square, true);
+    // A square that comes near was loaded for the distance first, or it shows before its heights arrive.
+    const rough = [...soon, ...distant].filter(({ key }) => !this.loaded.has(key));
+    for (const square of rough.slice(0, isFirst ? rough.length : DISTANT_PER_FRAME)) {
+      this.load(square, false);
+      changed = true;
+    }
     if (missing.length === 0 && next) {
       const resting = next.placements.filter((placement) => this.rests(placement)).map(({ at }) => at);
       if (this.heights.request(resting, TILES_PER_FRAME)) {
-        this.load(next);
+        this.load(next, true);
         changed = true;
       }
     }
@@ -99,16 +116,17 @@ export class Scenery {
     return !footprint && pieces.length > 0;
   }
 
-  private load(square: Square): void {
+  private load(square: Square, isExact: boolean): void {
+    this.unload(square);
     const placed = square.placements.map((placement) => {
-      const [x, y] = placement.at, rest = this.rests(placement) ? Math.max(0, this.heights.heightAt(x, y) - 0.05) : 0;
+      const [x, y] = placement.at, rest = isExact && this.rests(placement) ? Math.max(0, this.heights.heightAt(x, y) - 0.05) : 0;
       const height = landAt(this.terrain, x, y) + rest;
       return { model: this.find(placement.model), at: [x, y, height] as Vec3, turn: placement.turn, placement };
     });
     this.parts.add(square.key, placed, (part) => !isGlass(part));
     this.glass.add(square.key, placed, isGlass);
     this.pieces.add(square.key, placed);
-    this.loaded.set(square.key, { square, lamps: placed.flatMap(({ at, placement }) => this.findLamps(placement, at)) });
+    this.loaded.set(square.key, { square, isExact, lamps: placed.flatMap(({ at, placement }) => this.findLamps(placement, at)) });
   }
 
   private findLamps({ model, turn, number }: NumberedPlacement, position: Vec3): Lamp[] {
