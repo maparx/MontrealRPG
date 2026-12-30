@@ -8,6 +8,7 @@ import { encodeFigure } from "../core/figure.ts";
 import { type MeshData, encodePack } from "../core/model-pack.ts";
 import { BUILDING_PIECES } from "../models/building-pieces.ts";
 import { CEMETERY_PIECES } from "../models/cemetery-pieces.ts";
+import { GRAVE_PIECES } from "../models/grave-pieces.ts";
 import { type House, type HouseRecipe, buildHouse, roofName } from "../models/house.ts";
 import { ORATORY_MESH, WOOD_MESH, buildOratoryMesh, buildOratoryWood } from "../models/oratory.ts";
 import { PALETTE } from "../models/palette.ts";
@@ -59,7 +60,7 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
 /** Every model of the street in one file, as it looks in a season. */
 function bakePack(season: Season): Uint8Array {
   const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {}, isThawed = season !== "winter";
-  for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES, ...CEMETERY_PIECES })) {
+  for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES, ...CEMETERY_PIECES, ...GRAVE_PIECES })) {
     if (isThawed && isSnowbank(name)) continue;
     meshes[name] = { fine: sculptPiece(recipe, "fine", season), rough: sculptPiece(recipe, "rough", season) };
   }

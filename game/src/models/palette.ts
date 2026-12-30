@@ -6,7 +6,7 @@ export const WALL = 0, PAINTED = 1, SNOW = 2, IRON = 3, PANE = 4, SLATE = 5, BRI
   GRANITE = 15, DARK_GRANITE = 16, FLOODLIT = 17, VERDIGRIS = 18, LIT_WINDOW = 19, PALE_COPPER = 20, BRONZE = 21, DIM_WINDOW = 22, WINDOW_BAR = 23,
   CARVED = 24, DARK_STONE = 25, DOOR_BRONZE = 26,
   WALL_STONE = 27, WARM_STONE = 28, SOOTY_STONE = 29, OLD_COPPER = 30,
-  FIR = 31, FAR_TWIG = 32;
+  FIR = 31, FAR_TWIG = 32, ROSE_STONE = 33;
 
 /** `WALL` and `PAINTED` take their colour from each placed copy, so one mesh serves many buildings. */
 export const PALETTE: readonly Material[] = [
@@ -45,4 +45,5 @@ export const PALETTE: readonly Material[] = [
   material("copper", "#4b5f58"),
   material("flat", "#1f2723"),
   material("flat", "#2b2623"),
+  material("limestone", "#75605a"),
 ];

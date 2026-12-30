@@ -6,12 +6,11 @@ import { type Random, pick, seededRandom } from "../core/random.ts";
 import { UNITS_PER_METRE as M } from "../core/units.ts";
 import { VAULT } from "./cemetery-pieces.ts";
 import { oratory, oratoryWood } from "./oratory.ts";
-import { ball, blade, box, rod, rods } from "./parts.ts";
+import { blade, box, rod, rods } from "./parts.ts";
 
-// Plain shapes for the first look of L'Envers. They have the size and place of the real things, so that light, fog and
-// speed can be judged before any detail is made.
+// The cemetery of the first look of L'Envers. The carved stones come from `cemetery-pieces.ts` and `grave-pieces.ts`.
 
-const GREY = material("limestone", "#74767a"), PALE = material("limestone", "#8d8e8c"), DARK = material("limestone", "#515459");
+const DARK = material("limestone", "#515459");
 const ROOT = material("bark", "#2e2521");
 
 const STONE_COLOUR: Vec3 = [0.2, 0.2, 0.2];
@@ -22,8 +21,12 @@ const BREACH = material("glow", "#b9cdf0", { glow: 1.1 });
 const MAUSOLEUM = [6, 5] as const;
 
 export function buildCemetery(): Record<string, Model> {
-  const models: Record<string, Model> = { mausoleum: mausoleum(), angel: angel(), oratory: oratory(), "oratory-wood": oratoryWood(), "vault-roots": vaultRoots(), "vault-garden": vaultGarden(), "grave-fence": { ...carved("grave-fence"), solids: [[8, 0, 7], [23, 0, 7], [38, 0, 7]] } };
-  for (let i = 1; i <= 6; i++) models[`headstone-${i}`] = plain(headstone(i));
+  const models: Record<string, Model> = {
+    mausoleum: mausoleum(), "vault-roots": vaultRoots(), "vault-garden": vaultGarden(), oratory: oratory(), "oratory-wood": oratoryWood(),
+    angel: carved(put("angel-pedestal", [0, 0, 0]), put("angel", [0, 0, 50])),
+    "grave-fence": { ...carved(put("grave-fence", [0, 0, 0])), solids: [[8, 0, 7], [23, 0, 7], [38, 0, 7]] },
+  };
+  for (let i = 1; i <= 6; i++) models[`headstone-${i}`] = carved(put(`headstone-${i}`, [0, 0, 0]));
   for (let i = 1; i <= 3; i++) models[`root-arch-${i}`] = rootArch(i);
   return models;
 }
@@ -32,10 +35,11 @@ const CANDLE = material("glow", "#ffb45a", { glow: 2.4 });
 const IVY = ["#2c3a22", "#38442a", "#232f1d", "#45422a", "#4a2c20"].map((hex) => material("flat", hex));
 const CEDAR = ["#28352a", "#313f2c", "#1f2b22", "#3b4430"].map((hex) => material("flat", hex));
 
-const carved = (mesh: string): Model => ({ parts: [], pieces: [put(mesh, [0, 0, 0])], lights: [] });
 const put = (mesh: string, at: Vec3, turn = 0): Piece =>
   ({ mesh, at, turn, scale: 1, wall: STONE_COLOUR, paint: STONE_COLOUR, seed: 0, lit: false, shadow: true });
 const plain = (parts: Part[]): Model => ({ parts, pieces: [], lights: [] });
+const carved = (...pieces: Piece[]): Model => ({ parts: [], pieces, lights: [] });
+
 
 /** A family vault with a porch of four columns. Its left and back walls are never seen, so they are plain. */
 function mausoleum(): Model {
@@ -126,31 +130,6 @@ function vaultRoots(): Model {
   // Pale light from the other side of the door falls through its bars.
   parts.push(box([wide / 2, porch - 1.4, base + 36], [40, 0.6, 46], BREACH));
   return { ...plain(parts), lights: [{ kind: "breach", at: [wide / 2, porch + 84, base + 100] }] };
-}
-
-/** A standing figure with folded wings on a pedestal, 3.7 m high. It looks along y. */
-function angel(): Model {
-  const at = (x: number, y: number, z: number): Vec3 => [x * M, y * M, z * M];
-  const parts = [
-    box(at(0, 0, 0), at(1.3, 1.3, 0.3), DARK), box(at(0, 0, 0.3), at(0.95, 0.95, 1.1), GREY),
-    rod(at(0, 0, 1.4), at(0, 0.03, 2.75), 0.36 * M, 0.2 * M, PALE), ball(at(0, 0.1, 3.18), 0.15 * M, PALE),
-  ];
-  for (const side of [-1, 1]) {
-    parts.push(rod(at(side * 0.24, 0.02, 2.75), at(side * 0.12, 0.34, 2.35), 0.08 * M, 0.06 * M, PALE));
-    parts.push(box(at(side * 0.36, -0.24, 1.85), at(0.42, 0.1, 1.75), PALE, [side * 0.35, 0, side * 0.12]));
-  }
-  return plain(parts);
-}
-
-function headstone(kind: number): Part[] {
-  const random = seededRandom(kind * 77), lean = (random() - 0.5) * 0.12, tall = (0.7 + random() * 0.5) * M, wide = (0.55 + random() * 0.25) * M;
-  const foot = box([0, 0, 0], [wide + 0.25 * M, 0.45 * M, 0.16 * M], DARK), stone = kind % 2 === 0 ? GREY : PALE;
-  if (kind <= 3) return [foot, box([0, 0, 0.12 * M], [wide, 0.17 * M, tall], stone, [0, 0, lean])];
-  if (kind <= 5) {
-    const high = tall * 1.5, arm = 0.14 * M;
-    return [foot, box([0, 0, 0.12 * M], [arm, arm, high], stone), box([0, 0, high * 0.68], [0.62 * M, arm, arm], stone)];
-  }
-  return [foot, rod([0, 0, 0.1 * M], [0, 0, 2.3 * M], 0.24 * M, 0.1 * M, stone)];
 }
 
 /** Thick roots that rise beside the path and meet above it. They span 9 m along x. */
