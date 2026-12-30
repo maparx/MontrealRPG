@@ -156,7 +156,16 @@ export class Renderer {
     targets.surfaces.bind();
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawCalls += this.drawSolids(view.matrix, view.eye, time, false, opening);
+    // Things often hide each other, and their surfaces take long to work out. So find what is in front first. The
+    // depths lie a little too far away, because two shaders may round the same point differently.
+    gl.colorMask(false, false, false, false);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1, 2);
+    drawCalls += this.drawThings("depth", view.matrix, view.eye, time, opening);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.colorMask(true, true, true, true);
+    drawCalls += this.drawThings("colours", view.matrix, view.eye, time, opening);
+    drawCalls += this.figures.draw(programs.figures.use().set("uView", view.matrix), view.matrix);
     programs.ground.use().set("uView", view.matrix)
       .texture("uFootprints", this.footprints.map.handle).set("uFootprintArea", this.footprints.place);
     drawCalls += this.ground.draw(programs.ground, tiles);
@@ -185,25 +194,27 @@ export class Renderer {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.6, 3); // keeps surfaces from shadowing themselves
-    const calls = this.drawSolids(sunView, [0, 0, 0], time, true);
+    const calls = this.drawThings("shadows", sunView, [0, 0, 0], time) +
+      this.figures.draw(this.programs.figureShadows.use().set("uView", sunView), sunView);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     return calls;
   }
 
-  private drawSolids(matrix: Mat4, eye: Vec3, time: number, forShadows: boolean, opening?: Moment["opening"]): number {
+  /** Draws what stands in the place, except figures and glass. */
+  private drawThings(step: "shadows" | "depth" | "colours", matrix: Mat4, eye: Vec3, time: number, opening?: Moment["opening"]): number {
     const { programs, look } = this, isOpen = opening !== undefined && opening.size > 0;
     const cut = isOpen ? [...opening.at, opening.size] : [0, 0, 0, 0];
-    const parts = (forShadows ? programs.partShadows : isOpen ? programs.openParts : programs.parts).use();
+    const [partProgram, pieceProgram] = step === "colours"
+      ? isOpen ? [programs.openParts, programs.openPieces] : [programs.parts, programs.pieces]
+      : isOpen ? [programs.openPartDepth, programs.openPieceDepth] : [programs.partDepth, programs.pieceDepth];
+    const parts = partProgram.use();
     parts.set("uView", matrix).set("uEye", eye).set("uTime", time).set("uWind", look.wind);
     parts.set("uOpening", cut).texture("uLand", this.ground.land.handle).texture("uNoise", this.noise.handle);
     let calls = this.scenery.parts.draw(parts, matrix);
-    const pieces = (forShadows ? programs.pieceShadows : isOpen ? programs.openPieces : programs.pieces).use();
+    const pieces = pieceProgram.use();
     pieces.set("uView", matrix).set("uEye", eye).set("uOpening", cut).texture("uNoise", this.noise.handle);
     pieces.texture("uLand", this.ground.land.handle);
-    calls += this.scenery.pieces.draw(pieces, matrix, forShadows);
-    const figures = (forShadows ? programs.figureShadows : programs.figures).use().set("uView", matrix);
-    calls += this.figures.draw(figures, matrix);
-    return calls;
+    return calls + this.scenery.pieces.draw(pieces, matrix, step === "shadows");
   }
 
   private drawLight(

@@ -14,6 +14,13 @@ interface Mesh {
   readonly count: number;
 }
 
+/** Copies of one mesh that lie next to each other in the list for the graphics card. */
+interface Run {
+  readonly mesh: Mesh;
+  readonly first: number;
+  readonly count: number;
+}
+
 interface Copy {
   readonly numbers: readonly number[];
   readonly centre: Vec3;
@@ -25,6 +32,8 @@ interface Copy {
 export class PieceField {
   private readonly gl: WebGL2RenderingContext;
   private readonly instances: WebGLBuffer;
+  /** What is listed now. The depth and the colours of one frame use the same list. */
+  private listed: { readonly matrix: Mat4 | undefined; readonly runs: readonly Run[] } = { matrix: undefined, runs: [] };
   private readonly palette: { readonly colour: Float32Array; readonly surface: Float32Array };
   private readonly meshes = new Map<
     string, { fine: Mesh; rough: Mesh; middle: Vec3; radius: number; copies: Map<string, Copy[]> }
@@ -72,8 +81,27 @@ export class PieceField {
 
   /** Returns the number of draw calls. */
   draw(program: Program, matrix: Mat4, forShadows: boolean): number {
-    const { gl } = this, isSeen = createViewTest(matrix);
-    const runs: { mesh: Mesh; first: number; count: number }[] = [];
+    const { gl } = this;
+    if (matrix !== this.listed.matrix) this.listed = { matrix, runs: this.list(matrix, forShadows) };
+    const { runs } = this.listed;
+    program.set("uShape", PIECE_SHAPE);
+    program.set("uPaletteColour", this.palette.colour).set("uPaletteSurface", this.palette.surface);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
+    for (const { mesh, first, count } of runs) {
+      gl.bindVertexArray(mesh.layout);
+      let offset = first * 4;
+      for (const [slot, size] of [[3, 4], [4, 3], [5, 3], [6, 3]] as const) {
+        gl.vertexAttribPointer(slot, size, gl.FLOAT, false, FLOATS * 4, offset);
+        offset += size * 4;
+      }
+      gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0, count);
+    }
+    return runs.length;
+  }
+
+  /** Sends all copies in view to the graphics card, one mesh after the other. */
+  private list(matrix: Mat4, forShadows: boolean): Run[] {
+    const { gl } = this, isSeen = createViewTest(matrix), runs: Run[] = [];
     const numbers: number[] = [];
     for (const { fine, rough, copies } of this.meshes.values()) {
       const first = numbers.length;
@@ -87,18 +115,7 @@ export class PieceField {
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(numbers), gl.DYNAMIC_DRAW);
-    program.set("uShape", PIECE_SHAPE);
-    program.set("uPaletteColour", this.palette.colour).set("uPaletteSurface", this.palette.surface);
-    for (const { mesh, first, count } of runs) {
-      gl.bindVertexArray(mesh.layout);
-      let offset = first * 4;
-      for (const [slot, size] of [[3, 4], [4, 3], [5, 3], [6, 3]] as const) {
-        gl.vertexAttribPointer(slot, size, gl.FLOAT, false, FLOATS * 4, offset);
-        offset += size * 4;
-      }
-      gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0, count);
-    }
-    return runs.length;
+    return runs;
   }
 
   private upload({ positions, normals, materials, shade, indices }: MeshData): Mesh {

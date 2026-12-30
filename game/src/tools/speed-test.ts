@@ -26,9 +26,10 @@ interface Result extends Smoothness {
   readonly card: string;
 }
 
+const OLD_LAPTOP = { name: "phoneQuality", detail: LOW_DETAIL, size: [1280, 720], target: 30 } as const;
 const PHONE = { name: "phoneQuality", detail: LOW_DETAIL, size: [1600, 900], target: 30 } as const;
 const COMPUTER = { name: "computerQuality", detail: HIGH_DETAIL, size: [1920, 1080], target: 60 } as const;
-const LEVELS: readonly Level[] = [PHONE, COMPUTER].flatMap((level) =>
+const LEVELS: readonly Level[] = [OLD_LAPTOP, PHONE, COMPUTER].flatMap((level) =>
   (["quietStreet", "fight", "largeMap"] as const).map((scene) => ({ ...level, scene })));
 const FIRST_MOMENT = 10; // seconds. The figure walks past the fire and has left prints
 const TRIP_START = [100, 203] as const, TRIP_SPEED = 8; // metres, and metres per second: twice as fast as the hero
@@ -42,7 +43,7 @@ const stage = find("#stage"), status = find("#status"), report = find("#report")
 // `?quick` draws a few small pictures only, for automatic checks.
 const isQuick = new URLSearchParams(location.search).has("quick");
 const seconds = isQuick ? 0.1 : 8, scale = isQuick ? 0.2 : 1;
-const levels = isQuick ? LEVELS.filter(({ name, scene }) => name === "phoneQuality" || scene === "fight") : LEVELS;
+const levels = isQuick ? LEVELS.filter(({ size: [width], scene }) => width === PHONE.size[0] || scene === "fight") : LEVELS;
 
 class InterruptedError extends Error {}
 
