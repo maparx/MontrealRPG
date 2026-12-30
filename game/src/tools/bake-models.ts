@@ -8,6 +8,7 @@ import { encodeFigure } from "../core/figure.ts";
 import { type MeshData, encodePack } from "../core/model-pack.ts";
 import { BUILDING_PIECES } from "../models/building-pieces.ts";
 import { type House, type HouseRecipe, buildHouse, roofName } from "../models/house.ts";
+import { ORATORY_MESH, buildOratoryMesh } from "../models/oratory.ts";
 import { PALETTE } from "../models/palette.ts";
 import { sculptPiece } from "../models/piece.ts";
 import { PLEX_PIECES } from "../models/plex-pieces.ts";
@@ -58,6 +59,8 @@ function bakePack(season: Season): Uint8Array {
     if (isThawed && isSnowbank(name)) continue;
     meshes[name] = { fine: sculptPiece(recipe, "fine", season), rough: sculptPiece(recipe, "rough", season) };
   }
+  const oratory = buildOratoryMesh();
+  meshes[ORATORY_MESH] = { fine: oratory, rough: oratory };
   const models = buildProps(season);
   const addHouse = (name: string, { model, roof }: House) => {
     models[name] = model;

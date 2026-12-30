@@ -54,3 +54,15 @@ large map files.
   answered a program on 2026-12-29, but the file has not been opened or tested.
 - The dome of the Oratoire was finished in 1941. Its [lantern was renovated](https://en.wikipedia.org/wiki/Saint_Joseph%27s_Oratory)
   recently, so model the historic state and check the rights first.
+
+## The Oratoire Saint-Joseph
+
+- [Official site](https://saint-joseph.org/en/incontournable/the-basilica/): the basilica is 105 m long and 97 m high, its
+  outer dome is 39 m wide, and its roofs, turrets and dome are copper. The top is 155 m above chemin Queen-Mary.
+- [Parks Canada](https://pc.gc.ca/apps/dfhd/page_nhs_eng.aspx?id=10274): a dome with eight sides, a lantern and a cross,
+  four turrets with cone-shaped roofs, a front with columns and a gable, a crypt with five arched windows, and 283 steps.
+- Four columns stand in front, by [this description](https://www.techno-science.net/fr/definitions/oratoire-saint-joseph-du-mont-royal).
+  It gives them 18 m. On photos they look shorter, so ours are 15 m with their base.
+- The order of the parts, the half-round window, the brown roofs beside a green dome and the three lanes of stairs were
+  seen on public photos and videos. None of them is copied or kept here. Heights between the known sizes are estimates.
+- `game/src/models/oratory.ts` uses these metres and shrinks them, because the building stands nearer than the real one.

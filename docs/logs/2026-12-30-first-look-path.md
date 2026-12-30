@@ -8,6 +8,8 @@
 - A path of 90 metres with graves, a mausoleum, an angel, a wood and a rise, once in Montreal at dusk in November and once
   in L'Envers. Everything new is made of plain shapes.
 - In L'Envers the light comes from the direction of the Oratoire, so the path shines and shadows point away from it.
+- The Oratoire was plain blocks at first. Now it has the proportions of the real one, with its crypt, stairs and lamps, on a
+  hill with small trees that make it look far away.
 - The camera lowers near the overlook until the dome shows, and rises again when the hero walks back.
 - Autumn as a season: `&season=autumn` shows any place in it.
 - The speed test begins with the path at 1280 x 720.

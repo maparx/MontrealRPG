@@ -4,14 +4,14 @@ import type { Model, Part } from "../core/model-pack.ts";
 import { TAU } from "../core/numbers.ts";
 import { seededRandom } from "../core/random.ts";
 import { CELL, UNITS_PER_METRE as M } from "../core/units.ts";
+import { oratory } from "./oratory.ts";
 import { ball, box, rod, rods } from "./parts.ts";
 
 // Plain shapes for the first look of L'Envers. They have the size and place of the real things, so that light, fog and
 // speed can be judged before any detail is made.
 
 const GREY = material("stone", "#74767a"), PALE = material("stone", "#8d8e8c"), DARK = material("stone", "#515459");
-const DOOR = material("iron", "#2f3436"), ROOT = material("bark", "#2e2521"), COPPER = material("copper", "#5d8f7c", { glow: 0.3 });
-const PALE_LIGHT = material("glow", "#d5e4ff", { glow: 0.9 });
+const DOOR = material("iron", "#2f3436"), ROOT = material("bark", "#2e2521");
 
 /** Ground squares that the mausoleum covers. Its door is on the side with the highest y. */
 const MAUSOLEUM = [6, 5] as const;
@@ -81,22 +81,4 @@ function rootArch(seed: number): Model {
     parts.push(...rods(points, points.map((_, i) => thick * (1.7 - Math.sin((i / 9) * Math.PI)) * M), ROOT));
   }
   return { ...plain(parts), solids: [[-half * M, 0, 0.9 * M], [half * M, 0, 0.9 * M]] };
-}
-
-/** The dome on its drum, above a broad front. It is much smaller than the real one and stands nearer, so it looks as large. */
-function oratory(): Model {
-  const small = 0.62 * M, at = (x: number, y: number, z: number): Vec3 => [x * small, y * small, z * small];
-  const parts = [
-    box(at(0, 0, 0), at(20, 14, 6), GREY), box(at(0, 7.3, 0), at(10, 1.6, 7), PALE),
-    box(at(0, 0, 6), at(13, 11, 2.4), GREY), rod(at(0, 0, 8.4), at(0, 0, 11.4), 4.1 * small, 4.1 * small, PALE),
-    ball(at(0, 0, 11.4), at(4, 4, 4.9), COPPER), rod(at(0, 0, 16), at(0, 0, 17.6), 0.6 * small, 0.5 * small, PALE_LIGHT),
-    ball(at(0, 0, 17.7), 0.6 * small, COPPER), rod(at(0, 0, 18), at(0, 0, 19.6), 0.09 * small, 0.09 * small, PALE),
-    rod(at(-0.45, 0, 19.1), at(0.45, 0, 19.1), 0.09 * small, 0.09 * small, PALE),
-  ];
-  for (let i = 0; i < 12; i++) {
-    const angle = (i / 12) * TAU;
-    parts.push(box(at(Math.cos(angle) * 4.1, Math.sin(angle) * 4.1, 9), at(0.55, 0.55, 1.7), PALE_LIGHT, [angle, 0, 0]));
-  }
-  for (let i = 0; i < 4; i++) parts.push(box(at(-3 + i * 2, 8.15, 1), at(0.7, 0.1, 4.4), PALE_LIGHT));
-  return { ...plain(parts), lights: [{ kind: "sanctuary", at: at(0, 0, 16.8) }] };
 }

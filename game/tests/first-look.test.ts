@@ -4,6 +4,7 @@ import corner from "../content/places/street-corner.json";
 import { CAMERA } from "../src/app/street.ts";
 import { lowerCamera } from "../src/app/overlook.ts";
 import { type PlaceFile, blockWildLand, isBlocked, readGround } from "../src/core/place.ts";
+import { UNITS_PER_METRE } from "../src/core/units.ts";
 import { landAt } from "../src/core/terrain.ts";
 import { buildProps } from "../src/models/props.ts";
 import { PATH_LENGTH, heightAt, makeFirstLook, onPath } from "../src/tools/make-first-look.ts";
@@ -33,7 +34,7 @@ test("both worlds share the land, the mausoleum, the angel and every grave", () 
 
 test("the dome shows at the overlook, and not on the way there", () => {
   const { at: [x, y] } = montreal.models.find(({ model }) => model === "oratory")!;
-  const top = [x, y, heightAt(x, y) + 11.5] as const; // the light above the dome
+  const top = [x, y, heightAt(x, y) + models.oratory!.lights[0]!.at[2] / UNITS_PER_METRE] as const; // the light above the dome
   const isSeen = (along: number) => {
     const spot = onPath(along), camera = lowerCamera(CAMERA, montreal.overlooks!, spot);
     const [across, up, depth] = project(createView({ ...camera, target: [...spot, heightAt(...spot) + 0.6] }, 16 / 9).matrix, top);

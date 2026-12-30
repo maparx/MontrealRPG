@@ -12,8 +12,8 @@ export type World = "montreal" | "envers";
 const SIZE = 150; // ground squares along each side
 const START = [152, 148] as const; // metres on the map
 export const PATH_LENGTH = 90; // metres, up to the overlook
-const HALF_PATH = 1.7, RISE = [47, 84], TOP = 8, VALLEY = -7, HILL = 9; // metres
-const ORATORY = 176, MAUSOLEUM = [36, -2.8], ANGEL = [26, 4.4] as const; // metres along the path, and to the right of it
+const HALF_PATH = 1.7, RISE = [47, 84], TOP = 8, VALLEY = -7, HILL = [133, 165, 5.5]; // metres
+const ORATORY = { along: 180, right: 11 }, MAUSOLEUM = [36, -2.8], ANGEL = [26, 4.4] as const; // metres along the path, and to the right of it
 const DOOR_SIDE = 3; // metres of open ground in front of the mausoleum
 const ARCHES = [54, 63, 71]; // metres along the path
 const LAMPS = [6, 22, 40, 58];
@@ -40,7 +40,7 @@ export function heightAt(x: number, y: number): number {
   const [along, right] = fromMap(x, y);
   const rolling = 0.35 * Math.sin(x / 9) * Math.cos(y / 11) * smooth(HALF_PATH + 2, 14, Math.abs(right - bend(along))) * smooth(44, 56, along);
   return TOP * smooth(RISE[0]!, RISE[1]!, along) + (VALLEY - TOP) * smooth(PATH_LENGTH + 4, 122, along) +
-    (HILL - VALLEY) * smooth(130, 164, along) + rolling;
+    (HILL[2]! - VALLEY) * clamp((along - HILL[0]!) / (HILL[1]! - HILL[0]!), 0, 1) + rolling;
 }
 
 export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed = 1854): PlayableFile {
@@ -62,7 +62,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
   taken.push({ at: [corner[0] + 3.75, corner[1] + 3.1 + DOOR_SIDE / 2], radius: 6.5 });
   // The angel looks at the path.
   add("angel", toMap(ANGEL[0], bend(ANGEL[0]) + ANGEL[1]), -Math.PI / 4 + Math.PI, 2.5);
-  add("oratory", toMap(ORATORY, 1), -Math.PI / 4, 16);
+  add("oratory", toMap(ORATORY.along, ORATORY.right), -Math.PI / 4, 16);
   LAMPS.forEach((along, i) => add(isEnvers ? "dead-lamp" : "street-lamp", toMap(along, bend(along) + (i % 2 === 0 ? 2.5 : -2.5)), 0, 1));
   if (isEnvers) ARCHES.forEach((along, i) => add(`root-arch-${i + 1}`, onPath(along), Math.PI * 0.75));
 
@@ -76,6 +76,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
   // The wood stands closer on the rise. A gap stays open towards the Oratoire.
   for (let i = 0; i < 2600; i++) {
     const along = -18 + random() * 190, right = (random() - 0.5) * 110, turn = random() * 6, inLeaf = random() < 0.4;
+    if (along > HILL[0]!) continue; // The hill has small trees of its own, which make it look far away.
     const inWood = along > 44 && along < PATH_LENGTH - 4, isPast = along >= PATH_LENGTH - 4;
     const at = toMap(along, right), spacing = inWood ? 1.9 : 3.4;
     if (awayFromPath(along, right) < (isPast ? 7 + (along - PATH_LENGTH) * 0.1 : 4.2) || !isFree(at, spacing)) continue;
@@ -86,12 +87,13 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
 
   const rows = Array.from({ length: SIZE }, (_, fromTop) => Array.from({ length: SIZE }, (_, x) => {
     const [along, right] = fromMap((x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL);
+    if (along > HILL[0]! - 6) return "h";
     return along > -25 && along < PATH_LENGTH + 2 && awayFromPath(along, right) < HALF_PATH ? "f" : "s";
   }).join(""));
   const heights = Array.from({ length: SIZE + 1 }, (_, fromTop) =>
     Array.from({ length: SIZE + 1 }, (_, x) => Math.round(heightAt(x * CELL, (SIZE - fromTop) * CELL) * 100)));
   return {
-    ground: { legend: { f: "flagstone", s: soil }, outside: soil, rows, heights },
+    ground: { legend: { f: "flagstone", s: soil, h: "snowy-soil" }, outside: soil, rows, heights },
     models, scatter: { ...scatter, wildSurfaces: [soil] }, season: "autumn", look: isEnvers ? "envers" : "november-dusk",
     hero: { figure: "warrior", at: onPath(3), turn: -Math.PI * 0.75 },
     overlooks: [{ at: onPath(PATH_LENGTH), reach: 24, pitch: 0.1, distance: 13 }],
