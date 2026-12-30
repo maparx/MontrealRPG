@@ -38,17 +38,20 @@ const LEVELS: readonly Level[] = [
 const FIRST_MOMENT = 10; // seconds. The figure walks past the fire and has left prints
 const TRIP_START = [100, 203] as const, TRIP_SPEED = 8; // metres, and metres per second: twice as fast as the hero
 const PATH_START = 30, PATH_SPEED = 6; // metres along the path in the cemetery, and metres per second. It ends at the overlook
-const FEWEST_FRAMES = 3;
 
 const language = chooseLanguage(navigator.languages);
 const say = (key: Parameters<typeof text>[1]) => text(language, key);
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const button = find<HTMLButtonElement>("#start"), copy = find<HTMLButtonElement>("#copy");
 const stage = find("#stage"), status = find("#status"), report = find("#report");
-// `?quick` draws a few small pictures only, for automatic checks.
+// `?quick` draws one small picture of each scene, for automatic checks.
 const isQuick = new URLSearchParams(location.search).has("quick");
-const seconds = isQuick ? 0.1 : 8, scale = isQuick ? 0.2 : 1;
-const levels = isQuick ? LEVELS.filter(({ size: [width], scene }) => width === PHONE.size[0] || scene === "fight" || scene === "cemetery") : LEVELS;
+const seconds = isQuick ? 0.1 : 8, scale = isQuick ? 0.2 : 1, fewestFrames = isQuick ? 1 : 3;
+const levels: readonly Level[] = isQuick ? [
+  { ...OLD_LAPTOP, scene: "cemetery" }, { ...OLD_LAPTOP, scene: "fight" }, { ...PHONE, scene: "largeMap" }, { ...COMPUTER, scene: "quietStreet" },
+] : LEVELS;
+/** The commit that this page was built from, so that results from an old copy stand out. */
+const version = import.meta.env["VITE_VERSION"]?.slice(0, 7) ?? "local";
 
 /** What to draw. Without a file, it is the street corner. */
 interface Scene {
@@ -96,7 +99,7 @@ async function measure({ models, file }: Scene, level: Level): Promise<Result> {
     const frames = async (length: number) => {
       const times: number[] = [], work: number[] = [], start = await nextFrame();
       let before = start, drawCalls = 0, passed = 0;
-      while (before - start < length * 1000 || times.length < FEWEST_FRAMES) {
+      while (before - start < length * 1000 || times.length < fewestFrames) {
         const begin = performance.now();
         drawCalls = step(passed);
         work.push(performance.now() - begin);
@@ -113,7 +116,7 @@ async function measure({ models, file }: Scene, level: Level): Promise<Result> {
 
     // The screen limits the frame rate. To see how much room is left, time single frames from start to finish.
     const drawTimes: number[] = [], start = performance.now();
-    while (performance.now() - start < seconds * 250 || drawTimes.length < FEWEST_FRAMES) {
+    while (performance.now() - start < seconds * 250 || drawTimes.length < fewestFrames) {
       await nextFrame();
       if (document.hidden) throw new InterruptedError();
       renderer.finish();
@@ -158,13 +161,18 @@ function show(results: readonly Result[]): void {
     section.append(title, list);
     return section;
   }));
-  const card = document.createElement("p");
-  card.textContent = `${say("graphicsCard")}: ${results[0]!.card}`;
-  report.append(card);
+  const origin = [
+    `${say("graphicsCard")}: ${results[0]!.card}`, `${say("browser")}: ${navigator.userAgent}`, `${say("version")}: ${version}`,
+  ];
+  report.append(...origin.map((line) => {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = line;
+    return paragraph;
+  }));
   const lines = results.flatMap((result) =>
     [heading(result), ...describe(result).map(([name, value]) => `- ${name}: ${value}`)]);
   copy.onclick = async () => {
-    await navigator.clipboard.writeText([...lines, card.textContent].join("\n"));
+    await navigator.clipboard.writeText([...lines, ...origin].join("\n"));
     copy.textContent = say("copied");
   };
   copy.textContent = say("copyResults");
@@ -203,5 +211,6 @@ document.documentElement.lang = language;
 document.title = find("h1").textContent = say("speedTest");
 find("#explanation").textContent = say("speedTestExplanation");
 button.textContent = say("startTest");
+status.textContent = `${say("version")}: ${version}`;
 button.addEventListener("click", () => void run());
 button.disabled = false;

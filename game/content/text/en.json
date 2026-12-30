@@ -24,6 +24,8 @@
   "drawTime": "Time to draw one frame",
   "drawCalls": "Draw calls",
   "graphicsCard": "Graphics card",
+  "browser": "Browser",
+  "version": "Version",
   "copyResults": "Copy the results",
   "copied": "Copied",
   "gallery": "Model gallery",
