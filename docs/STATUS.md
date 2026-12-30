@@ -33,7 +33,7 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
   evening, laid out from the city's open data, with yards and an alley.
 - The same block [in summer](https://maparx.github.io/MontrealRPG/?place=plateau-block&season=summer&peaceful). Any place
   can be shown in summer.
-- The path of the first look, with a detailed mausoleum and simple graves, in [Montreal](https://maparx.github.io/MontrealRPG/?place=first-look) and in
+- The path of the first look, with a detailed mausoleum, angel and graves, in [Montreal](https://maparx.github.io/MontrealRPG/?place=first-look) and in
   [L'Envers](https://maparx.github.io/MontrealRPG/?place=first-look-envers). It leads to an overlook on the Oratoire.
 - A [district editor](https://maparx.github.io/MontrealRPG/editor.html) to move, add and remove things, paint the ground
   and play the result.
@@ -41,7 +41,7 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 ## Next
 
 1. Measure the path again on Matth's Mac, now that the mausoleum, the ground and the Oratoire are detailed.
-2. The place in detail: angel, graves, trees, ash and roots. Then the crossing between the worlds.
+2. The place in detail: trees, drizzle, ash and roots. Then the crossing between the worlds.
 
 ## Waiting on Matth
 
