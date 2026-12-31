@@ -153,7 +153,8 @@ paints one tile per frame, also for ground that may soon come into view. Until t
 smaller pictures for the heights, and the graphics card sends them back a few frames later, so the game does not wait.
 
 Every question to the graphics card, such as `getParameter` or `checkFramebufferStatus`, waits until the card has caught up.
-On a busy card that takes several frames, so the engine asks all of them before the first picture. A browser test watches this.
+On a busy card that takes several frames, so the engine asks all of them before the first picture. Browser tests watch this.
+The same goes for shaders: the engine finishes all of them before the first picture, because that can take a quarter of a second.
 
 ## Pages for making the game
 

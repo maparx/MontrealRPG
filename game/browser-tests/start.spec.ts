@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PATH_LENGTH, onPath } from "../src/tools/make-first-look.ts";
-import { skipDrawing } from "./skip-drawing.ts";
+import { skipDrawing, watchQuestions } from "./skip-drawing.ts";
 
 // Budgets from docs/plans/custom-engine.md.
 const MOST_DRAW_CALLS = 500;
@@ -94,14 +94,17 @@ test("enemies come, and holding the strike key makes them fall", async ({ page }
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
+  const questions = await watchQuestions(page);
   await page.goto("/");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-enemies", "20", { timeout: 60_000 });
+  const before = await questions();
   await expect(page.getByRole("progressbar", { name: "Health" })).toBeVisible();
   await page.keyboard.down("Space");
   await expect(page.locator(".enemy-health").first()).toBeVisible({ timeout: 60_000 });
   await expect.poll(async () => Number(await view.getAttribute("data-enemies")), { timeout: 60_000 }).toBeLessThan(20);
   await page.keyboard.up("Space");
+  expect((await questions()).slice(before.length)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -110,9 +113,11 @@ test("a house opens when the hero walks behind it", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
+  const questions = await watchQuestions(page);
   await page.goto("/?peaceful");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-opening", "false", { timeout: 60_000 });
+  const before = await questions();
   // Around the corner and up the lane, then along the edge of the map.
   for (const [key, x, y] of [["a", 20, 3], ["w", 13.5, 2]] as const) {
     await page.keyboard.down(key);
@@ -123,6 +128,7 @@ test("a house opens when the hero walks behind it", async ({ page }) => {
     await page.keyboard.up(key);
   }
   await expect(view).toHaveAttribute("data-opening", "true");
+  expect((await questions()).slice(before.length)).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -143,18 +149,7 @@ for (const [name, metres] of [["test-area", 40], ["plateau-block", 15], ["platea
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
-  // An answer from a busy graphics card takes several frames, so the game asks its questions before it starts.
-  await page.addInitScript(() => {
-    const card = WebGL2RenderingContext.prototype, asked: string[] = Object.assign(window, { asked: [] }).asked;
-    for (const question of ["getParameter", "checkFramebufferStatus", "getError", "finish"] as const) {
-      const ask = card[question] as (...given: unknown[]) => unknown;
-      Object.assign(card, { [question](this: WebGL2RenderingContext, ...given: unknown[]) {
-        asked.push(question);
-        return ask.apply(this, given);
-      } });
-    }
-  });
-  const questions = () => page.evaluate(() => (window as unknown as { asked: string[] }).asked);
+  const questions = await watchQuestions(page);
   await page.goto(`/?place=${name}&peaceful`);
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-hero", /,/, { timeout: 60_000 });
