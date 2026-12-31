@@ -55,5 +55,8 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 - The speed on a recent mid-range laptop, [the reference](decisions/0012-speed-on-a-mid-range-laptop.md). Nobody has measured it. On Matth's old Mac,
   in Chrome at 1280 x 720, the detailed cemetery reached 35 frames per second with stops of up to 250 ms, and the quiet street
   32 without stops. That was before the rain, roots and ash.
+  On an Android phone (Mali-G715) on 2026-12-31, with rain, roots and ash, the cemetery reached 59 at 1280 x 720 in phone
+  quality, and its slowest frame took 34 ms. Computer quality at 1920 x 1080 reached 37 on the quiet street there. The crossing
+  was not part of either test.
 - That the light of the Oratoire can guide the player while the dome itself is out of the picture.
 - How the sounds are to listen to, now that the steps are quieter. Matth found them too loud on 24 December.
