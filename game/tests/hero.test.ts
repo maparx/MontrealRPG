@@ -221,6 +221,20 @@ describe("the game", () => {
     expect(far).toBeLessThan(movement.dodge.far + 0.3);
   });
 
+  test("only a dash leaves traces of the body, and they fade within a second", () => {
+    const traces = (game: Game) => game.moment(0).actors.flatMap(({ trace }) => trace ?? []);
+    const [dash, dodge] = [explore(), explore("dodge")];
+    for (const game of [dash, dodge]) {
+      game.advance(1 / 60, { direction: [0, 1], strike: true }, 1.6);
+      play(game, 0.2, {});
+    }
+    expect(traces(dodge)).toEqual([]);
+    expect(traces(dash).length).toBeGreaterThan(2);
+    expect(traces(dash)).toEqual([...traces(dash)].sort((a, b) => a - b));
+    play(dash, 0.8, {});
+    expect(traces(dash)).toEqual([]);
+  });
+
   test("the picture darkens after a miss, and the hero is back when it brightens", () => {
     const game = explore();
     game.advance(1 / 60, { direction: [0.85, 0.52], strike: true }, 1.6);

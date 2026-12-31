@@ -11,12 +11,13 @@
 - Movements for standing, walking, running, sprinting and one leap for dodge and dash. The recorded runs take huge steps, so the
   sculpting tools shorten them while the feet stay on the ground.
 - Walking, running and sprinting stay in step while they blend.
+- A dash leaves pale traces of the body that break up into ash. They cost no extra draw call and cast no shadow.
 - A game loads only the figures that its place names. Loading a third figure everywhere had pushed the first download over its limit of
   15 MB.
 
 ## Checked
 
-- Types, 240 rule tests and 22 browser tests. New tests check that the right foot is down at each step, and that left and right always take
+- Types, 241 rule tests and 22 browser tests. New tests check that the right foot is down at each step, and that left and right always take
   turns from walking to sprinting.
 - The renewed pictures by eye: the mausoleum, the gap, the overlook and the crossing show the new hero, and nothing else in them changed. The
   corner house was renewed because the gallery grew.
@@ -24,4 +25,3 @@
 ## Remaining
 
 - How the movement and the coat look at full speed. Our tests draw only a few frames per second.
-- A trace of the body and moving ash in the dash.

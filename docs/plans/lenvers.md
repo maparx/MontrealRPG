@@ -42,7 +42,7 @@ Step 3, the hero:
 - [x] A design document for movement, the dash and the camera
 - [x] Running, sprinting, the dodge, the dash over a gap and manual zoom
 - [x] The civilian with a moving coat, and movements of their own
-- [ ] A trace of the body and moving ash when they dash
+- [x] A trace of the body that breaks up into ash when they dash
 
 **Exit criteria**
 

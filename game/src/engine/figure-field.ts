@@ -12,7 +12,7 @@ const PLAIN: Readonly<Record<PictureKind, readonly [number, number, number]>> = 
 const UNIFORMS: Readonly<Record<PictureKind, string>> = {
   colour: "uPicture", bumps: "uBumps", surface: "uSurface", glow: "uGlow",
 };
-const FLOATS = 6; // place and turn, row of poses, flash
+const FLOATS = 6; // place and turn, row of poses, flash or, below 0, trace
 const POSE_FLOATS = MAX_BONES * 12;
 
 export interface FigureSource {
@@ -34,6 +34,8 @@ export interface Actor {
   readonly flash?: number;
   /** How far it has sunk into the ground, in metres. */
   readonly sunk?: number;
+  /** Draws only a pale trace that breaks up into ash, without cloth or shadow. From 1, whole, to 0, gone. */
+  readonly trace?: number;
 }
 
 interface Kind {
@@ -42,7 +44,7 @@ interface Kind {
   readonly layout: WebGLVertexArrayObject;
   readonly reach: number;
   readonly resting: readonly Vec3[];
-  readonly copies: { readonly at: Vec3; readonly numbers: readonly number[] }[];
+  readonly copies: { readonly at: Vec3; readonly isTrace: boolean; readonly numbers: readonly number[] }[];
 }
 
 /** The loose cloth of one actor. */
@@ -86,14 +88,14 @@ export class FigureField {
     const poses = new Float32Array((actors.length + 1) * POSE_FLOATS);
     this.stillRow = actors.length;
     poses.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], this.stillRow * POSE_FLOATS);
-    actors.forEach(({ id, figure: name, at: [x, y], turn, motions, flash = 0, sunk = 0 }, row) => {
+    actors.forEach(({ id, figure: name, at: [x, y], turn, motions, flash = 0, sunk = 0, trace }, row) => {
       const kind = this.kinds.get(name);
       if (!kind) throw new Error(`There is no figure called "${name}"`);
       const pose = poses.subarray(row * POSE_FLOATS, (row + 1) * POSE_FLOATS);
       poseFigure(kind.figure, motions, pose);
       const at: Vec3 = [x, y, heightAt(x, y) - sunk];
-      kind.copies.push({ at, numbers: [...at, turn, row, flash] });
-      if (kind.figure.cloths.length > 0) this.moveClothing(id, kind, pose, at, turn, time, wind);
+      kind.copies.push({ at, isTrace: trace !== undefined, numbers: [...at, turn, row, trace === undefined ? flash : -trace] });
+      if (kind.figure.cloths.length > 0 && trace === undefined) this.moveClothing(id, kind, pose, at, turn, time, wind);
     });
     const { gl } = this;
     gl.activeTexture(gl.TEXTURE0);
@@ -102,12 +104,12 @@ export class FigureField {
   }
 
   /** Returns the number of draw calls. */
-  draw(program: Program, matrix: Mat4): number {
+  draw(program: Program, matrix: Mat4, withTraces = true): number {
     const { gl } = this;
     let calls = 0;
     program.texture("uPoses", this.poses.handle);
     for (const { figure, pictures, layout, reach, copies } of this.kinds.values()) {
-      const seen = copies.filter(({ at }) => isInView(matrix, at, reach));
+      const seen = copies.filter(({ at, isTrace }) => (withTraces || !isTrace) && isInView(matrix, at, reach));
       if (seen.length === 0) continue;
       gl.bindVertexArray(layout);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);

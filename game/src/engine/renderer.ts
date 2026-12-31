@@ -306,7 +306,7 @@ export class Renderer {
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.6, 3); // keeps surfaces from shadowing themselves
     const calls = this.drawThings("shadows", sunView, eye, time) +
-      this.figures.draw(this.programs.figureShadows.use().set("uView", sunView), sunView);
+      this.figures.draw(this.programs.figureShadows.use().set("uView", sunView), sunView, false);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     return calls;
   }
