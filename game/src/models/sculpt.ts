@@ -26,6 +26,8 @@ export interface SnowCover {
   readonly seed: number;
   /** Covers every ledge, instead of leaving bare patches. */
   readonly full?: boolean;
+  /** What the cover is made of. Snow, unless it is something that no season takes away. */
+  readonly material?: number;
 }
 
 /** Changes the surface distance to carve fine detail. It may also set `shape.material`. */
@@ -62,7 +64,7 @@ export class Shape {
 
   /** Takes away everything made of snow or ice. */
   thaw(): void {
-    this.snow = undefined;
+    if ((this.snow?.material ?? SNOW) === SNOW) this.snow = undefined;
     this.solids = this.solids.filter(({ material }) => material !== SNOW && material !== ICE);
   }
 
@@ -291,7 +293,7 @@ export class Shape {
     const under = this.material;
     this.material = material;
     if (under === PANE) return bare;
-    if (cover < bare) this.material = SNOW;
+    if (cover < bare) this.material = snow.material ?? SNOW;
     const blend = snow.depth * 0.3;
     const overlap = Math.max(blend - Math.abs(bare - cover), 0);
     return Math.min(bare, cover) - (cover < bare + 0.2 ? (overlap * overlap) / (4 * blend) : 0);

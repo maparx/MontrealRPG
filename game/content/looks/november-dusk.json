@@ -17,8 +17,9 @@
   "highlightTint": [1.05, 1.0, 0.93],
   "snowCover": 0,
   "snowfall": {
-    "flakes": 420,
-    "velocity": [1.2, -0.5, -9]
+    "flakes": 1100,
+    "velocity": [1.2, -0.5, -8],
+    "kind": "rain"
   },
   "wind": 0.6,
   "sound": "wind"

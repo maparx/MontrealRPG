@@ -11,7 +11,7 @@ import { ball, blade, box, rock, rod } from "./parts.ts";
 const STRAW = ["#85784f", "#94845a", "#6a5f3c", "#726a49", "#5d6040"].map((hex) => material("flat", hex));
 const GRASS = ["#46582e", "#525f36", "#394c29", "#625f38", "#415430"].map((hex) => material("flat", hex));
 const LEAVES = ["#35492a", "#3f5230", "#2d4127", "#4a5a35", "#3d4a27"].map((hex) => material("flat", hex));
-const FADED = ["#6b4320", "#7d4f1f", "#57331c", "#8a6428", "#4a2f1d"].map((hex) => material("flat", hex));
+const FADED = ["#7a4a24", "#8a5723", "#5e3820", "#956c30", "#6a3524"].map((hex) => material("flat", hex));
 const LOOSE_STONE = material("stone", "#5a5b5a", { snow: 0.35 });
 const PLANK = material("wood", "#4c3d2d", { snow: 0.05 });
 const FALLEN_SNOW = material("snow", "#9ca2a5");
@@ -45,7 +45,7 @@ export function buildProps(season: Season = "winter"): Record<string, Model> {
   models["dead-lamp"] = single("lamp-post");
   Object.assign(models, buildCemetery());
   if (season === "summer") models["tree"] = inLeaf(models["tree"]!, LEAVES, 84);
-  if (season === "autumn") models["tree"] = inLeaf(models["tree"]!, FADED, 26);
+  if (season === "autumn") models["tree"] = inLeaf(models["tree"]!, FADED, 30, true);
   const blades = season === "summer" ? GRASS : STRAW;
   for (let i = 1; i <= 6; i++) {
     const random = seededRandom(i * 101);
@@ -69,9 +69,9 @@ function single(mesh: string): Model {
   return { parts: [], pieces: [piece], lights: [] };
 }
 
-/** Leaves in clumps around the branches. They sway in the wind. */
-function inLeaf(tree: Model, colours: readonly Material[], clumps: number): Model {
-  const random = seededRandom(23), perClump = 15, middle: Vec3 = [3, -2, 112], reach: Vec3 = [60, 60, 48];
+/** Leaves in clumps around the branches. They sway in the wind. The last leaves of autumn are small, pointed and loose. */
+function inLeaf(tree: Model, colours: readonly Material[], clumps: number, isLast = false): Model {
+  const random = seededRandom(23), perClump = isLast ? 20 : 15, middle: Vec3 = [3, -2, 112], reach: Vec3 = [60, 60, 48];
   const inBall = (): Vec3 => {
     const angle = random() * TAU, height = random() * 2 - 1, across = Math.sqrt(1 - height * height);
     return [Math.cos(angle) * across, Math.sin(angle) * across, height];
@@ -84,6 +84,12 @@ function inLeaf(tree: Model, colours: readonly Material[], clumps: number): Mode
       const offset = inBall(), [x, y, z] = clump.map((value, axis) => value + offset[axis]! * 14 * random()) as unknown as Vec3;
       const facing = random() * TAU, half = 1.8 + random() * 1.6, length = 5 + random() * 4.5, droop = (random() - 0.65) * length;
       const dx = Math.cos(facing) * half, dy = Math.sin(facing) * half, ex = -Math.sin(facing) * length, ey = Math.cos(facing) * length;
+      if (isLast) {
+        const w = 1.1 + random() * 0.8, long = 1.5 + random() * 1.1, tilt = (random() - 0.5) * w * 1.6, c = Math.cos(facing), s = Math.sin(facing);
+        parts.push(blade([[x, y, z], [x + c * w - s * long, y + s * w + c * long, z - long * 0.4 + tilt],
+          [x - s * long * 2.2, y + c * long * 2.2, z - long * 1.3], [x - c * w - s * long, y - s * w + c * long, z - long * 0.4 - tilt]], pick(random, colours), random() * 40));
+        continue;
+      }
       parts.push(blade(
         [[x - dx, y - dy, z], [x + dx, y + dy, z], [x + dx * 0.4 + ex, y + dy * 0.4 + ey, z + droop], [x - dx * 0.4 + ex, y - dy * 0.4 + ey, z + droop]],
         pick(random, colours), random() * 40,

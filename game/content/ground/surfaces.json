@@ -91,7 +91,7 @@
     "wetness": 1,
     "hardEdge": false,
     "pavement": false,
-    "litter": [0.05, 0.05, 0.056, 0.15]
+    "litter": [0.085, 0.085, 0.09, 0.15]
   },
   "dead-soil": {
     "pattern": "turf",
@@ -101,7 +101,7 @@
     "wetness": 0,
     "hardEdge": false,
     "pavement": false,
-    "litter": [0.05, 0.05, 0.056, 0.4]
+    "litter": [0.085, 0.085, 0.09, 0.42]
   },
   "rock": {
     "pattern": "rock",

@@ -3,7 +3,7 @@
 - **Status:** Done, continued by [L'Envers](lenvers.md)
 - **Updated:** 2026-12-30
 
-The open points of phases 3 to 5 no longer hold anything up. Speed is now judged on Matth's Mac, and rue Fabre waits.
+The open points of phases 3 to 5 no longer hold anything up. Speed is now judged on a recent mid-range laptop, and rue Fabre waits.
 
 ## Goal
 
@@ -109,7 +109,7 @@ Replaced by [the L'Envers plan](lenvers.md), as [decision 0009](../decisions/000
 
 ## Budgets
 
-The frame rates are replaced by [decision 0011](../decisions/0011-speed-on-the-mac.md). The others still hold.
+The frame rates are replaced by [decision 0012](../decisions/0012-speed-on-a-mid-range-laptop.md). The others still hold.
 
 | Measure | Target |
 | --- | --- |

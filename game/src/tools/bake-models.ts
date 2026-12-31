@@ -15,6 +15,7 @@ import { PALETTE } from "../models/palette.ts";
 import { sculptPiece } from "../models/piece.ts";
 import { PLEX_PIECES } from "../models/plex-pieces.ts";
 import { buildProps } from "../models/props.ts";
+import { ROOT_PIECES } from "../models/root-pieces.ts";
 import { type Season, isSnowbank, thaw, withoutSnow } from "../models/season.ts";
 import { type TriplexRecipe, buildTriplex } from "../models/triplex.ts";
 import { STREET_PIECES } from "../models/street-pieces.ts";
@@ -60,7 +61,7 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
 /** Every model of the street in one file, as it looks in a season. */
 function bakePack(season: Season): Uint8Array {
   const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {}, isThawed = season !== "winter";
-  for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES, ...CEMETERY_PIECES, ...GRAVE_PIECES })) {
+  for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES, ...CEMETERY_PIECES, ...GRAVE_PIECES, ...ROOT_PIECES })) {
     if (isThawed && isSnowbank(name)) continue;
     meshes[name] = { fine: sculptPiece(recipe, "fine", season), rough: sculptPiece(recipe, "rough", season) };
   }

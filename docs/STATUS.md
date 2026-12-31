@@ -40,8 +40,9 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 
 ## Next
 
-1. Measure the path again on Matth's Mac, now that the mausoleum, the ground and the Oratoire are detailed.
-2. The place in detail: trees, drizzle, ash and roots. Then the crossing between the worlds.
+1. The crossing between the worlds.
+2. A design document for movement, the dash and the camera.
+3. Measure the path on a recent mid-range laptop, in Chrome and Firefox.
 
 ## Waiting on Matth
 
@@ -50,7 +51,8 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 
 ## Not proven yet
 
-- A steady 30 frames per second on the Mac. In Chrome at 1280 x 720 on 2026-12-30 the cemetery path reached 39 and the quiet
-  street 33, with short stops. The detailed cemetery has not been measured.
+- The speed on a recent mid-range laptop, [the reference](decisions/0012-speed-on-a-mid-range-laptop.md). Nobody has measured it. On Matth's old Mac,
+  in Chrome at 1280 x 720, the detailed cemetery reached 35 frames per second with stops of up to 250 ms, and the quiet street
+  32 without stops. That was before the rain, roots and ash.
 - That the light of the Oratoire can guide the player while the dome itself is out of the picture.
 - How the sounds are to listen to, now that the steps are quieter. Matth found them too loud on 24 December.
