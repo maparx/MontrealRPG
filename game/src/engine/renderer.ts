@@ -302,7 +302,7 @@ export class Renderer {
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lamps.halos);
       calls++;
     }
-    const { flakes, velocity, isRain = false } = look.snowfall;
+    const { flakes, velocity, kind: falling } = look.snowfall;
     const airColour = mix(look.skyColour, look.sun.colour, 0.25);
     if (lamps.fires > 0) {
       lamps.use(programs.fire.use()).texture("uDepth", depth).texture("uNoise", this.noise.handle)
@@ -326,8 +326,10 @@ export class Renderer {
       calls++;
     }
     if (flakes > 0) {
-      const colour = airColour.map((value) => value * 1.5);
-      programs.snowfall.use().texture("uDepth", depth).set("uRain", isRain ? 1 : 0)
+      const grey = (airColour[0] + airColour[1] + airColour[2]) / 3;
+      const colour = airColour.map((value) => (falling === "ash" ? (value + grey) * 0.36 : value * 1.5));
+      programs.snowfall.use().texture("uDepth", depth)
+        .set("uRain", falling === "rain" ? 1 : 0).set("uAsh", falling === "ash" ? 1 : 0)
         .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
         .set("uTarget", camera.target).set("uLandHeight", this.landUnder(camera)).set("uRight", view.right).set("uUp", view.up)
         .set("uWind", velocity).set("uTime", time).set("uColour", colour);

@@ -19,7 +19,7 @@
   "snowfall": {
     "flakes": 1100,
     "velocity": [1.2, -0.5, -8],
-    "isRain": true
+    "kind": "rain"
   },
   "wind": 0.6,
   "sound": "wind"

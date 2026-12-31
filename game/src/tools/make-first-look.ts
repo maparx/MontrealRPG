@@ -91,6 +91,14 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     add(inLeaf && !isEnvers ? "tree" : "bare-tree", at, turn, spacing);
   }
 
+  // In L'Envers, roots creep over the ground beside the path, more of them up the rise. They come last, so that both
+  // worlds keep the same graves and trees.
+  for (let i = 0; isEnvers && i < 90; i++) {
+    const along = 8 + 78 * random() ** 0.7, side = random() < 0.5 ? -1 : 1, out = 2.6 + random() * 5;
+    const at = toMap(along, bend(along) + side * out);
+    if (isFree(at, 0.7)) add(`root-sprawl-${1 + (i % 2)}`, at, random() * 6, 0.7);
+  }
+
   const rows = Array.from({ length: SIZE }, (_, fromTop) => Array.from({ length: SIZE }, (_, x) => {
     const [along, right] = fromMap((x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL);
     const [mapX, mapY] = [(x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL];

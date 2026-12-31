@@ -67,7 +67,8 @@ Do not create other top-level folders or document locations without a recorded d
 ## Engine
 
 Our own WebGL 2 engine in TypeScript. The browser is the main version. Speed is
-judged on Matth's Mac, and phones are a bonus: see `docs/decisions/0011-speed-on-the-mac.md`.
+judged on a recent mid-range laptop, and phones are a bonus: see
+`docs/decisions/0012-speed-on-a-mid-range-laptop.md`.
 
 Run these in `game/`:
 

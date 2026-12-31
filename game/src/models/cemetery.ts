@@ -5,6 +5,7 @@ import { TAU } from "../core/numbers.ts";
 import { type Random, pick, seededRandom } from "../core/random.ts";
 import { UNITS_PER_METRE as M } from "../core/units.ts";
 import { VAULT } from "./cemetery-pieces.ts";
+import { ARCH_HALF } from "./root-pieces.ts";
 import { oratory, oratoryWood } from "./oratory.ts";
 import { blade, box, rod, rods } from "./parts.ts";
 
@@ -27,7 +28,11 @@ export function buildCemetery(): Record<string, Model> {
     "grave-fence": { ...carved(put("grave-fence", [0, 0, 0])), solids: [[8, 0, 7], [23, 0, 7], [38, 0, 7]] },
   };
   for (let i = 1; i <= 6; i++) models[`headstone-${i}`] = carved(put(`headstone-${i}`, [0, 0, 0]));
-  for (let i = 1; i <= 3; i++) models[`root-arch-${i}`] = rootArch(i);
+  for (let i = 1; i <= 3; i++) {
+    // The feet are round obstacles.
+    models[`root-arch-${i}`] = { ...carved(put(`root-arch-${i}`, [0, 0, 0])), solids: [-1, 1].map((side) => [side * ARCH_HALF * M, 0, 0.9 * M]) };
+  }
+  for (let i = 1; i <= 2; i++) models[`root-sprawl-${i}`] = carved(put(`root-sprawl-${i}`, [0, 0, 0]));
   return models;
 }
 
@@ -130,18 +135,4 @@ function vaultRoots(): Model {
   // Pale light from the other side of the door falls through its bars.
   parts.push(box([wide / 2, porch - 1.4, base + 36], [40, 0.6, 46], BREACH));
   return { ...plain(parts), lights: [{ kind: "breach", at: [wide / 2, porch + 84, base + 100] }] };
-}
-
-/** Thick roots that rise beside the path and meet above it. They span 9 m along x. */
-function rootArch(seed: number): Model {
-  const random = seededRandom(seed * 19), half = 4.5, parts: Part[] = [];
-  for (let strand = 0; strand < 4; strand++) {
-    const high = 3.1 + random() * 1.3, shift = (random() - 0.5) * 1.6, twist = random() * TAU, thick = 0.13 + random() * 0.15;
-    const points = Array.from({ length: 10 }, (_, i): Vec3 => {
-      const share = i / 9, angle = share * Math.PI, wave = Math.sin(share * 7 + twist) * 0.35;
-      return [-Math.cos(angle) * half * M, (shift + wave) * M, (Math.sin(angle) ** 0.7 * high - 0.3 + wave * 0.3) * M];
-    });
-    parts.push(...rods(points, points.map((_, i) => thick * (1.7 - Math.sin((i / 9) * Math.PI)) * M), ROOT));
-  }
-  return { ...plain(parts), solids: [[-half * M, 0, 0.9 * M], [half * M, 0, 0.9 * M]] };
 }

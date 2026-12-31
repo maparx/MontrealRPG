@@ -2,9 +2,11 @@
 uniform mat4 uView;
 uniform vec3 uEye, uTarget, uRight, uUp, uWind;
 uniform float uRain; // 1 for drops, 0 for flakes
+uniform float uAsh; // 1 for scraps of ash that tumble
 uniform float uTime, uLandHeight; // metres, where the land is under the camera target
 out vec2 vCorner;
 out float vStrength;
+out float vSeed;
 out vec3 vWorld;
 
 float random(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -23,8 +25,14 @@ void main() {
     vWorld = at + side * vCorner.x * max(0.004, away * 0.00055) + way * vCorner.y * (0.11 + 0.15 * some);
   } else {
     vec3 trail = normalize(mix(uUp, normalize(uWind), 0.55));
-    vWorld = at + (uRight * vCorner.x + trail * vCorner.y * 1.5) * (0.016 + 0.02 * some);
+    vec3 snow = (uRight * vCorner.x + trail * vCorner.y * 1.5) * (0.016 + 0.02 * some);
+    // Ash is a flat scrap that turns over as it sinks, so it looks wide and then thin.
+    float turn = uTime * (0.7 + some) + flake, flip = 0.25 + 0.75 * abs(sin(uTime * (0.9 + 1.3 * some) + flake * 3.0));
+    vec2 scrap = vec2(vCorner.x, vCorner.y * flip) * (0.022 + 0.05 * some * some);
+    scrap = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * scrap;
+    vWorld = at + mix(snow, uRight * scrap.x + uUp * scrap.y, uAsh);
   }
+  vSeed = flake;
   vStrength = smoothstep(5.0, 10.0, away) * (0.35 + 0.5 * random(flake + 5.0)) * mix(1.0, 0.42, uRain);
   gl_Position = uView * vec4(vWorld, 1.0);
 }

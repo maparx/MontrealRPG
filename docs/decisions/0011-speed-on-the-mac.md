@@ -1,6 +1,6 @@
 # 0011: Judge speed on Matth's Mac
 
-- **Status:** Accepted
+- **Status:** Superseded by [0012](0012-speed-on-a-mid-range-laptop.md), which keeps its numbers
 - **Date:** 2026-12-30
 - **Decided by:** Matth
 

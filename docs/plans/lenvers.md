@@ -1,11 +1,11 @@
 # Plan: L'Envers, first chapter
 
 - **Status:** Active
-- **Updated:** 2026-12-30
+- **Updated:** 2026-12-31
 
 ## Goal
 
-A player explores the first chapter from beginning to end in 10 to 15 minutes, on Matth's Mac, in French or English.
+A player explores the first chapter from beginning to end in 10 to 15 minutes, on a mid-range laptop, in French or English.
 The [game brief](../design/brief.md) describes it.
 
 Matth approved phase 1. Every later phase needs its own approval.
@@ -20,7 +20,7 @@ Matth approved phase 1. Every later phase needs its own approval.
 
 ### Phase 1: first look
 
-**Result:** Matth walks past a mausoleum on their Mac, sees the world change, and recognizes the Oratoire through trees and
+**Result:** Matth walks past a mausoleum, sees the world change, and recognizes the Oratoire through trees and
 fog.
 
 Step 1, speed:
@@ -29,7 +29,8 @@ Step 1, speed:
 - [x] A camera that lowers to the horizon, with complete ground and a far limit of its own
 - [x] Simple distant versions of trees
 - [x] The test path in bare shapes with light and fog, measured on the Mac: 39 frames per second in Chrome at 1280 x 720 on
-  2026-12-30, with short stops of about 150 ms. The detailed place and Firefox are still to be measured
+  2026-12-30, with short stops of about 150 ms. The detailed place then reached 35.
+  Firefox is still to be measured
 
 Step 2, the place:
 
@@ -48,7 +49,7 @@ Step 3, the hero:
 - [ ] Someone who does not know the path finds the way by the light alone
 - [ ] The landing of the dash is visible in the darkest stretch, and a missed dash returns to safe ground
 - [ ] The path works with the mouse alone and with the keyboard alone
-- [ ] The Mac meets [the speed target](../decisions/0011-speed-on-the-mac.md) in Firefox and Chrome
+- [ ] A recent mid-range laptop meets [the speed target](../decisions/0012-speed-on-a-mid-range-laptop.md) in Firefox and Chrome
 - [ ] Matth approves the look, separately from the speed
 
 ### Phase 2: the whole journey in plain shapes
@@ -68,7 +69,7 @@ Step 3, the hero:
 
 **Exit criteria**
 
-- [ ] Each place meets the speed target on the Mac
+- [ ] Each place meets the speed target
 - [ ] Each real monument has its source, rights and transcription recorded
 - [ ] The next place loads while the player walks, without a visible stop. A short transition indoors is allowed
 - [ ] Matth approves each third before the next one starts
