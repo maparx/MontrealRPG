@@ -130,6 +130,10 @@ square of it per frame, `enter` switches to it, and `crossing.frag.glsl` leads o
 spot and the other place under `crossing`. `src/app/crossing-over.ts` runs it: see [the design](../design/systems/crossing.md).
 Add `&crossed=0.5` to a still picture to see it halfway.
 
+A place with `movement` is explored instead of fought in: `src/rules/explorer.ts` moves the hero there, with sprint, dodge or dash.
+Its `gaps` name the two landings of each strip that only a dash can cross. The land itself is lower there, which stops walkers.
+See [the design](../design/systems/movement.md). `&at=30,40` also starts a game on another spot.
+
 A map can have a height for each corner of its ground squares (`heights` in the place file). `src/core/terrain.ts` and
 `src/engine/shaders/land.glsl` calculate the height between the corners in the same way, so change both together.
 Buildings need level ground. Stairs are a model on an even slope: the ground under them uses the surface `steps`, which
@@ -190,6 +194,9 @@ Results of `speed-test.html` for the quiet street. Up to 29 December, the engine
 | 2026-12-30 | Laptop, Intel UHD 617, Chrome | Phone, 1280 x 720 | 33 (target 30) | 34.2 ms | 38.7 ms |
 | 2026-12-30 | Laptop, Intel UHD 617, Chrome | Phone, 1600 x 900 | 21 (target 30) | 50.9 ms | 53.5 ms |
 | 2026-12-30 | Laptop, Intel UHD 617, Chrome | Computer, 1920 x 1080 | 12 (target 60) | 100.7 ms | 89.7 ms |
+| 2026-12-31 | Phone, Mali-G715 | Phone, 1280 x 720 | 59 (target 30) | 17.0 ms | 23.4 ms |
+| 2026-12-31 | Phone, Mali-G715 | Phone, 1600 x 900 | 59 (target 30) | 17.0 ms | 25.7 ms |
+| 2026-12-31 | Phone, Mali-G715 | Computer, 1920 x 1080 | 37 (no target on a phone) | 84.0 ms | 34.4 ms |
 
 On 30 December, the other scenes at 1280 x 720 on that laptop, with version 220818b:
 

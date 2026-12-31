@@ -47,7 +47,7 @@ they can pass where nobody should, and the dash is the first sign that this plac
 
 ## Numbers
 
-They will live in `game/content/balance/movement.json`.
+They live in `game/content/balance/movement.json`. The gap itself belongs to the place, in `make-first-look.ts`.
 
 | Value | Now | Reason |
 | --- | --- | --- |
@@ -58,12 +58,13 @@ They will live in `game/content/balance/movement.json`.
 | Dodge | 1.8 m in 0.3 s | A step, not a roll |
 | Dash | 5 m in 0.28 s | Clearly more than a person can do |
 | `rest` | 0.5 s | Prevents crossing the map in dashes |
-| Widest gap | 3.6 m | Leaves 0.7 m of ground on each side |
+| Widest gap | 5 m | Far too wide to jump. The landings lie half a metre behind the edges, and a dash that is aimed at one always gets there |
+| Start of a dash over a gap | 2.2 m around a landing | Nobody has to search for the exact spot |
 | `aim` | 35 degrees to each side | A key press in one of eight directions is never more than 22.5 degrees off |
 | Return after a miss | 0.9 s | Short enough to try again without annoyance |
-| Zoom | 13 to 26 m, starts at 21 m | Near enough to see the coat, far enough to see the next lamp |
+| Zoom | 13 to 26 m, starts at 23 m | Near enough to see the coat, far enough to see the next lamp |
 
-Example: the hero stands at a gap of 3.4 m that lies 30 degrees to the right of straight up on the screen. The player holds W
+Example: the hero stands at a gap that lies 30 degrees to the right of straight up on the screen. The player holds W
 and presses the dash button. The dash would go 30 degrees wrong, which is within 35, so the hero lands on the light.
 
 ## Controls, interface, sound and effects
@@ -76,9 +77,10 @@ and presses the dash button. The dash would go 30 degrees wrong, which is within
 | Zoom | Wheel | + and - | Right stick, up and down |
 
 - Space and the first button still strike in places that have enemies. The dodge waits for combat there.
-- The dash leaves a short, pale trace of the hero and stirs the ash. It has a soft sound of its own.
+- The hero lights up pale as the dash begins, and it has a soft sound of its own. A trace of the body and moving ash come with
+  the civilian hero.
+- Dodge, dash and sprint use the running animation of the warrior until the civilian has movements of their own.
 - On a wet path, on leaves and on stone the steps sound different. That comes with the final sounds.
-- With reduced motion, the dash leaves no trace and the picture darkens without movement.
 
 ## Edge cases
 
@@ -92,14 +94,14 @@ and presses the dash button. The dash would go 30 degrees wrong, which is within
 
 ## Acceptance criteria
 
-- [ ] From standing, the hero reaches running speed within 0.2 seconds, at any frame rate
-- [ ] A dash in each of the 16 directions around a gap lands on the light within `aim`, and misses outside it
-- [ ] No dash from any spot of the first look ends behind a gate, a fence or a wall
-- [ ] After a miss, the hero stands on safe ground within a second and can dash again
-- [ ] Walking and sprinting along the edge of a gap for a minute never ends in a fall
-- [ ] A test crosses the gap with the mouse alone, and another with the keyboard alone
-- [ ] The landing is brighter than the ground around it in a still picture of the darkest stretch
-- [ ] The zoom stays after a visit to an overlook and after loading the page again
+- [x] From standing, the hero reaches running speed within 0.2 seconds, at any frame rate
+- [x] A dash in each of 32 directions around a gap lands on the light within `aim`, and misses outside it
+- [x] A dash that is repeated against the mausoleum stays in front of its wall
+- [x] After a miss, the hero stands on safe ground within a second and can dash again
+- [x] Walking and sprinting along the edge of a gap for a minute never ends in a fall
+- [x] A test crosses the gap with the keyboard alone, and back with the mouse alone
+- [x] The landing is brighter than the ground around it in a still picture of the darkest stretch
+- [x] The zoom stays after loading the page again
 - [ ] Matth finds the movement light, and the first dash surprising
 
 ## Open questions

@@ -36,6 +36,8 @@ export interface Moment {
   /** Opens a round view through everything in front of a place. Its size goes from 0 to 1. */
   readonly opening?: { readonly at: Vec3; readonly size: number };
   readonly change?: Change;
+  /** Darkens the picture, from 0 to 1. */
+  readonly dark?: number;
 }
 
 /** A place with everything that is loaded for it. */
@@ -211,7 +213,7 @@ export class Renderer {
   }
 
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
-  draw(camera: Camera, { actors, footprints, hits = [], opening, change }: Moment, time: number, width: number, height: number): FrameReport {
+  draw(camera: Camera, { actors, footprints, hits = [], opening, change, dark = 0 }: Moment, time: number, width: number, height: number): FrameReport {
     const { canvas, gl, look, programs } = this;
     if (canvas.width !== width || canvas.height !== height || !this.targets) {
       canvas.width = width;
@@ -258,7 +260,7 @@ export class Renderer {
     drawCalls += this.drawLight(targets, view, sunView, half, camera, time);
     drawCalls += this.drawSeeThrough(targets, view, sunView, half, camera, time);
     drawCalls += this.drawAir(targets, view, camera, hits, time);
-    drawCalls += this.finishPicture(targets, view, time, change);
+    drawCalls += this.finishPicture(targets, view, time, dark, change);
     return { drawCalls, width, height };
   }
 
@@ -447,7 +449,7 @@ export class Renderer {
   }
 
   /** Lets bright places glow, sets the mood of the colours, and smooths the edges. */
-  private finishPicture(targets: Targets, view: View, time: number, change?: Change): number {
+  private finishPicture(targets: Targets, view: View, time: number, dark: number, change?: Change): number {
     const { gl, programs, look } = this;
     let source = targets.light;
     targets.glowDown.forEach((target, level) => {
@@ -470,7 +472,7 @@ export class Renderer {
     programs.grade.use()
       .texture("uNoise", this.noise.handle)
       .texture("uSource", targets.light.textures[0]!.handle).texture("uGlow", source.textures[0]!.handle)
-      .set("uExposure", look.exposure).set("uSaturation", look.saturation).set("uTime", time)
+      .set("uExposure", look.exposure * (1 - dark) ** 2).set("uSaturation", look.saturation).set("uTime", time)
       .set("uShadowTint", look.shadowTint).set("uHighlightTint", look.highlightTint);
     this.fillPicture();
     const picture = change && this.before ? this.leadOver(targets, this.before, view, change) : targets.graded;

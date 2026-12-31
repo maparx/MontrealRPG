@@ -8,6 +8,7 @@ import { type View, createView, pointOnGround } from "../engine/view.ts";
 import {
   type Enemy, type Fight, type FightEvent, type FightNumbers, type Fighter, type HeroWish, startFight, stepFight,
 } from "../rules/fight.ts";
+import { type Burst, type Explorer, type Gap, type MovementNumbers, startExplorer, stepExplorer } from "../rules/explorer.ts";
 import type { Obstacles, Spot } from "../rules/obstacles.ts";
 import { type Look, animate } from "./animate.ts";
 import type { Held } from "./controls.ts";
@@ -31,6 +32,13 @@ const KEEP_HITS = 1; // second, longer than any spark lasts
 const OPEN_TIME = 0.25; // seconds until a building that hides the hero has opened
 const SHOW_HEALTH = 4; // seconds that an enemy shows its health after a hit
 const REMEMBER = 0.25; // seconds that a press of the strike button counts, so one near the end of a strike is not lost
+const EDGE = 0.8; // how far from the middle of the picture, from 0 to 1, the mouse makes the hero sprint
+const ZOOM_STEP = 1.5; // metres for each step of the wheel
+const ZOOM_SPEED = 10; // metres per second with a stick
+const GLOW = 0.75; // how strongly the hero lights up when a dash begins
+const ARC = 0.3; // metres that a dash over a gap rises
+const FALL = 9; // metres per second, faster every second, after a miss
+const DARKEN = 0.22; // seconds
 const SINK_AFTER = 4; // seconds until a body starts to sink into the ground
 
 /** Where everyone starts. */
@@ -44,10 +52,13 @@ export interface FightPlace {
   /** Whether a building stands between two points. */
   readonly isHidden?: (from: Vec3, eye: Vec3) => boolean;
   readonly overlooks?: readonly Overlook[];
+  /** What the button for quick movement does, in a place to explore instead of to fight in. */
+  readonly movement?: Burst;
+  readonly gaps?: readonly Gap[];
 }
 
 export interface GameSound {
-  readonly name: "step" | "swing" | "hit" | "hurt" | "fall";
+  readonly name: "step" | "swing" | "hit" | "hurt" | "fall" | "dodge" | "dash" | "miss";
   readonly at: Spot;
 }
 
@@ -69,7 +80,15 @@ export class Game {
   private place: FightPlace;
   private readonly numbers: FightNumbers;
   private readonly looks: { readonly hero: Look; readonly enemy: Look };
-  private readonly view: Camera;
+  private readonly moves: MovementNumbers;
+  private readonly startView: Camera;
+  /** The distance of the camera that the player chose. */
+  private wantedZoom: number;
+  private zoomed: number;
+  private explorer: Explorer;
+  private wasStriking = false;
+  private burst: { readonly toward?: Spot } | undefined;
+  private dark = 0;
   private readonly random: Random;
   private before: Fight;
   private now: Fight;
@@ -93,11 +112,14 @@ export class Game {
   private hits: (Omit<Hit, "age"> & { readonly made: number })[] = [];
   private hitCount = 0;
 
-  constructor(place: FightPlace, numbers: FightNumbers, looks: { hero: Look; enemy: Look }, view: Camera, seed = 1) {
+  constructor(place: FightPlace, numbers: FightNumbers, moves: MovementNumbers, looks: { hero: Look; enemy: Look }, view: Camera, seed = 1) {
     this.place = place;
     this.numbers = numbers;
     this.looks = looks;
-    this.view = view;
+    this.moves = moves;
+    this.startView = view;
+    this.wantedZoom = this.zoomed = view.distance;
+    this.explorer = startExplorer(place.at, place.turn);
     this.random = seededRandom(seed);
     this.now = this.before = startFight(place.at, place.turn, place.enemies, numbers);
     this.middle = this.above(place.at);
@@ -106,8 +128,24 @@ export class Game {
   /** Goes on in another place with the same map. The hero and the camera stay as they are. */
   enter(place: FightPlace): void {
     this.place = place;
-    this.goal = this.target = undefined;
+    this.goal = this.target = this.burst = undefined;
     this.open = 0;
+    const { burst: _, ...still } = this.explorer;
+    this.explorer = still;
+  }
+
+  private get view(): Camera {
+    return { ...this.startView, distance: this.zoomed };
+  }
+
+  /** How far away the camera stays, in metres. */
+  get zoom(): number {
+    return this.wantedZoom;
+  }
+
+  set zoom(metres: number) {
+    const { nearest, farthest } = this.moves.zoom;
+    this.wantedZoom = Math.min(Math.max(metres, nearest), farthest);
   }
 
   /** Where the hero is drawn: between the last two steps of the rules, so it moves evenly at any frame rate. */
@@ -141,12 +179,24 @@ export class Game {
   advance(seconds: number, held: Held, aspect: number): readonly GameSound[] {
     const passed = Math.min(seconds, LONGEST_FRAME), wish = this.readWish(held, passed, aspect);
     const sounds: GameSound[] = [];
+    if (held.zoomSteps || held.zoomSpeed) this.zoom += (held.zoomSteps ?? 0) * ZOOM_STEP + (held.zoomSpeed ?? 0) * ZOOM_SPEED * passed;
+    this.zoomed += (this.wantedZoom - this.zoomed) * (1 - Math.exp(-FOLLOW * passed));
+    if (held.strike && (!this.wasStriking || held.aim)) {
+      const toward = held.aim && this.pointAt(createView(this.camera, aspect), held.aim, 0);
+      this.burst = toward ? { toward } : {};
+    }
+    this.wasStriking = held.strike ?? false;
+    const sprint = held.sprint || (!held.tapped && held.point !== undefined && Math.max(...held.point.map(Math.abs)) > EDGE);
     if (held.strike) this.strikeWanted = REMEMBER;
     this.shaken += passed;
     const waits = Math.min(this.frozen, passed);
     this.frozen -= waits;
     for (this.left += passed - waits; this.left >= STEP; this.left -= STEP) {
       this.before = this.now;
+      if (this.place.movement) {
+        this.explore(wish, sprint, sounds);
+        continue;
+      }
       const { fight, events } = stepFight(
         this.now, { ...wish, strike: this.strikeWanted > 0 }, STEP, this.place.obstacles, this.numbers, this.random,
       );
@@ -162,7 +212,9 @@ export class Game {
       this.startAgain();
     }
     const { at } = this.hero, share = 1 - Math.exp(-FOLLOW * passed);
-    this.middle = mix(this.middle, this.above(at), share);
+    this.middle = mix(this.middle, [...at, this.heightOf(at)], share);
+    const isFalling = (this.explorer.missed ?? 0) > DARKEN;
+    this.dark = Math.min(Math.max(this.dark + (isFalling ? passed : -passed) / DARKEN, 0), 1);
     const { eye } = createView(this.camera, aspect), hidden = this.place.isHidden?.(this.above(at, CHEST), eye) ?? false;
     this.open = Math.min(Math.max(this.open + (hidden ? passed : -passed) / OPEN_TIME, 0), 1);
     return sounds;
@@ -180,13 +232,53 @@ export class Game {
     };
     return {
       actors: [
-        { ...draw(this.hero, numbers.hero, hero, 0), sunk: 0 },
+        this.place.movement ? this.drawExplorer(draw(this.hero, { ...numbers.hero, ...this.moves.run }, hero, 0))
+          : { ...draw(this.hero, numbers.hero, hero, 0), sunk: 0 },
         ...this.enemies().map((other, i) => draw(other, numbers.enemy, enemy, i * 0.37)),
       ],
       footprints: this.prints.map(({ made, ...print }) => ({ ...print, depth: Math.max(1 - (this.time - made) / FILL, 0) })),
       opening: { at: this.above(this.hero.at, CHEST), size: this.open },
+      ...(this.dark > 0 && { dark: this.dark }),
       hits: this.hits.map(({ made, ...hit }) => ({ ...hit, age: this.time + this.left - made })),
     };
+  }
+
+  /** One step in a place without a fight. */
+  private explore(wish: HeroWish, sprint: boolean, sounds: GameSound[]): void {
+    const { place, now } = this;
+    const { hero, events } = stepExplorer(
+      this.explorer, { ...wish, sprint, ...(this.burst && { ...this.burst, burst: true }) }, STEP, place.obstacles, place.gaps ?? [], place.movement!, this.moves,
+    );
+    this.burst = undefined;
+    this.explorer = hero;
+    const { at, turn, speed, walked } = hero;
+    this.now = { ...now, hero: { ...now.hero, at, turn, speed, walked } };
+    this.time += STEP;
+    for (const { kind, at: where } of events) {
+      if (kind === "return") {
+        // The picture is dark now, so the hero and the camera can be back at once.
+        this.before = this.now;
+        this.middle = this.above(where);
+        this.goal = undefined;
+      } else sounds.push({ name: kind, at: where });
+    }
+    if (!hero.burst && hero.missed === undefined) this.leavePrints(sounds);
+  }
+
+  /** The height of the ground under the hero, or of the way through the air. */
+  private heightOf(at: Spot): number {
+    const land = (spot: Spot) => this.place.landAt?.(...spot) ?? 0, { burst, missed, safe } = this.explorer;
+    if (missed !== undefined) return land(safe);
+    if (!burst?.flight) return land(at);
+    const [from, to] = burst.flight, share = Math.min(Math.hypot(at[0] - from[0], at[1] - from[1]) / Math.hypot(to[0] - from[0], to[1] - from[1]), 1);
+    return land(from) + (land(to) - land(from)) * share + Math.sin(share * Math.PI) * ARC;
+  }
+
+  private drawExplorer(actor: Actor): Actor {
+    const { burst, missed } = this.explorer, land = this.place.landAt?.(...actor.at) ?? 0;
+    const height = this.heightOf(actor.at) - (missed === undefined ? 0 : (FALL / 2) * missed ** 2);
+    const flash = burst?.kind === "dash" ? GLOW * (1 - burst.passed / this.moves.dash.time) : missed === undefined ? 0 : GLOW * 0.3;
+    return { ...actor, flash, sunk: land - height };
   }
 
   /** Enemies that were hit a short while ago show their health. */
@@ -260,7 +352,7 @@ export class Game {
     if (!this.goal) return {};
     // Give up on a goal behind something, and stop when there.
     const { at: [x, y], speed, strike: striking } = this.now.hero;
-    this.stuck = speed < this.numbers.hero.speed * 0.2 && striking === undefined ? this.stuck + passed : 0;
+    this.stuck = speed < (this.place.movement ? this.moves.run : this.numbers.hero).speed * 0.2 && striking === undefined ? this.stuck + passed : 0;
     if (Math.hypot(this.goal[0] - x, this.goal[1] - y) < CLOSE || this.stuck > 0.3) this.goal = undefined;
     return this.goal ? { goal: this.goal } : {};
   }

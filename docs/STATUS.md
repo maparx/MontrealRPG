@@ -35,14 +35,14 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
   can be shown in summer.
 - The path of the first look, with a detailed mausoleum, angel and graves, in [Montreal](https://maparx.github.io/MontrealRPG/?place=first-look) and in
   [L'Envers](https://maparx.github.io/MontrealRPG/?place=first-look-envers). It leads to an overlook on the Oratoire. At the door of the
-  mausoleum the hero crosses from one world into the other, and back.
+  mausoleum the hero crosses from one world into the other, and back. In L'Envers a gap splits the path, and the hero dashes over it.
 - A [district editor](https://maparx.github.io/MontrealRPG/editor.html) to move, add and remove things, paint the ground
   and play the result.
 
 ## Next
 
 1. Matth tries [the crossing](design/systems/crossing.md) in motion.
-2. A design document for movement, the dash and the camera.
+2. Matth tries [the movement and the dash](design/systems/movement.md). Then the civilian hero.
 3. Measure the path on a recent mid-range laptop, in Chrome and Firefox.
 
 ## Waiting on Matth

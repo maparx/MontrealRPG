@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import fightFile from "../content/balance/fight.json";
+import movement from "../content/balance/movement.json";
 import obstacleSizes from "../content/models/obstacles.json";
 import streetCorner from "../content/places/street-corner.json";
 import { type Held, keyDirection, stickDirection } from "../src/app/controls.ts";
@@ -135,7 +136,7 @@ describe("the game", () => {
   };
   const view: Camera = { target: [0, 0, 0.6], distance: 23, pitch: 0.93, yaw: Math.PI / 4, fieldOfView: 0.5 };
   const create = (at: Spot = [3, 3], enemies: readonly Spot[] = []) => new Game(
-    { at, turn: 0, enemies, obstacles }, fightNumbers, { hero: look, enemy: look }, view,
+    { at, turn: 0, enemies, obstacles }, fightNumbers, movement, { hero: look, enemy: look }, view,
   );
   const play = (game: Game, seconds: number, held: Parameters<Game["advance"]>[1], frame = 1 / 60) => {
     let feet = 0;
@@ -176,10 +177,75 @@ describe("the game", () => {
     expect(held.hero.at).toEqual(at);
   });
 
+  // The start is on the near side of a gap that leads straight up on the screen. The land under the gap is 5 m lower.
+  const wayUp = -Math.SQRT1_2, sides = [[11, 11], [11 + 5.9 * wayUp, 11 + 5.9 * wayUp]] as const;
+  const landAt = (x: number, y: number) => (Math.abs((11 - x + 11 - y) * Math.SQRT1_2 - 2.95) < 2 ? -5 : 0);
+  const explore = (kind: "dodge" | "dash" = "dash") => new Game(
+    { at: sides[0], turn: 0, enemies: [], obstacles: { ...obstacles, round: [] }, landAt, movement: kind, gaps: [{ sides, wide: 5 }] },
+    fightNumbers, movement, { hero: look, enemy: look }, view,
+  );
+  const missesLanding = ({ hero: { at } }: Game) => Math.hypot(at[0] - sides[1][0], at[1] - sides[1][1]);
+
+  test("the hero dashes over a gap with the keyboard alone and with the mouse alone, without sinking into it", () => {
+    for (const press of [{ direction: [0, 1], strike: true }, { strike: true, aim: [0, 0.4] }] as const) {
+      const game = explore();
+      let lowest = 0;
+      game.advance(1 / 60, press, 1.6);
+      for (let i = 0; i < 40; i++) {
+        game.advance(1 / 60, {}, 1.6);
+        const [{ at, sunk }] = game.moment(0).actors as unknown as [{ at: Spot; sunk: number }];
+        lowest = Math.min(lowest, landAt(...at) - sunk);
+      }
+      expect(missesLanding(game)).toBeLessThan(0.02);
+      expect(lowest).toBeGreaterThan(-0.01);
+    }
+  });
+
+  test("holding the button dashes once, and in Montreal it is only a dodge", () => {
+    const game = explore();
+    let dashes = 0;
+    for (let i = 0; i < 180; i++) dashes += game.advance(1 / 60, { direction: [0, -1], strike: true }, 1.6).filter(({ name }) => name === "dash").length;
+    expect(dashes).toBe(1);
+    const aside = explore("dodge");
+    aside.advance(1 / 60, { direction: [1, 0], strike: true }, 1.6);
+    play(aside, 0.5, {});
+    // A last step follows, because the body does not stop dead.
+    const far = Math.hypot(aside.hero.at[0] - 11, aside.hero.at[1] - 11);
+    expect(far).toBeGreaterThan(movement.dodge.far - 0.05);
+    expect(far).toBeLessThan(movement.dodge.far + 0.3);
+  });
+
+  test("the picture darkens after a miss, and the hero is back when it brightens", () => {
+    const game = explore();
+    game.advance(1 / 60, { direction: [0.85, 0.52], strike: true }, 1.6);
+    let darkest = 0;
+    for (let i = 0; i < 100; i++) {
+      game.advance(1 / 60, {}, 1.6);
+      darkest = Math.max(darkest, game.moment(0).dark ?? 0);
+    }
+    expect(darkest).toBe(1);
+    expect(game.moment(0).dark).toBeUndefined();
+    expect(game.hero.at).toEqual(sides[0]);
+  });
+
+  test("the player zooms within limits, and holding the mouse near the edge of the picture sprints", () => {
+    const game = explore();
+    play(game, 1, { zoomSteps: -1 });
+    expect(game.zoom).toBe(movement.zoom.nearest);
+    expect(game.camera.distance).toBeCloseTo(movement.zoom.nearest, 1);
+    play(game, 1, { zoomSpeed: 1 });
+    play(game, 1, { zoomSpeed: 1 });
+    expect(game.zoom).toBe(movement.zoom.farthest);
+    play(game, 0.4, { point: [0, -0.5] });
+    expect(game.hero.speed).toBeCloseTo(movement.run.speed);
+    play(game, 0.4, { point: [0, -0.95] });
+    expect(game.hero.speed).toBeCloseTo(movement.sprint.speed);
+  });
+
   test("a building that hides the hero opens smoothly and closes again", () => {
     const isHidden = ([x]: readonly [number, number, number]) => x > 4;
     const game = new Game(
-      { at: [3, 3], turn: 0, enemies: [], obstacles, isHidden }, fightNumbers, { hero: look, enemy: look }, view,
+      { at: [3, 3], turn: 0, enemies: [], obstacles, isHidden }, fightNumbers, movement, { hero: look, enemy: look }, view,
     );
     const size = () => game.moment(0).opening!.size;
     play(game, 0.2, {});

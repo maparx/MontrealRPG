@@ -30,4 +30,4 @@ after 8.2. A fight had one pause of 267 ms, almost all of it on the processor.
 
 ## Remaining
 
-- Confirm on a real graphics card.
+- Confirmed on a phone (Mali-G715) on 2026-12-31: the slowest frame in the cemetery took 34 ms. A laptop is still to come.

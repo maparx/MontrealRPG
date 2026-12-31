@@ -58,5 +58,23 @@
       { "source": "sine", "pitch": [233, 219], "loudness": 0.22, "length": 3.2 },
       { "source": "band noise", "pitch": [2600, 500], "sharpness": 3, "loudness": 0.9, "delay": 0.15, "length": 1.8 }
     ]
+  },
+  "dodge": {
+    "layers": [
+      { "source": "band noise", "pitch": [500, 1100], "sharpness": 1.2, "loudness": 0.9, "length": 0.22 }
+    ]
+  },
+  "dash": {
+    "layers": [
+      { "source": "band noise", "pitch": [2400, 380], "sharpness": 1.8, "loudness": 1.5, "length": 0.5 },
+      { "source": "sine", "pitch": [330, 165], "loudness": 0.26, "length": 0.7 },
+      { "source": "low noise", "pitch": [160, 70], "loudness": 1, "length": 0.35 }
+    ]
+  },
+  "miss": {
+    "layers": [
+      { "source": "low noise", "pitch": [420, 60], "loudness": 1.2, "length": 1 },
+      { "source": "sine", "pitch": [196, 73], "loudness": 0.32, "length": 0.9 }
+    ]
   }
 }

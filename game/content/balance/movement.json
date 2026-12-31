@@ -1,0 +1,13 @@
+{
+  "run": { "speed": 3.6, "startTime": 0.14, "turnSpeed": 14, "radius": 0.32 },
+  "sprint": { "speed": 5.4, "turnSpeed": 7 },
+  "dodge": { "far": 1.8, "time": 0.3 },
+  "dash": { "far": 5, "time": 0.28 },
+  "rest": 0.5,
+  "remember": 0.15,
+  "aim": 35,
+  "startsWithin": 2.2,
+  "fall": 0.45,
+  "return": 0.9,
+  "zoom": { "nearest": 13, "farthest": 26 }
+}
