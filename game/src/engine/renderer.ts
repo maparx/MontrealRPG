@@ -85,6 +85,7 @@ export class Renderer {
   private readonly look: Look;
   private readonly sight: number;
   private place: Place;
+  private isWarm = false;
   private targets: Targets | undefined;
 
   constructor(canvas: HTMLCanvasElement, pack: ModelPack, place: Place, detail: Detail) {
@@ -161,6 +162,7 @@ export class Renderer {
     const sunView = createSunView(look.sun.direction, [...at, this.landUnder(camera)], half, this.shadowMap.width);
     drawCalls += this.drawShadows(sunView, view.eye, time);
 
+    if (!this.isWarm) this.warmUp(targets, view, time);
     targets.surfaces.bind();
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -184,6 +186,31 @@ export class Renderer {
     drawCalls += this.drawAir(targets, view, camera, hits, time);
     drawCalls += this.finishPicture(targets, time);
     return { drawCalls, width, height };
+  }
+
+  /**
+   * Graphics cards finish a shader when it first draws, which can stop the game for a quarter of a second. So use the
+   * shaders for opened houses and for hits once before the first picture. Only one pixel is drawn, and then cleared.
+   */
+  private warmUp(targets: Targets, view: View, time: number): void {
+    const { gl } = this, { matrix, eye } = view;
+    this.isWarm = true;
+    for (const program of Object.values(this.programs)) program.use();
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, 1, 1);
+    targets.surfaces.bind();
+    gl.colorMask(false, false, false, false);
+    this.drawThings("depth", matrix, eye, time, { at: eye, size: 1 });
+    gl.colorMask(true, true, true, true);
+    this.drawThings("colours", matrix, eye, time, { at: eye, size: 1 });
+    gl.disable(gl.DEPTH_TEST);
+    targets.light.bind();
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.drawHits(targets, view, [{ at: eye, age: 0, turn: 0, seed: 0 }]);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   /** How high a body stands at a point: on the land, and on stones and snow or stairs. */
@@ -315,16 +342,7 @@ export class Renderer {
         calls++;
       });
     }
-    const sparking = hits.filter(({ age }) => age < HIT_LASTS).slice(-MAX_HITS);
-    if (sparking.length > 0) {
-      programs.hitSparks.use().texture("uDepth", depth)
-        .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
-        .set("uKind", FIRE_KINDS.findIndex(([kind]) => kind === "spark"))
-        .set("uHit", sparking.flatMap(({ at, age }) => [...at, age]))
-        .set("uAway", sparking.flatMap(({ turn, seed }) => [turn, seed]));
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sparking.length * SPARKS_PER_HIT);
-      calls++;
-    }
+    calls += this.drawHits(targets, view, hits);
     if (flakes > 0) {
       const colour = airColour.map((value) => value * 1.5);
       programs.snowfall.use().texture("uDepth", depth)
@@ -336,6 +354,20 @@ export class Renderer {
     }
     gl.disable(gl.BLEND);
     return calls;
+  }
+
+  /** The sparks of strikes that just hit. */
+  private drawHits(targets: Targets, view: View, hits: readonly Hit[]): number {
+    const { gl, programs } = this, sparking = hits.filter(({ age }) => age < HIT_LASTS).slice(-MAX_HITS);
+    if (sparking.length === 0) return 0;
+    programs.hitSparks.use().texture("uDepth", targets.surfaces.textures[3]!.handle)
+      .set("uView", view.matrix).set("uInverseView", view.inverse).set("uEye", view.eye)
+      .set("uKind", FIRE_KINDS.findIndex(([kind]) => kind === "spark"))
+      .set("uHit", sparking.flatMap(({ at, age }) => [...at, age]))
+      .set("uAway", sparking.flatMap(({ turn, seed }) => [turn, seed]));
+    gl.bindVertexArray(this.empty);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sparking.length * SPARKS_PER_HIT);
+    return 1;
   }
 
   /** Lets bright places glow, sets the mood of the colours, and smooths the edges. */

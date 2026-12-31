@@ -5,6 +5,7 @@ into a rule, a skill or an automatic check, then note that here.
 
 | Date | Area | What happened | Cause | Do this |
 | --- | --- | --- | --- | --- |
+| 2026-12-31 | Speed | The first fix for pauses on the Mac did not help | It came from reading the code and timing the processor. Nobody counted what each frame asks of the graphics card | List the work of every frame along the way first, and look for the frame that stands out at the time of the pause |
 | 2026-12-30 | Publishing | Matth measured the old engine on their Mac, after being told that the new one was online | Two merges seconds apart published at the same time and the older one finished last. The next two were not published, because a check stalled and another ran out of time | Before asking for a test of the website, confirm that the publish job of the newest merge succeeded and ran last. Compare the version in the results |
 | 2026-12-28 | Placing models | Trees in the Plateau block grew through balconies, and Matth found them first | The layout and its test only looked at trunks, not at branches or balconies | Keep things apart by how far they reach at every height, measured from the model, and test that |
 | 2026-12-27 | Sculpting tools | Building a figure hung without an error | Numba had already used its threads when Python split into several processes | Start worker processes with `spawn`, not `fork`, when a script uses Numba |
