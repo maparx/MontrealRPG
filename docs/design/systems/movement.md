@@ -77,8 +77,8 @@ and presses the dash button. The dash would go 30 degrees wrong, which is within
 | Zoom | Wheel | + and - | Right stick, up and down |
 
 - Space and the first button still strike in places that have enemies. The dodge waits for combat there.
-- The hero lights up pale as the dash begins, and it has a soft sound of its own. A trace of the body and moving ash
-  are still to come.
+- The hero lights up pale as the dash begins, and it has a soft sound of its own. Behind the hero, pale traces of the body
+  break up into ash within half a second.
 - The civilian has recorded movements for standing, walking, running and sprinting, and one leap for dodge and dash. The legs keep in
   step while the speed changes, and each footprint and sound falls where a foot comes down (`game/src/app/stride.ts`).
 - On a wet path, on leaves and on stone the steps sound different. That comes with the final sounds.

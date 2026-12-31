@@ -1,5 +1,6 @@
 const float LIFT = 0.085; // a touch of light that keeps figures readable in the shade, as a film would light its hero
 const float OWN_GLOW = 2.0; // how strongly the brightest glow of a picture shines
+const vec3 TRACE = vec3(0.4, 0.5, 0.62); // what a dash leaves behind
 in vec3 vWorld, vNormal;
 in vec2 vPictureAt;
 flat in float vFlash;
@@ -23,6 +24,14 @@ vec3 bumpy(vec3 normal, vec3 bump) {
 }
 
 void main() {
+  if (vFlash < 0.0) {
+    vec3 flake = floor(vWorld * 30.0);
+    if (hash(flake.xy + flake.z * 7.3) > -vFlash * 0.62) discard;
+    outColour = vec4(sqrt(TRACE), 1.0);
+    outNormal = vec4(normalize(vNormal) * 0.5 + 0.5, 0.0);
+    outLight = vec4(0.17 * sqrt(-vFlash), 0.0, 1.0, 0.0);
+    return;
+  }
   vec3 colour = texture(uPicture, vPictureAt).rgb;
   // Both sides of a cape show.
   vec3 normal = bumpy(normalize(vNormal), texture(uBumps, vPictureAt).xyz * 2.0 - 1.0) * (gl_FrontFacing ? 1.0 : -1.0);

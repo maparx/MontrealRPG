@@ -30,6 +30,10 @@ void main() {
     bone(aBones.w) * aWeights.w;
   vWorld = turn(vec4(aPoint, 1.0) * pose) + aPlace.xyz;
   vNormal = turn(vec4(aNormal, 0.0) * pose);
+  if (aFlash < 0.0) { // a trace swells and rises while it breaks up
+    float gone = 1.0 + aFlash;
+    vWorld += normalize(vNormal) * 0.07 * gone + vec3(0.0, 0.0, 0.3 * gone * gone);
+  }
   vPictureAt = aPictureAt;
   vFlash = aFlash;
   gl_Position = uView * vec4(vWorld, 1.0);

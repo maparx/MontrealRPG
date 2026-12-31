@@ -37,6 +37,8 @@ const EDGE = 0.8; // how far from the middle of the picture, from 0 to 1, the mo
 const ZOOM_STEP = 1.5; // metres for each step of the wheel
 const ZOOM_SPEED = 10; // metres per second with a stick
 const GLOW = 0.75; // how strongly the hero lights up when a dash begins
+const TRACE_EVERY = 0.05; // seconds between two traces of a dash
+const TRACE_LASTS = 0.5; // seconds
 const ARC = 0.3; // metres that a dash over a gap rises
 const FALL = 9; // metres per second, faster every second, after a miss
 const DARKEN = 0.22; // seconds
@@ -89,6 +91,8 @@ export class Game {
   private explorer: Explorer;
   /** How far the feet are, in strides of two steps, before and after the last step of the rules. */
   private stride: readonly [number, number] = [0, 0];
+  /** Pale shapes that a dash leaves behind. */
+  private traces: { readonly actor: Actor; readonly made: number }[] = [];
   private wasStriking = false;
   private burst: { readonly toward?: Spot } | undefined;
   private dark = 0;
@@ -237,6 +241,8 @@ export class Game {
       actors: [
         this.place.movement ? this.drawExplorer(this.hero, time)
           : { ...draw(this.hero, numbers.hero, hero, 0), sunk: 0 },
+        ...this.traces.map(({ actor, made }) => ({ ...actor, trace: 1 - (this.time + this.left - made) / TRACE_LASTS }))
+          .filter(({ trace }) => trace > 0 && trace < 1),
         ...this.enemies().map((other, i) => draw(other, numbers.enemy, enemy, i * 0.37)),
       ],
       footprints: this.prints.map(({ made, ...print }) => ({ ...print, depth: Math.max(1 - (this.time - made) / FILL, 0) })),
@@ -268,10 +274,17 @@ export class Game {
     }
   }
 
+  private leaveTrace(): void {
+    this.traces = this.traces.filter(({ made }) => this.time - made < TRACE_LASTS);
+    const actor = this.drawExplorer({ ...this.now.hero, ...this.explorer }, 0);
+    this.traces.push({ made: this.time, actor: { ...actor, id: `trace ${this.time}` } });
+  }
+
   private takeSteps(before: Fighter, sounds: GameSound[]): void {
     const { explorer: { burst, missed, at, turn, speed, walked }, looks: { hero: { paces, foot } }, stride: [, last] } = this;
     if (!paces) throw new Error("A hero who explores needs animations to walk, run and sprint");
     if (burst || missed !== undefined) {
+      if (burst?.kind === "dash" && this.time - (this.traces.at(-1)?.made ?? -1) >= TRACE_EVERY - STEP / 2) this.leaveTrace();
       this.stride = [AFTER_BURST, AFTER_BURST];
       return;
     }
