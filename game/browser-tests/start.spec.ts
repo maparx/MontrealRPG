@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { PATH_LENGTH, onPath } from "../src/tools/make-first-look.ts";
+import corner from "../content/places/street-corner.json" with { type: "json" };
+import type { PlaceFile } from "../src/core/place.ts";
+import { PATH_LENGTH, makeFirstLook, onPath } from "../src/tools/make-first-look.ts";
 import { skipDrawing, watchQuestions } from "./skip-drawing.ts";
 
 // Budgets from docs/plans/custom-engine.md.
+const CROSSING = makeFirstLook(corner.scatter as unknown as PlaceFile["scatter"], "montreal").crossing!;
 const MOST_DRAW_CALLS = 500;
 const MOST_FIRST_DOWNLOAD = 15_000_000;
 
@@ -130,6 +133,39 @@ test("a house opens when the hero walks behind it", async ({ page }) => {
   await expect(view).toHaveAttribute("data-opening", "true");
   expect((await questions()).slice(before.length)).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("the hero crosses into the other world at the mausoleum, and back", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 180 });
+  await skipDrawing(page);
+  await page.goto("/?place=first-look");
+  const view = page.locator("#view"), hero = () => view.getAttribute("data-hero");
+  const crossings = (count: number) => expect(view).toHaveAttribute("data-crossings", String(count), { timeout: 60_000 });
+  await crossings(0);
+  // The door is straight up from the start of the path. The hero stops there, and goes on after the crossing.
+  await page.keyboard.down("w");
+  await crossings(1);
+  await page.keyboard.up("w");
+  await expect(view).toHaveAttribute("data-other-world-ready", "true");
+  const [x, y] = (await hero())!.split(",").map(Number) as [number, number], { at, reach } = CROSSING;
+  expect(Math.hypot(x - at[0], y - at[1])).toBeLessThan(reach + 0.8);
+  // Away from the door and back, with the mouse alone.
+  await page.mouse.move(160, 170);
+  await page.mouse.down();
+  await expect.poll(async () => Number((await hero())!.split(",")[1]), { intervals: [100], timeout: 60_000 }).toBeGreaterThan(at[1] + 3.5);
+  await page.mouse.move(160, 20);
+  await crossings(2);
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
+test("halfway through the crossing, both worlds show the same mausoleum", { tag: "@picture" }, async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 450 });
+  await page.goto(`/?place=first-look&time=5&at=${CROSSING.at.join()}&crossed=0.6`);
+  await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
+  await expect(page).toHaveScreenshot("crossing.png");
 });
 
 for (const [name, spot] of [["first-look", "mausoleum"], ["first-look-envers", "overlook"]] as const) {

@@ -125,6 +125,11 @@ test area of 500 by 500 metres takes 0.04 MB to download.
 (`src/app/overlook.ts`). `&time=5&at=30,40` shows a still picture of the hero at a spot, in metres. The distant dome is small and
 stands about 90 metres past the overlook, because things farther than 140 metres are not drawn at the lower detail.
 
+The renderer can keep a second place beside the one it draws (`addWorld`). Both use the same models. `getReady` loads one tile or
+square of it per frame, `enter` switches to it, and `crossing.frag.glsl` leads over from the last picture. A place file names the
+spot and the other place under `crossing`. `src/app/crossing-over.ts` runs it: see [the design](../design/systems/crossing.md).
+Add `&crossed=0.5` to a still picture to see it halfway.
+
 A map can have a height for each corner of its ground squares (`heights` in the place file). `src/core/terrain.ts` and
 `src/engine/shaders/land.glsl` calculate the height between the corners in the same way, so change both together.
 Buildings need level ground. Stairs are a model on an even slope: the ground under them uses the surface `steps`, which

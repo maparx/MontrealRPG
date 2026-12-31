@@ -1,5 +1,5 @@
 import type { Mat4, Vec3 } from "../core/matrix.ts";
-import { mix, normalize } from "../core/matrix.ts";
+import { mix, normalize, project } from "../core/matrix.ts";
 import type { ModelPack } from "../core/model-pack.ts";
 import type { GroundGrid, GroundSurface, Placement, Water } from "../core/place.ts";
 import { surfaceAt } from "../core/place.ts";
@@ -35,6 +35,22 @@ export interface Moment {
   readonly hits?: readonly Hit[];
   /** Opens a round view through everything in front of a place. Its size goes from 0 to 1. */
   readonly opening?: { readonly at: Vec3; readonly size: number };
+  readonly change?: Change;
+}
+
+/** A place with everything that is loaded for it. */
+export interface World {
+  place: Place;
+  readonly ground: Ground;
+  readonly scenery: Scenery;
+}
+
+/** The picture before `enter` gives way to the place that is drawn now. */
+export interface Change {
+  /** How far it has come, from 0 to 1. */
+  readonly share: number;
+  /** Where the new picture starts to spread. Without it, the new picture fades in evenly. */
+  readonly from?: Vec3;
 }
 
 export interface Hit {
@@ -69,7 +85,7 @@ function findReach({ fog }: Look, { distance }: Camera): number {
   return Math.min(fog.start * distance - Math.log(HIDDEN) / fog.density, FARTHEST);
 }
 
-/** Draws one place. Surfaces are drawn first, then lit all at once, so many lamps cost little. */
+/** Draws one place at a time, and can keep others ready. Surfaces are drawn first, then lit all at once, so many lamps cost little. */
 export class Renderer {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
@@ -77,14 +93,17 @@ export class Renderer {
   private readonly noise: Texture;
   private readonly shadowMap: Target;
   private readonly empty: WebGLVertexArrayObject;
-  private readonly scenery: Scenery;
   private readonly figures: FigureField;
-  private readonly ground: Ground;
   private readonly footprints: Footprints;
   private readonly lamps: LampField;
-  private readonly look: Look;
   private readonly sight: number;
-  private place: Place;
+  private readonly pack: ModelPack;
+  private readonly detail: Detail;
+  private readonly litter: Texture;
+  private world: World;
+  /** The last picture before the place changed. */
+  private before: Target | undefined;
+  private mixed: Target | undefined;
   private isWarm = false;
   private targets: Targets | undefined;
 
@@ -97,18 +116,73 @@ export class Renderer {
     gl.getExtension("EXT_color_buffer_float") ?? gl.getExtension("EXT_color_buffer_half_float");
     this.canvas = canvas;
     this.gl = gl;
-    this.look = place.look;
     this.sight = detail.sight;
-    this.place = place;
+    this.pack = pack;
+    this.detail = detail;
     this.empty = gl.createVertexArray();
     this.programs = createPrograms(gl, detail, pack.palette.length);
     this.noise = this.createPattern(this.programs.noise);
     this.shadowMap = this.createShadowMap(detail.shadowSize);
-    this.ground = new Ground(gl, this.programs, this.noise, this.createPattern(this.programs.litter), place.grid, place.surfaces, place.look.snowCover, detail);
+    this.litter = this.createPattern(this.programs.litter);
     this.footprints = new Footprints(gl, this.programs, this.noise, detail.footprintSize);
     this.figures = new FigureField(gl, place.figures);
     this.lamps = new LampField(gl);
-    this.scenery = new Scenery(gl, pack, place.placements, place.lamps, this.ground.heights, place.grid);
+    this.world = this.createWorld(place);
+  }
+
+  private get place(): Place {
+    return this.world.place;
+  }
+
+  private get look(): Look {
+    return this.world.place.look;
+  }
+
+  private get ground(): Ground {
+    return this.world.ground;
+  }
+
+  private get scenery(): Scenery {
+    return this.world.scenery;
+  }
+
+  private createWorld(place: Place, other?: World): World {
+    const { gl, programs, noise, litter, pack, detail } = this;
+    const ground = new Ground(gl, programs, noise, litter, place.grid, place.surfaces, place.look.snowCover, detail);
+    return { place, ground, scenery: new Scenery(gl, pack, place.placements, place.lamps, ground.heights, place.grid, other?.scenery) };
+  }
+
+  /** Keeps another place besides the one that is drawn. It uses the same models. `enter` and `getReady` take what this returns. */
+  addWorld(place: Place): World {
+    return this.createWorld(place, this.world);
+  }
+
+  /** The place that is drawn now. */
+  get current(): World {
+    return this.world;
+  }
+
+  /**
+   * Prepares a little of what another place needs for the picture that this camera sees. Returns whether all is ready.
+   * Call it between frames.
+   */
+  getReady({ place: { look }, ground, scenery }: World, camera: Camera, aspect: number): boolean {
+    const view = createView(camera, aspect), reach = findReach(look, camera);
+    return ground.getReady(view, reach) && scenery.getReady(camera, view, Math.min(reach, this.sight));
+  }
+
+  /** Draws another place from now on. The last picture is kept, so that `change` can lead over from it. */
+  enter(world: World): void {
+    this.world = world;
+    if (!this.targets) return;
+    const { graded } = this.targets, spare = this.before ?? this.createPicture(graded.width, graded.height);
+    this.mixed ??= this.createPicture(graded.width, graded.height);
+    this.before = graded;
+    this.targets = { ...this.targets, graded: spare };
+  }
+
+  private createPicture(width: number, height: number): Target {
+    return new Target(this.gl, [createTexture(this.gl, width, height, "colour")], undefined, true);
   }
 
   /** The name of the graphics card, as far as the browser tells. */
@@ -131,13 +205,13 @@ export class Renderer {
 
   /** Shows a changed map, for the editor. It has the same size and kinds of ground as before. */
   change({ grid, placements }: Pick<Place, "grid" | "placements">): void {
-    this.place = { ...this.place, grid, placements };
+    this.world.place = { ...this.place, grid, placements };
     this.ground.change(grid);
     this.scenery.change(placements);
   }
 
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
-  draw(camera: Camera, { actors, footprints, hits = [], opening }: Moment, time: number, width: number, height: number): FrameReport {
+  draw(camera: Camera, { actors, footprints, hits = [], opening, change }: Moment, time: number, width: number, height: number): FrameReport {
     const { canvas, gl, look, programs } = this;
     if (canvas.width !== width || canvas.height !== height || !this.targets) {
       canvas.width = width;
@@ -184,7 +258,7 @@ export class Renderer {
     drawCalls += this.drawLight(targets, view, sunView, half, camera, time);
     drawCalls += this.drawSeeThrough(targets, view, sunView, half, camera, time);
     drawCalls += this.drawAir(targets, view, camera, hits, time);
-    drawCalls += this.finishPicture(targets, time);
+    drawCalls += this.finishPicture(targets, view, time, change);
     return { drawCalls, width, height };
   }
 
@@ -373,7 +447,7 @@ export class Renderer {
   }
 
   /** Lets bright places glow, sets the mood of the colours, and smooths the edges. */
-  private finishPicture(targets: Targets, time: number): number {
+  private finishPicture(targets: Targets, view: View, time: number, change?: Change): number {
     const { gl, programs, look } = this;
     let source = targets.light;
     targets.glowDown.forEach((target, level) => {
@@ -399,12 +473,25 @@ export class Renderer {
       .set("uExposure", look.exposure).set("uSaturation", look.saturation).set("uTime", time)
       .set("uShadowTint", look.shadowTint).set("uHighlightTint", look.highlightTint);
     this.fillPicture();
+    const picture = change && this.before ? this.leadOver(targets, this.before, view, change) : targets.graded;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, targets.graded.width, targets.graded.height);
-    programs.smoothEdges.use().texture("uSource", targets.graded.textures[0]!.handle)
+    programs.smoothEdges.use().texture("uSource", picture.textures[0]!.handle)
       .set("uPixel", [1 / targets.graded.width, 1 / targets.graded.height]);
     this.fillPicture();
-    return GLOW_LEVELS + (GLOW_LEVELS - 1) + 2;
+    return GLOW_LEVELS + (GLOW_LEVELS - 1) + (picture === targets.graded ? 2 : 3);
+  }
+
+  /** Mixes the last picture of the place before with the one of this place. */
+  private leadOver({ graded }: Targets, before: Target, { matrix }: View, { share, from }: Change): Target {
+    const { look, programs } = this, mixed = this.mixed!, { colour } = look.sun, strongest = Math.max(...colour);
+    const [x, y] = from ? project(matrix, from) : [0, 0];
+    mixed.bind();
+    programs.crossing.use().texture("uBefore", before.textures[0]!.handle).texture("uAfter", graded.textures[0]!.handle)
+      .texture("uNoise", this.noise.handle).set("uShare", share).set("uAspect", graded.width / graded.height)
+      .set("uFrom", [x * 0.5 + 0.5, y * 0.5 + 0.5]).set("uRim", colour.map((value) => value / strongest)).set("uSpreads", from ? 1 : 0);
+    this.fillPicture();
+    return mixed;
   }
 
   private fillPicture(): void {
@@ -432,6 +519,9 @@ export class Renderer {
 
   private resize(width: number, height: number): void {
     const { gl } = this;
+    this.before?.dispose();
+    this.mixed?.dispose();
+    this.before = this.mixed = undefined;
     if (this.targets) for (const target of Object.values(this.targets).flat()) (target as Target).dispose();
     const single = (w: number, h: number, format: "colour" | "light") =>
       new Target(gl, [createTexture(gl, Math.max(2, w), Math.max(2, h), format)]);

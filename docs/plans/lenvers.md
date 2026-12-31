@@ -34,8 +34,8 @@ Step 1, speed:
 
 Step 2, the place:
 
-- [ ] The bend, mausoleum, angel, autumn trees, drizzle, ash, roots and uphill opening
-- [ ] The crossing between the worlds, the lowering camera and the distant dome
+- [x] The bend, mausoleum, angel, autumn trees, drizzle, ash, roots and uphill opening
+- [x] The crossing between the worlds, the lowering camera and the distant dome
 
 Step 3, the hero:
 

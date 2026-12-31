@@ -30,3 +30,18 @@ test.each([["phone", LOW_DETAIL], ["computer", HIGH_DETAIL]] as const)(
     }
     expect(Math.max(...paintedAtOnce)).toBeLessThanOrEqual(2);
   });
+
+test("a picture that may be shown later gets ready one tile at a time", () => {
+  const { groundSize } = HIGH_DETAIL, most = Math.floor(22 * 1024 / groundSize), [x, y] = onPath(36);
+  const store = new TileStore<string>(most, (place) => String(place));
+  const plan = planTiles(createView({ ...CAMERA, target: [x, y, heightAt(x, y)] }, 16 / 9), land, most, REACH);
+  let calls = 1;
+  for (let before = 0; !store.getReady(plan); calls++) {
+    expect(store.painted - before).toBe(1);
+    before = store.painted;
+    expect(calls).toBeLessThan(100);
+  }
+  const { painted } = store;
+  expect(store.choose(plan).filter(({ isStandIn }) => isStandIn)).toEqual([]);
+  expect(store.painted - painted).toBeLessThanOrEqual(1); // one that may soon be needed
+});

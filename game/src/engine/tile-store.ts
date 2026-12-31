@@ -51,6 +51,15 @@ export class TileStore<T> {
     return [...drawn.values()];
   }
 
+  /** Paints at most one tile of a picture that may be shown later. Returns whether all of them are painted. */
+  getReady({ visible }: TilePlan): boolean {
+    const missing = visible.filter((place) => !this.has(place));
+    // Painting may throw the oldest tile away, so mark those that this picture needs.
+    for (const place of visible) if (this.has(place)) this.use(place);
+    if (missing[0]) this.use(missing[0]);
+    return missing.length === 0;
+  }
+
   /** Forgets a tile, so that it is painted anew when it is needed. */
   forget(place: TilePlace): void {
     const tile = this.tiles.get(String(place));

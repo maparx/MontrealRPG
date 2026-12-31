@@ -37,12 +37,13 @@ export class Scenery {
   /** For each placement, how many lamps come before it. Lamps flicker by their number, wherever loading starts. */
   private lampsBefore = new Uint32Array();
   private readonly loaded = new Map<string, LoadedSquare>();
+  private lampsAreOld = false;
   /** The lamps of all loaded squares. */
   lamps: readonly Lamp[] = [];
 
   constructor(
     gl: WebGL2RenderingContext, pack: ModelPack, placements: readonly Placement[],
-    kinds: Readonly<Record<string, LampKind>>, heights: GroundHeights, terrain: Terrain,
+    kinds: Readonly<Record<string, LampKind>>, heights: GroundHeights, terrain: Terrain, other?: Scenery,
   ) {
     this.pack = pack;
     this.kinds = kinds;
@@ -50,7 +51,7 @@ export class Scenery {
     this.terrain = terrain;
     this.parts = new PartField(gl, (part) => !isGlass(part));
     this.glass = new PartField(gl, isGlass);
-    this.pieces = new PieceField(gl, pack);
+    this.pieces = new PieceField(gl, pack, other?.pieces);
     this.change(placements);
   }
 
@@ -97,7 +98,22 @@ export class Scenery {
         changed = true;
       }
     }
-    if (changed || missing.length > 0) this.lamps = [...this.loaded.values()].flatMap(({ lamps }) => lamps);
+    if (changed || missing.length > 0 || this.lampsAreOld) this.lamps = [...this.loaded.values()].flatMap(({ lamps }) => lamps);
+    this.lampsAreOld = false;
+  }
+
+  /**
+   * Loads one square of a picture that may be shown later. Returns whether all of them are loaded. This changes the
+   * drawing target.
+   */
+  getReady(camera: Camera, view: View, sight: number): boolean {
+    const { needed, soon, distant } = planSquares(this.squares, camera, view, sight);
+    const near = needed.find(({ key }) => !this.loaded.get(key)?.isExact);
+    const rough = near ? undefined : [...soon, ...distant].find(({ key }) => !this.loaded.has(key));
+    if (near && this.heights.request(near.placements.filter((placement) => this.rests(placement)).map(({ at }) => at), TILES_PER_FRAME)) {
+      this.load(near, true);
+    } else if (rough) this.load(rough, false);
+    return !near && !rough;
   }
 
   private unload({ key }: Square): void {
@@ -129,6 +145,7 @@ export class Scenery {
     this.parts.add(square.key, placed);
     this.glass.add(square.key, placed);
     this.pieces.add(square.key, placed);
+    this.lampsAreOld = true;
     this.loaded.set(square.key, { square, isExact, lamps: placed.flatMap(({ at, placement }) => this.findLamps(placement, at)) });
   }
 
