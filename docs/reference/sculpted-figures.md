@@ -1,6 +1,6 @@
 # Sculpted figures
 
-The warrior and the fiend are sculpted with code in `scripts/figures/`. The finished files are in
+The warrior, the fiend and the civilian are sculpted with code in `scripts/figures/`. The finished files are in
 `game/assets/original/`, so nobody needs these tools to play or build the game.
 
 ## Steps
@@ -11,10 +11,10 @@ The warrior and the fiend are sculpted with code in `scripts/figures/`. The fini
 | --- | --- |
 | `body.py` | Shapes the free human body: height, muscles and proportions |
 | `clips.py` | Reads the recorded movements |
-| `warrior.py`, `fiend.py` | The sculpture: plates, fur, horns and skin, with their colour and metal |
+| `warrior.py`, `fiend.py`, `civilian.py` | The sculpture: plates, fur, wool and skin, with their colour and metal |
 | `build.py` | Makes a mesh with few triangles, and paints the fine detail into pictures |
 | `glb.py` | Fits the movements to the figure and writes the glTF file |
-| `warrior_clips.py`, `fiend_clips.py` | Which recordings are used, changes of posture, and how bright the pictures are |
+| `warrior_clips.py`, `fiend_clips.py`, `civilian_clips.py` | Which recordings are used, changes of posture and length of step, and how bright the pictures are |
 
 The left hand of the warrior is placed on the grip of the sword in `warrior_clips.py`.
 
@@ -40,3 +40,4 @@ the feet and the moments for `steps` and `strike` in `game/content/models/figure
 | --- | --- | --- | --- |
 | Warrior | 23,200 | 1536 x 1536 | 2.6 MB |
 | Fiend | 8,000 | 1024 x 1024 | 0.9 MB |
+| Civilian | 14,700 | 1536 x 1536 | 1.1 MB |

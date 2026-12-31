@@ -42,6 +42,41 @@
       "fall": { "source": "fall", "loops": false }
     }
   },
+  "civilian": {
+    "file": "original/civilian/civilian.glb",
+    "scale": 1,
+    "foot": { "length": 0.3, "width": 0.11 },
+    "cloth": {
+      "coat_tails": {
+        "seam": 1.0, "drag": 0.8,
+        "bodies": [
+          { "from": "thigh_l", "to": "thigh_r", "radius": 0.17 },
+          { "from": "thigh_l", "to": "calf_l", "radius": 0.135 },
+          { "from": "thigh_r", "to": "calf_r", "radius": 0.135 },
+          { "from": "calf_l", "to": "foot_l", "radius": 0.085 },
+          { "from": "calf_r", "to": "foot_r", "radius": 0.085 }
+        ]
+      },
+      "scarf_end": {
+        "seam": 1.44, "drag": 1.4,
+        "bodies": [
+          { "from": "spine_03", "to": "neck_01", "radius": 0.16 },
+          { "from": "spine_03", "to": "pelvis", "radius": 0.17 },
+          { "from": "upperarm_l", "to": "upperarm_r", "radius": 0.11 }
+        ]
+      }
+    },
+    "clips": {
+      "idle": { "source": "idle", "loops": true },
+      "walk": { "source": "walk", "loops": true, "speed": 0.75,
+        "sound": "step", "steps": [{ "time": 0.333, "side": 0.1 }, { "time": 1.167, "side": -0.1 }] },
+      "run": { "source": "run", "loops": true, "speed": 2.7,
+        "sound": "step", "steps": [{ "time": 0.133, "side": 0.09 }, { "time": 0.7, "side": -0.09 }] },
+      "sprint": { "source": "sprint", "loops": true, "speed": 4.9,
+        "sound": "step", "steps": [{ "time": 0.1, "side": 0.09 }, { "time": 0.533, "side": -0.09 }] },
+      "dash": { "source": "dash", "loops": false }
+    }
+  },
   "fiend": {
     "file": "original/fiend/fiend.glb",
     "scale": 1,

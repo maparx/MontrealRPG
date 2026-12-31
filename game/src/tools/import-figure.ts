@@ -18,6 +18,8 @@ export interface FigureRecipe {
 interface ClothRecipe {
   /** Height in metres on the resting figure above which it is sewn on. */
   readonly seam: number;
+  /** How quickly it takes on the speed of the air, per second. The default suits light cloth. */
+  readonly drag?: number;
   /** Capsules between two bones that keep it out of the body. The radius is in metres. */
   readonly bodies: readonly { readonly from: string; readonly to: string; readonly radius: number }[];
 }
@@ -136,7 +138,7 @@ export function importFigure(file: Uint8Array, recipe: FigureRecipe): Figure {
   );
   const boneNames = bones.map((node) => gltf.nodes[node]!.name ?? `bone ${node}`);
   const cloths = sheets.map(({ name, boneNodes, mesh: { positions, pictureAt, indices } }): ClothShape => {
-    const { seam, bodies } = recipe.cloth![name]!;
+    const { seam, drag, bodies } = recipe.cloth![name]!;
     if (boneNodes.length === 0) throw new Error(`The file has no cloth called "${name}"`);
     if (new Set(boneNodes).size > 1) throw new Error(`"${name}" must hang from one bone to move like cloth`);
     const find = (bone: string) => {
@@ -144,7 +146,7 @@ export function importFigure(file: Uint8Array, recipe: FigureRecipe): Figure {
       return boneNames.indexOf(bone);
     };
     return {
-      bone: numberOf.get(boneNodes[0]!)!, positions, pictureAt, indices, seam,
+      bone: numberOf.get(boneNodes[0]!)!, positions, pictureAt, indices, seam, ...(drag !== undefined && { drag }),
       bodies: bodies.map(({ from, to, radius }) => ({ from: find(from), to: find(to), radius })),
     };
   });

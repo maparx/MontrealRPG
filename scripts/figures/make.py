@@ -1,6 +1,6 @@
 """Sculpts a figure and writes it into the game. See docs/reference/sculpted-figures.md.
 
-Usage: python scripts/figures/make.py warrior|fiend
+Usage: python scripts/figures/make.py warrior|fiend|civilian
 """
 import os
 import subprocess
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from paths import BODY_DATA, MOVEMENTS, OUT, RECORDED
 
-PICTURE = {"warrior": 2048, "fiend": 1024}  # pixels that the pictures are painted at
+PICTURE = {"warrior": 2048, "fiend": 1024, "civilian": 2048}  # pixels that the pictures are painted at
 here = Path(__file__).parent
 name = sys.argv[1] if len(sys.argv) == 2 else ""
 if name not in PICTURE:

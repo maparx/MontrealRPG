@@ -134,6 +134,12 @@ describe("the game", () => {
     figure: "warrior", runLength: 0.8, runSpeed: 3.15, foot: { length: 0.3, width: 0.2 },
     steps: [{ time: 0.16, side: 0.1 }, { time: 0.56, side: -0.1 }], strikeAt: 0.58, attackLength: 1.1, flinches: true,
   };
+  const paces = [["walk", 1.6, 0.8, 1.2], ["run", 1, 2.7, 3.6], ["sprint", 0.8, 5, 5.4]] as const;
+  const explorer: Look = {
+    ...look, paces: paces.map(([clip, length, speed, at]) => ({
+      clip, length, speed, at, steps: [{ time: length * 0.2, side: 0.1 }, { time: length * 0.7, side: -0.1 }],
+    })),
+  };
   const view: Camera = { target: [0, 0, 0.6], distance: 23, pitch: 0.93, yaw: Math.PI / 4, fieldOfView: 0.5 };
   const create = (at: Spot = [3, 3], enemies: readonly Spot[] = []) => new Game(
     { at, turn: 0, enemies, obstacles }, fightNumbers, movement, { hero: look, enemy: look }, view,
@@ -182,7 +188,7 @@ describe("the game", () => {
   const landAt = (x: number, y: number) => (Math.abs((11 - x + 11 - y) * Math.SQRT1_2 - 2.95) < 2 ? -5 : 0);
   const explore = (kind: "dodge" | "dash" = "dash") => new Game(
     { at: sides[0], turn: 0, enemies: [], obstacles: { ...obstacles, round: [] }, landAt, movement: kind, gaps: [{ sides, wide: 5 }] },
-    fightNumbers, movement, { hero: look, enemy: look }, view,
+    fightNumbers, movement, { hero: explorer, enemy: look }, view,
   );
   const missesLanding = ({ hero: { at } }: Game) => Math.hypot(at[0] - sides[1][0], at[1] - sides[1][1]);
 

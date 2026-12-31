@@ -57,9 +57,12 @@ A new pattern of ground or kind of material needs shader code. A new place, hous
 
 A cape or other loose piece can move like cloth. Name it under `cloth` in `figures.json`, with the height of its seam
 and the capsules between bones that keep it out of the body. It must be a separate thing in the file that hangs from
-one bone. `game/src/core/cloth.ts` moves it with the bone, the wind and gravity.
+one bone. `game/src/core/cloth.ts` moves it with the bone, the wind and gravity. A low `drag` makes it hang like heavy wool.
 
-A small constant light in `figures.frag.glsl` keeps figures readable in the shade. The warrior and the fiend are
+A figure that explores needs the clips `idle`, `walk`, `run`, `sprint` and `dash`, and no attack. A game only loads the figures that its
+place names.
+
+A small constant light in `figures.frag.glsl` keeps figures readable in the shade. The figures are
 sculpted with code: see [Sculpted figures](sculpted-figures.md).
 
 All copies of a figure are drawn in one draw call, each in its own pose. Each piece of cloth adds one. Every pose can blend several animations.

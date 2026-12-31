@@ -18,6 +18,8 @@ export interface ClothShape {
   /** Points higher than this are sewn on. */
   readonly seam: number;
   readonly bodies: readonly ClothBody[];
+  /** How quickly it takes on the speed of the air, per second. Heavy cloth has a low number. */
+  readonly drag?: number;
 }
 
 /** Moves a point of the resting figure to where it is now. */
@@ -27,7 +29,7 @@ const STEP = 1 / 90; // seconds
 const MOST_STEPS = 6; // per frame, so a slow computer does not fall further behind
 const ROUNDS = 5;
 const GRAVITY = 9.8;
-const DRAG = 2.2; // how quickly cloth takes on the speed of the air, per second
+const DRAG = 2.2; // per second, for cloth that does not say
 const BEND = 0.12; // 0 folds freely, 1 is a board
 const SETTLE = 1.5; // seconds of movement before cloth first shows
 const JUMP = 1; // metres that the seam can move in a frame before cloth starts afresh
@@ -123,7 +125,7 @@ export class Cloth {
         if (sewn[i]) now[at] = here + (targets[i]![axis]! - here) * share;
         else {
           const speed = (here - before[at]!) / STEP;
-          const push = DRAG * (wind[axis]! * ripple - speed) - (axis === 2 ? GRAVITY : 0);
+          const push = (this.shape.drag ?? DRAG) * (wind[axis]! * ripple - speed) - (axis === 2 ? GRAVITY : 0);
           now[at] = here + (speed + push * STEP) * STEP;
         }
         before[at] = here;

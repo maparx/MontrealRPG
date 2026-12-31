@@ -22,7 +22,7 @@ The pack name matches its folder in `game/assets/third_party/`. It is empty now.
 
 ## What our own figures are made from
 
-The warrior and the fiend in `game/assets/original/` are our own sculptures. [How they are made](sculpted-figures.md)
+The warrior, the fiend and the civilian in `game/assets/original/` are our own sculptures. [How they are made](sculpted-figures.md)
 uses these free sources, which need no credit:
 
 | Source | Author | Licence | Used for | Added |

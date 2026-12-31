@@ -1,5 +1,6 @@
 import type { Motion } from "../core/animation.ts";
 import type { StrikeNumbers, Fighter } from "../rules/fight.ts";
+import type { Pace } from "./stride.ts";
 
 /** What the game needs to know about a figure that fights. */
 export interface Look {
@@ -15,6 +16,8 @@ export interface Look {
   readonly attackLength: number;
   /** Whether it has an animation for being hit. */
   readonly flinches: boolean;
+  /** For a figure that explores: its ways to walk and run, from slow to fast. */
+  readonly paces?: readonly Pace[];
 }
 
 const BLEND = 0.08; // seconds
