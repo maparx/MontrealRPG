@@ -33,7 +33,20 @@ export function buildCemetery(): Record<string, Model> {
     models[`root-arch-${i}`] = { ...carved(put(`root-arch-${i}`, [0, 0, 0])), solids: [-1, 1].map((side) => [side * ARCH_HALF * M, 0, 0.9 * M]) };
   }
   for (let i = 1; i <= 2; i++) models[`root-sprawl-${i}`] = carved(put(`root-sprawl-${i}`, [0, 0, 0]));
+  for (let i = 1; i <= 6; i++) models[`gap-rock-${i}`] = carved(put(`gap-rock-${i}`, [0, 0, 0]));
+  models["landing"] = landing();
   return models;
+}
+
+/** Splinters of pale stone in the ground where a dash over a gap ends. Their light shows it from afar. */
+function landing(): Model {
+  const random = seededRandom(5), parts: Part[] = [];
+  for (let i = 0; i < 15; i++) {
+    const angle = (i / 15) * TAU + random() * 0.3, far = (0.55 + random() * 0.4) * M, long = (0.1 + random() * 0.16) * M;
+    const at: Vec3 = [Math.cos(angle) * far, Math.sin(angle) * far, -1];
+    parts.push(rod(at, [at[0] + Math.cos(angle) * long * 0.4, at[1] + Math.sin(angle) * long * 0.4, long * 0.7], 1.6, 0.3, BREACH));
+  }
+  return { ...plain(parts), lights: [{ kind: "landing", at: [0, 0, 2 * M] }] };
 }
 
 const CANDLE = material("glow", "#ffb45a", { glow: 2.4 });

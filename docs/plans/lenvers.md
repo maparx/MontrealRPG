@@ -39,8 +39,9 @@ Step 2, the place:
 
 Step 3, the hero:
 
-- [ ] A design document for movement, the dash and the camera
-- [ ] The civilian with a moving coat, walk, run, dodge, dash and manual zoom
+- [x] A design document for movement, the dash and the camera
+- [x] Running, sprinting, the dodge, the dash over a gap and manual zoom, with the warrior as a stand-in
+- [ ] The civilian with a moving coat, and movements of their own
 
 **Exit criteria**
 

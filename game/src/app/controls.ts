@@ -6,15 +6,24 @@ export interface Held {
   readonly point?: readonly [number, number];
   /** The mouse or finger was let go right after it was pressed. This shows once, together with the point. */
   readonly tapped?: boolean;
-  /** The button or key for striking. */
+  /** The button or key for striking. In a place to explore, it dodges or dashes. */
   readonly strike?: boolean;
+  /** Where the right mouse button was pressed. This shows once, together with `strike`. */
+  readonly aim?: readonly [number, number];
+  readonly sprint?: boolean;
+  /** Steps of the wheel or key since the last time. More is farther away. */
+  readonly zoomSteps?: number;
+  /** How hard a stick asks to go nearer or farther, from -1 to 1. */
+  readonly zoomSpeed?: number;
 }
 
 const KEYS: Readonly<Record<string, readonly [number, number]>> = {
   KeyW: [0, 1], KeyA: [-1, 0], KeyS: [0, -1], KeyD: [1, 0],
   ArrowUp: [0, 1], ArrowLeft: [-1, 0], ArrowDown: [0, -1], ArrowRight: [1, 0],
 };
-const STRIKE = "Space";
+const STRIKE = "Space", SPRINT = ["ShiftLeft", "ShiftRight"];
+const ZOOM: Readonly<Record<string, number>> = { Equal: -1, NumpadAdd: -1, Minus: 1, NumpadSubtract: 1 };
+const NOTCH = 100; // how much one step of a common mouse wheel counts in the browser
 const TAP = 250; // milliseconds. A longer press is a hold
 const DEAD_ZONE = 0.2; // how far a stick can rest from its middle
 
@@ -47,12 +56,27 @@ export class Controls {
   private tapped = false;
   /** Remembers a key press that ended before the next frame. */
   private struck = false;
+  private aim: readonly [number, number] | undefined;
+  private zoomSteps = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    const place = ({ clientX, clientY }: PointerEvent) => {
+    const find = ({ clientX, clientY }: MouseEvent) => {
       const { left, top, width, height } = canvas.getBoundingClientRect();
-      this.point = [((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2];
+      return [((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2] as const;
     };
+    const place = (event: PointerEvent) => {
+      this.point = find(event);
+    };
+    // Browsers report a second button of the mouse only here, not as another pointer.
+    canvas.addEventListener("mousedown", (event) => {
+      if (event.button !== 2) return;
+      this.struck = true;
+      this.aim = find(event);
+    });
+    canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+    canvas.addEventListener("wheel", ({ deltaY, deltaMode }) => {
+      this.zoomSteps += deltaMode === 0 ? deltaY / NOTCH : Math.sign(deltaY);
+    }, { passive: true });
     canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || this.pointer !== undefined) return;
       this.pointer = event.pointerId;
@@ -75,7 +99,8 @@ export class Controls {
     });
     // Physical places of keys, so that they also fit French keyboards.
     addEventListener("keydown", ({ code, ctrlKey, altKey, metaKey }) => {
-      if ((code in KEYS || code === STRIKE) && !ctrlKey && !altKey && !metaKey) {
+      if (code in ZOOM && !ctrlKey && !metaKey) this.zoomSteps += ZOOM[code]!;
+      if ((code in KEYS || code === STRIKE || SPRINT.includes(code)) && !ctrlKey && !altKey && !metaKey) {
         this.down.add(code);
         if (code === STRIKE) this.struck = true;
       }
@@ -89,25 +114,32 @@ export class Controls {
 
   /** A short click counts once, even when it began and ended between two frames. */
   read(): Held {
-    const { point, tapped } = this, strike = this.struck || this.down.has(STRIKE) || readButton();
+    const { point, tapped, aim, zoomSteps } = this, strike = this.struck || this.down.has(STRIKE) || isPressed(0);
+    const sprint = SPRINT.some((key) => this.down.has(key)) || isPressed(7), zoomSpeed = readStick(2)?.[1] ?? 0;
     this.struck = false;
+    this.aim = undefined;
+    this.zoomSteps = 0;
     if (this.pointer === undefined) {
       this.point = undefined;
       this.tapped = false;
     }
     const direction = keyDirection(this.down) ?? readStick();
-    return { ...(direction && { direction }), ...(point && { point, tapped }), ...(strike && { strike }) };
+    return {
+      ...(direction && { direction }), ...(point && { point, tapped }), ...(strike && { strike }), ...(aim && { aim }),
+      ...(sprint && { sprint }), ...(zoomSteps !== 0 && { zoomSteps }), ...(zoomSpeed !== 0 && { zoomSpeed: -zoomSpeed }),
+    };
   }
 }
 
-function readStick(): readonly [number, number] | undefined {
+/** The left stick, or the right one from axis 2. */
+function readStick(axis = 0): readonly [number, number] | undefined {
   for (const pad of navigator.getGamepads()) {
-    const direction = pad && stickDirection(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
+    const direction = pad && stickDirection(pad.axes[axis] ?? 0, pad.axes[axis + 1] ?? 0);
     if (direction) return direction;
   }
   return undefined;
 }
 
-function readButton(): boolean {
-  return navigator.getGamepads().some((pad) => pad?.buttons[0]?.pressed);
+function isPressed(button: number): boolean {
+  return navigator.getGamepads().some((pad) => pad?.buttons[button]?.pressed);
 }

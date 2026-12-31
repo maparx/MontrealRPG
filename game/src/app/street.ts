@@ -8,6 +8,7 @@ import summerEvening from "../../content/looks/summer-evening.json";
 import winterDay from "../../content/looks/winter-day.json";
 import winterEvening from "../../content/looks/winter-evening.json";
 import winterMorning from "../../content/looks/winter-morning.json";
+import movementNumbers from "../../content/balance/movement.json";
 import figures from "../../content/models/figures.json";
 import obstacleSizes from "../../content/models/obstacles.json";
 import montrealStreet from "../../content/places/montreal-street.json";
@@ -26,6 +27,7 @@ import type { Camera, Detail } from "../engine/look.ts";
 import { type FrameReport, type Place, Renderer } from "../engine/renderer.ts";
 import type { SteadySound } from "../engine/sound-player.ts";
 import type { CrossingSpot } from "../rules/crossing.ts";
+import type { Burst, Gap } from "../rules/explorer.ts";
 import type { FightNumbers } from "../rules/fight.ts";
 import type { Obstacles, Spot } from "../rules/obstacles.ts";
 import type { Look } from "./animate.ts";
@@ -71,6 +73,9 @@ export interface PlayableFile extends PlaceFile {
   readonly overlooks?: readonly Overlook[];
   /** The spot that leads to another place with the same map, where its door is, and the name of that place. */
   readonly crossing?: CrossingSpot & { readonly door: Spot; readonly to: string };
+  /** What the button for quick movement does here, in a place to explore instead of to fight in. */
+  readonly movement?: Burst;
+  readonly gaps?: readonly Gap[];
   readonly hero: Start;
   readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
   readonly standIns?: readonly StandIn[];
@@ -186,9 +191,10 @@ export function openStreet(
 ): Street {
   const place = preparePlace(models, file);
   const renderer = new Renderer(canvas, models.pack, place, detail);
-  const describe = (place: Place, { hero, enemies, overlooks }: PlayableFile): FightPlace => ({
+  const describe = (place: Place, { hero, enemies, overlooks, movement, gaps }: PlayableFile): FightPlace => ({
     at: hero.at, turn: hero.turn, enemies: enemies?.at ?? [], obstacles: findObstacles(models.pack, place),
     landAt: (x, y) => landAt(place.grid, x, y), isHidden: createSight(findBuildings(models.pack, place)), overlooks: overlooks ?? [],
+    ...(movement && { movement }), ...(gaps && { gaps }),
   });
   const here = describe(place, file);
   let crossing: CrossingOver | undefined;
@@ -221,7 +227,7 @@ export function openStreet(
     startGame(withEnemies, at) {
       const start = { ...here, at: at ?? here.at, enemies: withEnemies ? here.enemies : [] };
       const looks = { hero: findLook(models, file.hero.figure), enemy: findLook(models, file.enemies?.figure ?? "fiend") };
-      return new Game(start, fightNumbers as unknown as FightNumbers, looks, camera);
+      return new Game(start, fightNumbers as unknown as FightNumbers, movementNumbers, looks, camera);
     },
   };
 }

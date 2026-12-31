@@ -21,6 +21,8 @@ const soundButton = document.querySelector<HTMLButtonElement>("#sound")!;
 const message = document.querySelector<HTMLElement>("#message")!;
 const isPhone = matchMedia("(pointer: coarse)").matches;
 
+const ZOOM_KEY = "zoom";
+
 function showMessage(key: "graphicsUnavailable" | "loadingFailed"): void {
   canvas.hidden = true;
   message.textContent = text(language, key);
@@ -34,9 +36,10 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
   const options = new URLSearchParams(location.search), stillTime = options.get("time");
   // `?low` looks along the ground, to try places with the horizon in view.
   const street = openStreet(canvas, models, detail, file, options.has("low") ? LOW_CAMERA : CAMERA, across);
+  // `&at=30,40` starts the hero on another spot, in metres on the map.
+  const at = options.get("at")?.split(",").map(Number) as [number, number] | undefined;
   if (stillTime !== null && file.overlooks) {
-    // Places with a path show the hero on their spot. `&at=30,40` moves it, in metres on the map.
-    const at = options.get("at")?.split(",").map(Number) as [number, number] | undefined;
+    // Places with a path show the hero on their spot.
     const game = street.startGame(false, at), size = pictureSize(canvas, detail);
     const show = (change?: Change) =>
       street.renderer.draw(game.camera, { ...game.moment(Number(stillTime)), ...(change && { change }) }, Number(stillTime), ...size).drawCalls;
@@ -56,11 +59,15 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
     return;
   }
   // `?peaceful` leaves the enemies out, to look around or to test walking alone.
-  const game = street.startGame(!options.has("peaceful")), controls = new Controls(canvas);
+  const game = street.startGame(!options.has("peaceful"), at), controls = new Controls(canvas);
   const ear = (): Ear => ({ at: game.hero.at, right: CAMERA.yaw + Math.PI / 2 });
   const player = new SoundPlayer(sounds as unknown as Record<string, SoundRecipe>, street.steadySounds, ear());
   addSoundSwitch(soundButton, player, (key) => text(language, key));
-  const bars = new HealthBars(document.querySelector<HTMLElement>("#health")!, text(language, "health"), text(language, "fallen"));
+  const bars = file.movement ? undefined : new HealthBars(document.querySelector<HTMLElement>("#health")!, text(language, "health"), text(language, "fallen"));
+  // The distance of the camera is the player's choice, so it stays until the next visit.
+  const kept = Number(localStorage.getItem(ZOOM_KEY));
+  if (kept > 0) game.zoom = kept;
+  let zoom = game.zoom;
   let before: number | undefined;
   const frame = (milliseconds: number) => {
     const time = milliseconds / 1000, [width, height] = pictureSize(canvas, detail);
@@ -68,10 +75,11 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
     if (crossing?.advance(game, passed, width / height)) player.play("crossing", game.hero.at);
     const heard = crossing?.isStill ? [] : game.advance(passed, held, width / height), change = crossing?.change;
     before = time;
+    if (game.zoom !== zoom) localStorage.setItem(ZOOM_KEY, String((zoom = game.zoom)));
     street.renderer.draw(game.camera, { ...game.moment(time), ...(change && { change }) }, time, width, height);
     player.listenAt(ear());
     for (const { name, at } of heard) player.play(name, at);
-    bars.show(game, width / height);
+    bars?.show(game, width / height);
     canvas.dataset.enemies = String(game.enemiesLeft);
     canvas.dataset.opening = String(game.isBuildingOpen);
     if (crossing) {
@@ -79,6 +87,7 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
       canvas.dataset.otherWorldReady = String(crossing.isReady);
     }
     canvas.dataset.hero = game.hero.at.map((value) => value.toFixed(2)).join();
+    canvas.dataset.zoom = zoom.toFixed(1);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

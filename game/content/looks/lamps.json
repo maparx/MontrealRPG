@@ -46,6 +46,16 @@
     "castsShadow": false,
     "hidden": true
   },
+  "landing": {
+    "colour": [0.62, 0.78, 1.0],
+    "strength": 11,
+    "reach": 6,
+    "flicker": 0.1,
+    "halo": 0,
+    "flames": 0,
+    "castsShadow": false,
+    "hidden": true
+  },
   "sanctuary": {
     "colour": [0.62, 0.74, 1.0],
     "strength": 60,

@@ -4,6 +4,7 @@ import corner from "../content/places/street-corner.json";
 import { CAMERA } from "../src/app/street.ts";
 import { lowerCamera } from "../src/app/overlook.ts";
 import { type PlaceFile, blockWildLand, isBlocked, readGround } from "../src/core/place.ts";
+import { isOverGap } from "../src/rules/explorer.ts";
 import { UNITS_PER_METRE } from "../src/core/units.ts";
 import { landAt } from "../src/core/terrain.ts";
 import { buildProps } from "../src/models/props.ts";
@@ -15,12 +16,15 @@ const models = buildProps("autumn"), scatter = corner.scatter as PlaceFile["scat
 const montreal = makeFirstLook(scatter, "montreal"), envers = makeFirstLook(scatter, "envers");
 const steps = Array.from({ length: PATH_LENGTH + 1 }, (_, along) => onPath(along));
 
+const isOverSplit = (spot: readonly [number, number]) => envers.gaps!.some((gap) => isOverGap(gap, spot));
+
 for (const [name, file] of Object.entries({ montreal, envers })) test(`nothing stands in the way on the path in ${name}`, () => {
   const grid = blockWildLand(readGround(file, (model) => models[model]?.footprint), [], limits);
   const sizes: Readonly<Record<string, number>> = obstacleSizes;
   for (const [x, y] of steps) {
+    if (name === "envers" && isOverSplit([x, y])) continue; // The hero dashes over it.
     expect(isBlocked(grid, x, y)).toBe(false);
-    for (const { model, at } of file.models) expect(Math.hypot(at[0] - x, at[1] - y)).toBeGreaterThan(model.startsWith("root-arch") ? -1 : (sizes[model] ?? 0) + 0.4);
+    for (const { model, at } of file.models) expect(Math.hypot(at[0] - x, at[1] - y)).toBeGreaterThan(/^(root-arch|landing|gap-rock)/.test(model) ? -1 : (sizes[model] ?? 0) + 0.4);
   }
 });
 
@@ -28,7 +32,11 @@ test("both worlds share the land, the mausoleum, the angel and every grave", () 
   const stones = ({ models: all }: typeof montreal) => all.filter(({ model }) => /headstone|mausoleum|angel|oratory/.test(model));
   expect(stones(envers)).toEqual(stones(montreal));
   expect(stones(montreal).length).toBeGreaterThan(100);
-  expect(envers.ground.heights).toEqual(montreal.ground.heights);
+  // Only the gap across the path differs.
+  const lower = envers.ground.heights!.flatMap((row, fromTop) => row.flatMap((height, x) =>
+    (height === montreal.ground.heights![fromTop]![x] ? [] : [[x * 1.25, (envers.ground.heights!.length - 1 - fromTop) * 1.25] as const])));
+  expect(lower.length).toBeGreaterThan(100);
+  expect(lower.every(isOverSplit)).toBe(true);
   expect(envers.look).not.toBe(montreal.look);
 });
 

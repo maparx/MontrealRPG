@@ -8,6 +8,7 @@ import { type HouseRecipe, buildHouse, roofName } from "../src/models/house.ts";
 import { PALETTE } from "../src/models/palette.ts";
 import { sculptPiece } from "../src/models/piece.ts";
 import { CEMETERY_PIECES, VAULT } from "../src/models/cemetery-pieces.ts";
+import { GAP_PIECES } from "../src/models/gap-pieces.ts";
 import { ROOT_PIECES } from "../src/models/root-pieces.ts";
 import { GRAVE_PIECES } from "../src/models/grave-pieces.ts";
 import { bakeShade } from "../src/models/bake-shade.ts";
@@ -58,7 +59,7 @@ test("sculpting a piece twice gives the same mesh", () => {
 });
 
 test("every model only uses meshes that exist, and the street corner only uses models that exist", () => {
-  const meshes = new Set([...Object.keys(BUILDING_PIECES), ...Object.keys(STREET_PIECES), ...Object.keys(CEMETERY_PIECES), ...Object.keys(GRAVE_PIECES), ...Object.keys(ROOT_PIECES)]);
+  const meshes = new Set([...Object.keys(BUILDING_PIECES), ...Object.keys(STREET_PIECES), ...Object.keys(CEMETERY_PIECES), ...Object.keys(GRAVE_PIECES), ...Object.keys(ROOT_PIECES), ...Object.keys(GAP_PIECES)]);
   const models = buildProps();
   for (const [name, recipe] of Object.entries(recipes)) {
     models[name] = buildHouse(name, recipe).model;

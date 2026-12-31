@@ -16,7 +16,8 @@ const HALF_PATH = 1.7, RISE = [47, 84], TOP = 8, VALLEY = -7, HILL = [133, 165, 
 const ORATORY = { along: 180, right: 11 }, MAUSOLEUM = [36, -2.8], ANGEL = [26, 4.4] as const; // metres along the path, and to the right of it
 const DOOR_SIDE = 3; // metres of open ground in front of the mausoleum
 const DOOR_X = 3.75, DOOR_Y = 5, CROSSING_Y = 7.6; // metres from the corner of the mausoleum
-const ARCHES = [54, 63, 71]; // metres along the path
+const ARCHES = [54, 59.5, 72.5]; // metres along the path
+const GAP = { along: 67.17, wide: 5, deep: 5, cut: 0.65 }; // metres: where the ground of L'Envers has split, and how
 const LAMPS = [6, 22, 40, 58];
 
 const smooth = (from: number, to: number, value: number) => {
@@ -36,13 +37,17 @@ const fromMap = (x: number, y: number): [number, number] =>
 /** A point on the middle of the path, this many metres from its start. */
 export const onPath = (along: number) => toMap(along, bend(along));
 
-/** The height of the land in metres. */
-export function heightAt(x: number, y: number): number {
+/** The height of the land in metres. In L'Envers the ground has split across the path. */
+export function heightAt(x: number, y: number, world: World = "montreal"): number {
   const [along, right] = fromMap(x, y);
   const rolling = 0.35 * Math.sin(x / 9) * Math.cos(y / 11) * smooth(HALF_PATH + 2, 14, Math.abs(right - bend(along))) * smooth(44, 56, along);
+  const split = world === "envers" && Math.abs(along - GAP.along) < GAP.cut ? GAP.deep : 0;
   return TOP * smooth(RISE[0]!, RISE[1]!, along) + (VALLEY - TOP) * smooth(PATH_LENGTH + 4, 122, along) +
-    (HILL[2]! - VALLEY) * clamp((along - HILL[0]!) / (HILL[1]! - HILL[0]!), 0, 1) + rolling;
+    (HILL[2]! - VALLEY) * clamp((along - HILL[0]!) / (HILL[1]! - HILL[0]!), 0, 1) + rolling - split;
 }
+
+/** The landings on both sides of the gap. */
+export const GAP_SIDES = [-1, 1].map((side) => toMap(GAP.along + side * (GAP.wide / 2 + 0.45), bend(GAP.along))) as [[number, number], [number, number]];
 
 export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed = 1854): PlayableFile {
   const random = seededRandom(seed), isEnvers = world === "envers", soil = isEnvers ? "dead-soil" : "fallen-leaves";
@@ -100,6 +105,18 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     if (isFree(at, 0.7)) add(`root-sprawl-${1 + (i % 2)}`, at, random() * 6, 0.7);
   }
 
+  // Nothing stands in the gap. Taking things out afterwards keeps the rest of the wood the same in both worlds.
+  const isOverGap = ({ at }: { at: [number, number] }) => Math.abs(fromMap(...at)[0] - GAP.along) < GAP.wide / 2 + 0.4;
+  const standing = isEnvers ? models.filter((it) => !isOverGap(it)) : models;
+  // Broken rock follows both edges, with its torn side towards the gap. The path climbs, so the lower
+  // edge has rocks of its own.
+  for (const side of [-1, 1]) for (let right = -45; isEnvers && right < 55; right += 1.35) {
+    const [x, y] = toMap(GAP.along + side * (2.2 + random() * 0.2), right), turn = Math.PI * (side < 0 ? 0.75 : -0.25);
+    if (x < 1 || y < 1 || x > SIZE * CELL - 1 || y > SIZE * CELL - 1) continue;
+    standing.push({ model: `gap-rock-${(side < 0 ? 4 : 1) + Math.floor(random() * 3)}`, at: [Math.round(x * 100) / 100, Math.round(y * 100) / 100], turn: Math.round((turn + (random() - 0.5) * 0.3) * 1000) / 1000 });
+  }
+  if (isEnvers) for (const at of GAP_SIDES) standing.push({ model: "landing", at: [...at], turn: 0 });
+
   const rows = Array.from({ length: SIZE }, (_, fromTop) => Array.from({ length: SIZE }, (_, x) => {
     const [along, right] = fromMap((x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL);
     const [mapX, mapY] = [(x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL];
@@ -108,11 +125,13 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     return along > -25 && along < PATH_LENGTH + 2 && awayFromPath(along, right) < HALF_PATH ? "f" : "s";
   }).join(""));
   const heights = Array.from({ length: SIZE + 1 }, (_, fromTop) =>
-    Array.from({ length: SIZE + 1 }, (_, x) => Math.round(heightAt(x * CELL, (SIZE - fromTop) * CELL) * 100)));
+    Array.from({ length: SIZE + 1 }, (_, x) => Math.round(heightAt(x * CELL, (SIZE - fromTop) * CELL, world) * 100)));
   return {
     ground: { legend: { f: isEnvers ? "ash-path" : "cemetery-path", s: soil, h: "hill-grass" }, outside: soil, rows, heights },
-    models, scatter: { ...scatter, wildSurfaces: [soil] }, season: "autumn", look: isEnvers ? "envers" : "november-dusk",
+    models: standing, scatter: { ...scatter, wildSurfaces: [soil] }, season: "autumn", look: isEnvers ? "envers" : "november-dusk",
     hero: { figure: "warrior", at: onPath(3), turn: -Math.PI * 0.75 },
+    movement: isEnvers ? "dash" : "dodge",
+    ...(isEnvers && { gaps: [{ sides: GAP_SIDES, wide: GAP.wide }] }),
     crossing: {
       at: [corner[0] + DOOR_X, corner[1] + CROSSING_Y], reach: 0.9, door: [corner[0] + DOOR_X, corner[1] + DOOR_Y],
       to: isEnvers ? "first-look" : "first-look-envers",

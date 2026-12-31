@@ -5,6 +5,7 @@ import { PATH_LENGTH, makeFirstLook, onPath } from "../src/tools/make-first-look
 import { skipDrawing, watchQuestions } from "./skip-drawing.ts";
 
 // Budgets from docs/plans/custom-engine.md.
+const ENVERS = makeFirstLook(corner.scatter as unknown as PlaceFile["scatter"], "envers");
 const CROSSING = makeFirstLook(corner.scatter as unknown as PlaceFile["scatter"], "montreal").crossing!;
 const MOST_DRAW_CALLS = 500;
 const MOST_FIRST_DOWNLOAD = 15_000_000;
@@ -161,6 +162,35 @@ test("the hero crosses into the other world at the mausoleum, and back", async (
   expect(errors).toEqual([]);
 });
 
+test("the hero dashes over the gap and back, and the zoom stays after loading again", async ({ page }) => {
+  const errors: string[] = [], [near, far] = ENVERS.gaps![0]!.sides;
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 180 });
+  await skipDrawing(page);
+  await page.goto(`/?place=first-look-envers&at=${near.join()}`);
+  const view = page.locator("#view");
+  const reaches = (spot: readonly [number, number]) => expect.poll(async () => {
+    const [x, y] = ((await view.getAttribute("data-hero")) ?? "0,0").split(",").map(Number) as [number, number];
+    return Math.hypot(x - spot[0], y - spot[1]);
+  }, { intervals: [100], timeout: 60_000 }).toBeLessThan(0.8);
+  await reaches(near);
+  // The other side is straight up on the screen. The keyboard alone goes there, and the mouse alone comes back.
+  await page.keyboard.down("w");
+  await page.keyboard.press("Space");
+  await page.keyboard.up("w");
+  await reaches(far);
+  await page.waitForTimeout(3000);
+  await page.mouse.click(160, 160, { button: "right" });
+  await reaches(near);
+  const zoom = () => view.getAttribute("data-zoom"), before = await zoom();
+  await page.mouse.wheel(0, -300);
+  await expect.poll(zoom, { timeout: 30_000 }).not.toBe(before);
+  const chosen = await zoom();
+  await page.reload();
+  await expect(view).toHaveAttribute("data-zoom", chosen!, { timeout: 60_000 });
+  expect(errors).toEqual([]);
+});
+
 test("halfway through the crossing, both worlds show the same mausoleum", { tag: "@picture" }, async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 450 });
   await page.goto(`/?place=first-look&time=5&at=${CROSSING.at.join()}&crossed=0.6`);
@@ -168,11 +198,14 @@ test("halfway through the crossing, both worlds show the same mausoleum", { tag:
   await expect(page).toHaveScreenshot("crossing.png");
 });
 
-for (const [name, spot] of [["first-look", "mausoleum"], ["first-look-envers", "overlook"]] as const) {
+for (const [name, place, spot, at] of [
+  ["first-look", "first-look", "mausoleum", onPath(27)], ["first-look-envers", "first-look-envers", "overlook", onPath(PATH_LENGTH)],
+  ["gap", "first-look-envers", "gap", ENVERS.gaps![0]!.sides[0]],
+] as const) {
   test(`${name} looks as approved at the ${spot}`, { tag: "@picture" }, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto(`/?place=${name}&time=5&at=${(spot === "overlook" ? onPath(PATH_LENGTH) : onPath(27)).join()}`);
+    await page.goto(`/?place=${place}&time=5&at=${at.join()}`);
     await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
     expect(Number(await page.locator("#view").getAttribute("data-draw-calls"))).toBeLessThan(MOST_DRAW_CALLS);
     await expect(page).toHaveScreenshot(`${name}.png`);
