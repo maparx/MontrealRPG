@@ -66,7 +66,7 @@ interface Header {
   readonly parents: readonly number[];
   readonly boneNames: readonly string[];
   readonly clips: readonly { readonly name: string; readonly frames: number; readonly loops: boolean }[];
-  readonly cloths: readonly { readonly bone: number; readonly seam: number; readonly bodies: readonly ClothBody[] }[];
+  readonly cloths: readonly { readonly bone: number; readonly seam: number; readonly drag?: number; readonly bodies: readonly ClothBody[] }[];
   readonly pictures: readonly { readonly kind: PictureKind; readonly type: string }[];
 }
 
@@ -78,7 +78,7 @@ export function encodeFigure(figure: Figure): Uint8Array {
     parents, boneNames,
     pictures: pictures.map(({ kind, type }) => ({ kind, type })),
     clips: clips.map(([name, { frames, loops }]) => ({ name, frames, loops })),
-    cloths: cloths.map(({ bone, seam, bodies }) => ({ bone, seam, bodies })),
+    cloths: cloths.map(({ bone, seam, drag, bodies }) => ({ bone, seam, ...(drag !== undefined && { drag }), bodies })),
   };
   return writeChunkFile(FILE_KIND, header, [
     ...pictures.map(({ bytes }) => bytes),

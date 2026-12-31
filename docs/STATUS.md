@@ -8,7 +8,8 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 
 - The game opens in the browser on a snowy street corner with the light, fog, stone and snow of the prototype.
 - The ground, weather, lamps and houses are data. Houses and street furniture are generated before release.
-- An armoured warrior with a greatsword is the hero. Metal shines, and the cape and tabard move like cloth.
+- The hero of L'Envers is a civilian in a wool coat, a yellow tuque and a scarf. Coat and scarf move like cloth.
+- An armoured warrior with a greatsword is the hero of the test fight. Metal shines, and the cape and tabard move like cloth.
 - The enemies are fiends: horned, clawed, with embers under burnt skin.
   [How they are made](reference/sculpted-figures.md).
 - A fire burns in an iron basket with sparks and smoke, and lights what is near. The hero leaves prints in the snow.
@@ -42,13 +43,13 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 ## Next
 
 1. Matth tries [the crossing](design/systems/crossing.md) in motion.
-2. Matth tries [the movement and the dash](design/systems/movement.md). Then the civilian hero.
+2. Matth tries [the movement and the dash](design/systems/movement.md) with the civilian hero, and says whether the hero looks right.
 3. Measure the path on a recent mid-range laptop, in Chrome and Firefox.
 
 ## Waiting on Matth
 
 - Whether the plot may be public. Until then it stays out of this repository.
-- Before phase 2: the open questions of the story.
+- Before phase 2: the open questions of the story. One of them is who the hero is, so clothes and face can still change.
 
 ## Not proven yet
 

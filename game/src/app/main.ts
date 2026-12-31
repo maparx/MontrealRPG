@@ -9,7 +9,7 @@ import { Controls } from "./controls.ts";
 import { HealthBars } from "./health-bars.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
 import {
-  CAMERA, LOW_CAMERA, type Models, PLACES, type PlayableFile, changeSeason, isSeason, loadDraft, loadModels, openStreet, pictureSize,
+  CAMERA, LOW_CAMERA, type Models, PLACES, type PlayableFile, changeSeason, figuresIn, isSeason, loadDraft, loadModels, openStreet, pictureSize,
 } from "./street.ts";
 import { chooseLanguage, text } from "./text.ts";
 
@@ -100,7 +100,7 @@ try {
   // `?season=summer` shows any place in summer.
   const file = await load();
   const across = file.crossing && await PLACES[file.crossing.to]!(), inSeason = (it: PlayableFile) => (isSeason(season) ? changeSeason(it, season) : it);
-  start(await loadModels(isSeason(season) ? season : file.season), inSeason(file), across && inSeason(across));
+  start(await loadModels(isSeason(season) ? season : file.season, figuresIn(file)), inSeason(file), across && inSeason(across));
 } catch (error) {
   showMessage(error instanceof GraphicsUnavailableError ? "graphicsUnavailable" : "loadingFailed");
   if (!(error instanceof GraphicsUnavailableError)) throw error;

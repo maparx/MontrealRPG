@@ -38,9 +38,9 @@ def fk(Rw,pel):
         if b=='pelvis': pos[i]=pel
         elif p>=0: pos[i]=pos[p]+Rw[p]@(head[i]-head[p])
     return pos
-def ik(Rw,pos,s,goal,handR):
-    "moves one arm so that the hand reaches the goal"
-    u,l,h=(bones.index(x+'_'+s) for x in('upperarm','lowerarm','hand'));a,b,c=pos[u],pos[l],pos[h];la,lb=L(b-a),L(c-b);d=goal-a;dl=min(L(d),(la+lb)*.995);d=d/L(d)
+def ik(Rw,pos,s,goal,handR,limb=('upperarm','lowerarm','hand')):
+    "bends one arm or leg so that its end reaches the goal"
+    u,l,h=(bones.index(x+'_'+s) for x in limb);a,b,c=pos[u],pos[l],pos[h];la,lb=L(b-a),L(c-b);d=goal-a;dl=min(L(d),(la+lb)*.995);d=d/L(d)
     pole=b-a;pole=pole-d*(pole@d);pole/=max(L(pole),1e-6);ca=(la*la+dl*dl-lb*lb)/(2*la*dl);nb=a+d*la*ca+pole*la*np.sqrt(max(1-ca*ca,0));nc=a+d*dl
     r1=swing(b-a,nb-a);r2=swing(r1@(c-b),nc-nb)
     old=Rw[h].copy();Rw[u]=r1@Rw[u];Rw[l]=r2@r1@Rw[l];D=handR@old.T
@@ -64,6 +64,9 @@ for out,c in C.CLIPS.items():
                 q=i
                 while q>=0 and q!=top: q=par[q]
                 if q==top: Rw[i]=D@Rw[i]
+        if 'stride' in c: # shorter or longer steps, with the feet on the ground just as long
+            pos=fk(Rw,pel)
+            for s in 'lr': h=bones.index('foot_'+s);ik(Rw,pos,s,pos[h]*[1,c['stride'],1]+[0,pel[1]*(1-c['stride']),0],Rw[h].copy(),('thigh','calf','foot'))
         if hasattr(C,'FIX'): C.FIX(out,Rw,pel,fk,ik,bones,head)
         RW.append(Rw);PP.append(pel)
     RW=np.array(RW);PP=np.array(PP)

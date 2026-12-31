@@ -9,7 +9,8 @@ C=('combat/melee/animation-human-two-handed-horizontal-swing',
    'combat/reactions/animation-human-hit-chest',
    'zombie/animation-human-zombie-idle-2',
    'zombie/animation-human-zombie-run',
-   'zombie/animation-human-zombie-scratch')
+   'zombie/animation-human-zombie-scratch',
+   'idles/animation-human-idle-a','locomotion/animation-human-jog','locomotion/animation-human-sprint')
 bpy.ops.wm.open_mainfile(filepath=R+'rigs/rig-human.blend')
 arm=[o for o in bpy.data.objects if o.type=='ARMATURE'][0]
 sc=bpy.context.scene

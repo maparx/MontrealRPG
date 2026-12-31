@@ -152,8 +152,12 @@ async function loadFigure(name: string): Promise<FigureSource> {
   return { figure, pictures: Object.fromEntries(pictures) };
 }
 
-export async function loadModels(season?: Season): Promise<Models> {
-  const names = Object.keys(figures);
+/** The names of the figures that a place shows. */
+export const figuresIn = ({ hero, enemies, standIns = [] }: PlayableFile): readonly string[] =>
+  [...new Set([hero, ...(enemies ? [enemies] : []), ...standIns].map(({ figure }) => figure))];
+
+/** Loads every model of a season, and the figures with these names. */
+export async function loadModels(season?: Season, names: readonly string[] = Object.keys(figures)): Promise<Models> {
   const [pack, ...sources] = await Promise.all([loadBytes(season ? seasons[season].models : "street").then(decodePack), ...names.map(loadFigure)]);
   return { pack, figures: Object.fromEntries(names.map((name, i) => [name, sources[i]!])) };
 }
@@ -226,17 +230,24 @@ export function openStreet(
     },
     startGame(withEnemies, at) {
       const start = { ...here, at: at ?? here.at, enemies: withEnemies ? here.enemies : [] };
-      const looks = { hero: findLook(models, file.hero.figure), enemy: findLook(models, file.enemies?.figure ?? "fiend") };
+      const hero = findLook(models, file.hero.figure), looks = { hero, enemy: file.enemies ? findLook(models, file.enemies.figure) : hero };
       return new Game(start, fightNumbers as unknown as FightNumbers, movementNumbers, looks, camera);
     },
   };
 }
 
 function findLook(models: Models, name: string): Look {
-  const { foot, clips: { run, attack } } = figures[name as keyof typeof figures], { clips } = models.figures[name]!.figure;
+  const { foot, clips: recipes } = figures[name as keyof typeof figures], { run } = recipes, { clips } = models.figures[name]!.figure;
+  const own = { foot, figure: name, runLength: clipLength(clips["run"]!), runSpeed: run.speed, steps: run.steps };
+  if (!("attack" in recipes)) {
+    const { speed } = movementNumbers.run, at = { walk: speed / 3, run: speed, sprint: movementNumbers.sprint.speed };
+    const paces = (["walk", "run", "sprint"] as const).map((clip) => ({
+      clip, length: clipLength(clips[clip]!), speed: recipes[clip].speed, steps: recipes[clip].steps, at: at[clip],
+    }));
+    return { ...own, strikeAt: 0, attackLength: 0, flinches: false, paces };
+  }
   return {
-    figure: name, runLength: clipLength(clips["run"]!), runSpeed: run.speed, steps: run.steps, foot,
-    strikeAt: attack.strike, attackLength: clipLength(clips["attack"]!), flinches: "hurt" in clips,
+    ...own, strikeAt: recipes.attack.strike, attackLength: clipLength(clips["attack"]!), flinches: "hurt" in clips,
   };
 }
 

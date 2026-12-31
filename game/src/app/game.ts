@@ -13,6 +13,7 @@ import type { Obstacles, Spot } from "../rules/obstacles.ts";
 import { type Look, animate } from "./animate.ts";
 import type { Held } from "./controls.ts";
 import { type Overlook, lowerCamera } from "./overlook.ts";
+import { AFTER_BURST, animateExplorer, stepsTaken, strideLength } from "./stride.ts";
 
 const STEP = 1 / 60; // seconds. The rules always move on by this much, so they do not depend on the frame rate
 const LONGEST_FRAME = 0.1; // seconds. A slower computer sees the game slow down instead of jump
@@ -86,6 +87,8 @@ export class Game {
   private wantedZoom: number;
   private zoomed: number;
   private explorer: Explorer;
+  /** How far the feet are, in strides of two steps, before and after the last step of the rules. */
+  private stride: readonly [number, number] = [0, 0];
   private wasStriking = false;
   private burst: { readonly toward?: Spot } | undefined;
   private dark = 0;
@@ -232,7 +235,7 @@ export class Game {
     };
     return {
       actors: [
-        this.place.movement ? this.drawExplorer(draw(this.hero, { ...numbers.hero, ...this.moves.run }, hero, 0))
+        this.place.movement ? this.drawExplorer(this.hero, time)
           : { ...draw(this.hero, numbers.hero, hero, 0), sunk: 0 },
         ...this.enemies().map((other, i) => draw(other, numbers.enemy, enemy, i * 0.37)),
       ],
@@ -254,6 +257,7 @@ export class Game {
     const { at, turn, speed, walked } = hero;
     this.now = { ...now, hero: { ...now.hero, at, turn, speed, walked } };
     this.time += STEP;
+    this.takeSteps(now.hero, sounds);
     for (const { kind, at: where } of events) {
       if (kind === "return") {
         // The picture is dark now, so the hero and the camera can be back at once.
@@ -262,7 +266,23 @@ export class Game {
         this.goal = undefined;
       } else sounds.push({ name: kind, at: where });
     }
-    if (!hero.burst && hero.missed === undefined) this.leavePrints(sounds);
+  }
+
+  private takeSteps(before: Fighter, sounds: GameSound[]): void {
+    const { explorer: { burst, missed, at, turn, speed, walked }, looks: { hero: { paces, foot } }, stride: [, last] } = this;
+    if (!paces) throw new Error("A hero who explores needs animations to walk, run and sprint");
+    if (burst || missed !== undefined) {
+      this.stride = [AFTER_BURST, AFTER_BURST];
+      return;
+    }
+    const next = last + (walked - before.walked) / strideLength(speed, paces);
+    this.stride = [last, next];
+    for (const { side } of stepsTaken(last, next, speed, paces)) {
+      const print: Spot = [at[0] - Math.sin(turn) * side, at[1] + Math.cos(turn) * side];
+      this.prints.push({ at: print, turn, size: [foot.length, foot.width], made: this.time });
+      sounds.push({ name: "step", at: print });
+    }
+    this.dropPrints();
   }
 
   /** The height of the ground under the hero, or of the way through the air. */
@@ -274,11 +294,15 @@ export class Game {
     return land(from) + (land(to) - land(from)) * share + Math.sin(share * Math.PI) * ARC;
   }
 
-  private drawExplorer(actor: Actor): Actor {
-    const { burst, missed } = this.explorer, land = this.place.landAt?.(...actor.at) ?? 0;
-    const height = this.heightOf(actor.at) - (missed === undefined ? 0 : (FALL / 2) * missed ** 2);
+  private drawExplorer({ id, at, turn, speed }: Fighter, time: number): Actor {
+    const { burst, missed, rest } = this.explorer, { figure, paces } = this.looks.hero, land = this.place.landAt?.(...at) ?? 0;
+    const [before, now] = this.stride, stride = before + (now - before) * (this.left / STEP);
+    const inAir = burst?.passed ?? missed, motions = animateExplorer(
+      speed, stride, paces ?? [], time, inAir === undefined ? { endedFor: rest > 0 ? this.moves.rest - rest : Infinity } : { for: inAir },
+    );
+    const height = this.heightOf(at) - (missed === undefined ? 0 : (FALL / 2) * missed ** 2);
     const flash = burst?.kind === "dash" ? GLOW * (1 - burst.passed / this.moves.dash.time) : missed === undefined ? 0 : GLOW * 0.3;
-    return { ...actor, flash, sunk: land - height };
+    return { id, figure, at, turn, motions, flash, sunk: land - height };
   }
 
   /** Enemies that were hit a short while ago show their health. */
@@ -399,6 +423,10 @@ export class Game {
     };
     walk(before.hero, now.hero, looks.hero);
     now.enemies.forEach((enemy) => walk(before.enemies.find(({ id }) => id === enemy.id), enemy, looks.enemy));
+    this.dropPrints();
+  }
+
+  private dropPrints(): void {
     while (this.prints.length > MOST_PRINTS || this.time - (this.prints[0]?.made ?? Infinity) > FILL) this.prints.shift();
   }
 }

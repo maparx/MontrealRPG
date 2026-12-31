@@ -65,8 +65,10 @@ sym(war,'arms/@upperarm-shoulder-muscle-incr',.7);sym(war,'arms/@lowerarm-scale-
 mon={M+'african-male-old':.5,M+'asian-male-old':.5,M+'universal-male-old-maxmuscle-minweight':1,M+'height/male-young-maxmuscle-averageweight-maxheight':1,'torso/torso-vshape-incr':1,'torso/measure-shoulder-dist-incr':1,
  'torso/torso-muscle-dorsi-incr':1,'torso/torso-scale-horiz-incr':.6,'arms/measure-lowerarm-length-incr':1,'arms/measure-upperarm-length-incr':.8,'neck/measure-neck-height-decr':.8}
 for n,w in [('arms/@lowerarm-muscle-incr',1),('arms/@lowerarm-scale-horiz-incr',1),('arms/@upperarm-shoulder-muscle-incr',1),('hands/@hand-scale-incr',1.6),('hands/@hand-fingers-length-incr',1),('hands/@hand-fingers-diameter-incr',.6),('feet/@foot-scale-incr',1)]: sym(mon,n,w)
+# half man, half woman and of average build, so that anyone can see themselves in the hero
+civ={M+'caucasian-male-young':.5,M+'caucasian-female-young':.5}
 if __name__=='__main__':
-    for n,t,h in [('warrior',war,1.88),('fiend',mon,2.02)]:
+    for n,t,h in [('warrior',war,1.88),('fiend',mon,2.02),('civilian',civ,1.75)]:
         d=build(t,h); os.makedirs(OUT,exist_ok=True);np.savez(OUT+'/body_%s.npz'%n,**d); print(n,d['V'].min(0),d['V'].max(0),len(d['V']))
         for b,h_ in zip(d['bones'],d['head']): 
             if not any(x in b for x in('index','ring','pinky','middle_02','middle_03','thumb')) and not b.endswith('_r'): print(b,h_.round(3))

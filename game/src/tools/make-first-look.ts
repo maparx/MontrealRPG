@@ -129,7 +129,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
   return {
     ground: { legend: { f: isEnvers ? "ash-path" : "cemetery-path", s: soil, h: "hill-grass" }, outside: soil, rows, heights },
     models: standing, scatter: { ...scatter, wildSurfaces: [soil] }, season: "autumn", look: isEnvers ? "envers" : "november-dusk",
-    hero: { figure: "warrior", at: onPath(3), turn: -Math.PI * 0.75 },
+    hero: { figure: "civilian", at: onPath(3), turn: -Math.PI * 0.75 },
     movement: isEnvers ? "dash" : "dodge",
     ...(isEnvers && { gaps: [{ sides: GAP_SIDES, wide: GAP.wide }] }),
     crossing: {
