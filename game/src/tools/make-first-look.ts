@@ -15,6 +15,7 @@ export const PATH_LENGTH = 90; // metres, up to the overlook
 const HALF_PATH = 1.7, RISE = [47, 84], TOP = 8, VALLEY = -7, HILL = [133, 165, 5.5]; // metres
 const ORATORY = { along: 180, right: 11 }, MAUSOLEUM = [36, -2.8], ANGEL = [26, 4.4] as const; // metres along the path, and to the right of it
 const DOOR_SIDE = 3; // metres of open ground in front of the mausoleum
+const DOOR_X = 3.75, DOOR_Y = 5, CROSSING_Y = 7.6; // metres from the corner of the mausoleum
 const ARCHES = [54, 63, 71]; // metres along the path
 const LAMPS = [6, 22, 40, 58];
 
@@ -112,6 +113,10 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     ground: { legend: { f: isEnvers ? "ash-path" : "cemetery-path", s: soil, h: "hill-grass" }, outside: soil, rows, heights },
     models, scatter: { ...scatter, wildSurfaces: [soil] }, season: "autumn", look: isEnvers ? "envers" : "november-dusk",
     hero: { figure: "warrior", at: onPath(3), turn: -Math.PI * 0.75 },
+    crossing: {
+      at: [corner[0] + DOOR_X, corner[1] + CROSSING_Y], reach: 0.9, door: [corner[0] + DOOR_X, corner[1] + DOOR_Y],
+      to: isEnvers ? "first-look" : "first-look-envers",
+    },
     overlooks: [{ at: onPath(PATH_LENGTH), reach: 24, pitch: 0.1, distance: 13 }],
   };
 }

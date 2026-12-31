@@ -37,6 +37,7 @@ import piecesVertex from "./shaders/pieces.vert.glsl?raw";
 import rock from "./shaders/rock.glsl?raw";
 import seeThrough from "./shaders/see-through.glsl?raw";
 import shadow from "./shaders/shadow.frag.glsl?raw";
+import crossing from "./shaders/crossing.frag.glsl?raw";
 import smoothEdges from "./shaders/smooth-edges.frag.glsl?raw";
 import snowfallFragment from "./shaders/snowfall.frag.glsl?raw";
 import snowfallVertex from "./shaders/snowfall.vert.glsl?raw";
@@ -127,6 +128,7 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     glowDown: program(fullscreen, glowDown),
     glowUp: program(fullscreen, glowUp),
     grade: program(fullscreen, common, grade),
+    crossing: program(fullscreen, crossing),
     smoothEdges: program(fullscreen, smoothEdges),
   };
 }

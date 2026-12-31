@@ -71,6 +71,11 @@ export class Ground {
     return this.tiles.choose(planTiles(view, this.tiled, this.capacity, reach));
   }
 
+  /** Paints at most one tile for a picture that may be shown later. Returns whether all of them are painted. */
+  getReady(view: View, reach: number): boolean {
+    return this.tiles.getReady(planTiles(view, this.tiled, this.capacity, reach));
+  }
+
   /** Takes over a changed map of the same size and with the same surfaces, and paints the changed parts anew. */
   change(grid: GroundGrid): void {
     const { grid: before } = this;

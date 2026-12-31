@@ -32,6 +32,16 @@ test("both worlds share the land, the mausoleum, the angel and every grave", () 
   expect(envers.look).not.toBe(montreal.look);
 });
 
+test("the spot of the crossing is the same in both worlds, free to reach, and in front of the door", () => {
+  const { to, ...spot } = montreal.crossing!, { to: back, ...other } = envers.crossing!;
+  expect([to, back]).toEqual(["first-look-envers", "first-look"]);
+  expect(other).toEqual(spot);
+  expect(Math.hypot(spot.at[0] - spot.door[0], spot.at[1] - spot.door[1])).toBeLessThan(4);
+  for (const file of [montreal, envers]) {
+    expect(isBlocked(blockWildLand(readGround(file, (model) => models[model]?.footprint), [], limits), ...spot.at)).toBe(false);
+  }
+});
+
 test("the dome shows at the overlook, and not on the way there", () => {
   const { at: [x, y] } = montreal.models.find(({ model }) => model === "oratory")!;
   const top = [x, y, heightAt(x, y) + models.oratory!.lights[0]!.at[2] / UNITS_PER_METRE] as const; // the light above the dome

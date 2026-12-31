@@ -66,7 +66,7 @@ interface Print extends Omit<Footprint, "depth"> {
 
 /** Runs the rules, and turns the fight into figures, footprints, sounds, health bars and a camera. */
 export class Game {
-  private readonly place: FightPlace;
+  private place: FightPlace;
   private readonly numbers: FightNumbers;
   private readonly looks: { readonly hero: Look; readonly enemy: Look };
   private readonly view: Camera;
@@ -101,6 +101,13 @@ export class Game {
     this.random = seededRandom(seed);
     this.now = this.before = startFight(place.at, place.turn, place.enemies, numbers);
     this.middle = this.above(place.at);
+  }
+
+  /** Goes on in another place with the same map. The hero and the camera stay as they are. */
+  enter(place: FightPlace): void {
+    this.place = place;
+    this.goal = this.target = undefined;
+    this.open = 0;
   }
 
   /** Where the hero is drawn: between the last two steps of the rules, so it moves evenly at any frame rate. */

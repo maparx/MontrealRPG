@@ -40,13 +40,18 @@ export class PieceField {
     string, { fine: Mesh; rough: Mesh; middle: Vec3; radius: number; copies: Map<string, Copy[]> }
   >();
 
-  constructor(gl: WebGL2RenderingContext, pack: ModelPack) {
+  /** `other` is a field with the same models, whose meshes this one uses too. */
+  constructor(gl: WebGL2RenderingContext, pack: ModelPack, other?: PieceField) {
     this.gl = gl;
     this.instances = gl.createBuffer();
     this.palette = {
       colour: new Float32Array(pack.palette.flatMap(({ colour, kind }) => [...colour, MATERIAL_KINDS.indexOf(kind)])),
       surface: new Float32Array(pack.palette.flatMap(({ glow, snow }) => [glow, snow, 0, 0])),
     };
+    if (other) {
+      for (const [name, mesh] of other.meshes) this.meshes.set(name, { ...mesh, copies: new Map() });
+      return;
+    }
     for (const [name, { fine, rough }] of Object.entries(pack.meshes)) {
       this.meshes.set(name, { fine: this.upload(fine), rough: this.upload(rough), ...measure(fine), copies: new Map() });
     }

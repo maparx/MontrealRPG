@@ -25,9 +25,11 @@ import type { FigureSource } from "../engine/figure-field.ts";
 import type { Camera, Detail } from "../engine/look.ts";
 import { type FrameReport, type Place, Renderer } from "../engine/renderer.ts";
 import type { SteadySound } from "../engine/sound-player.ts";
+import type { CrossingSpot } from "../rules/crossing.ts";
 import type { FightNumbers } from "../rules/fight.ts";
 import type { Obstacles, Spot } from "../rules/obstacles.ts";
 import type { Look } from "./animate.ts";
+import { CrossingOver } from "./crossing-over.ts";
 import { type FightPlace, Game } from "./game.ts";
 import type { Overlook } from "./overlook.ts";
 import { type Gait, type StandIn, moveStandIn, standInFootprints } from "./stand-in.ts";
@@ -67,6 +69,8 @@ export interface PlayableFile extends PlaceFile {
   readonly season?: Season;
   /** Where the camera lowers to show the distance. */
   readonly overlooks?: readonly Overlook[];
+  /** The spot that leads to another place with the same map, where its door is, and the name of that place. */
+  readonly crossing?: CrossingSpot & { readonly door: Spot; readonly to: string };
   readonly hero: Start;
   readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
   readonly standIns?: readonly StandIn[];
@@ -173,14 +177,28 @@ export interface Street {
   draw(time: number, width: number, height: number): FrameReport;
   /** Starts a game with the hero on their first spot, or on another one. */
   startGame(withEnemies: boolean, at?: Spot): Game;
+  /** Leads to the place on the other side, if there is one. */
+  readonly crossing?: CrossingOver;
 }
 
 export function openStreet(
-  canvas: HTMLCanvasElement, models: Models, detail: Detail, file: PlayableFile = STREET_CORNER, camera = CAMERA,
+  canvas: HTMLCanvasElement, models: Models, detail: Detail, file: PlayableFile = STREET_CORNER, camera = CAMERA, across?: PlayableFile,
 ): Street {
   const place = preparePlace(models, file);
   const renderer = new Renderer(canvas, models.pack, place, detail);
-  const isHidden = createSight(findBuildings(models.pack, place));
+  const describe = (place: Place, { hero, enemies, overlooks }: PlayableFile): FightPlace => ({
+    at: hero.at, turn: hero.turn, enemies: enemies?.at ?? [], obstacles: findObstacles(models.pack, place),
+    landAt: (x, y) => landAt(place.grid, x, y), isHidden: createSight(findBuildings(models.pack, place)), overlooks: overlooks ?? [],
+  });
+  const here = describe(place, file);
+  let crossing: CrossingOver | undefined;
+  if (file.crossing && across?.crossing) {
+    const other = preparePlace(models, across);
+    crossing = new CrossingOver(
+      renderer, { world: renderer.current, place: here, spot: file.crossing },
+      { world: renderer.addWorld(other), place: { ...describe(other, across), enemies: [] }, spot: across.crossing },
+    );
+  }
   const standIns = (file.standIns ?? []).map((standIn) => {
     const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.warrior;
     const { speed: walkSpeed, steps } = clips.walk;
@@ -192,6 +210,7 @@ export function openStreet(
   return {
     steadySounds: findSteadySounds(models.pack, place),
     renderer,
+    ...(crossing && { crossing }),
     draw(time, width, height) {
       const moment = {
         actors: standIns.map(({ standIn, gait }) => moveStandIn(standIn, gait, time)),
@@ -200,12 +219,8 @@ export function openStreet(
       return renderer.draw(camera, moment, time, width, height);
     },
     startGame(withEnemies, at) {
-      const { hero, enemies = { figure: "fiend", at: [] } } = file;
-      const start: FightPlace = {
-        at: at ?? hero.at, turn: hero.turn, enemies: withEnemies ? enemies.at : [], obstacles: findObstacles(models.pack, place),
-        landAt: (x, y) => landAt(place.grid, x, y), isHidden, overlooks: file.overlooks ?? [],
-      };
-      const looks = { hero: findLook(models, hero.figure), enemy: findLook(models, enemies.figure) };
+      const start = { ...here, at: at ?? here.at, enemies: withEnemies ? here.enemies : [] };
+      const looks = { hero: findLook(models, file.hero.figure), enemy: findLook(models, file.enemies?.figure ?? "fiend") };
       return new Game(start, fightNumbers as unknown as FightNumbers, looks, camera);
     },
   };
