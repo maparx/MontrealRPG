@@ -10,6 +10,8 @@ export interface Held {
   readonly strike?: boolean;
   /** Where the right mouse button was pressed. This shows once, together with `strike`. */
   readonly aim?: readonly [number, number];
+  /** The button for the power of the place was pressed. This shows once. */
+  readonly turn?: boolean;
   readonly sprint?: boolean;
   /** Steps of the wheel or key since the last time. More is farther away. */
   readonly zoomSteps?: number;
@@ -21,6 +23,7 @@ const KEYS: Readonly<Record<string, readonly [number, number]>> = {
   KeyW: [0, 1], KeyA: [-1, 0], KeyS: [0, -1], KeyD: [1, 0],
   ArrowUp: [0, 1], ArrowLeft: [-1, 0], ArrowDown: [0, -1], ArrowRight: [1, 0],
 };
+const TURN = "KeyE", TURN_BUTTON = 2; // the third button of a gamepad
 const STRIKE = "Space", SPRINT = ["ShiftLeft", "ShiftRight"];
 const ZOOM: Readonly<Record<string, number>> = { Equal: -1, NumpadAdd: -1, Minus: 1, NumpadSubtract: 1 };
 const NOTCH = 100; // how much one step of a common mouse wheel counts in the browser
@@ -58,6 +61,8 @@ export class Controls {
   private struck = false;
   private aim: readonly [number, number] | undefined;
   private zoomSteps = 0;
+  private turned = false;
+  private wasTurning = false;
 
   constructor(canvas: HTMLCanvasElement) {
     const find = ({ clientX, clientY }: MouseEvent) => {
@@ -69,6 +74,10 @@ export class Controls {
     };
     // Browsers report a second button of the mouse only here, not as another pointer.
     canvas.addEventListener("mousedown", (event) => {
+      if (event.button === 1) {
+        event.preventDefault(); // Some browsers would start to scroll.
+        this.turn();
+      }
       if (event.button !== 2) return;
       this.struck = true;
       this.aim = find(event);
@@ -98,7 +107,8 @@ export class Controls {
       if (pointerId === this.pointer) this.pointer = undefined;
     });
     // Physical places of keys, so that they also fit French keyboards.
-    addEventListener("keydown", ({ code, ctrlKey, altKey, metaKey }) => {
+    addEventListener("keydown", ({ code, ctrlKey, altKey, metaKey, repeat }) => {
+      if (code === TURN && !repeat && !ctrlKey && !altKey && !metaKey) this.turn();
       if (code in ZOOM && !ctrlKey && !metaKey) this.zoomSteps += ZOOM[code]!;
       if ((code in KEYS || code === STRIKE || SPRINT.includes(code)) && !ctrlKey && !altKey && !metaKey) {
         this.down.add(code);
@@ -112,11 +122,18 @@ export class Controls {
     });
   }
 
+  /** Counts as a press of the button for the power. */
+  turn(): void {
+    this.turned = true;
+  }
+
   /** A short click counts once, even when it began and ended between two frames. */
   read(): Held {
     const { point, tapped, aim, zoomSteps } = this, strike = this.struck || this.down.has(STRIKE) || isPressed(0);
     const sprint = SPRINT.some((key) => this.down.has(key)) || isPressed(7), zoomSpeed = readStick(2)?.[1] ?? 0;
-    this.struck = false;
+    const isTurning = isPressed(TURN_BUTTON), turn = this.turned || (isTurning && !this.wasTurning);
+    this.wasTurning = isTurning;
+    this.turned = this.struck = false;
     this.aim = undefined;
     this.zoomSteps = 0;
     if (this.pointer === undefined) {
@@ -125,7 +142,7 @@ export class Controls {
     }
     const direction = keyDirection(this.down) ?? readStick();
     return {
-      ...(direction && { direction }), ...(point && { point, tapped }), ...(strike && { strike }), ...(aim && { aim }),
+      ...(direction && { direction }), ...(point && { point, tapped }), ...(strike && { strike }), ...(aim && { aim }), ...(turn && { turn }),
       ...(sprint && { sprint }), ...(zoomSteps !== 0 && { zoomSteps }), ...(zoomSpeed !== 0 && { zoomSpeed: -zoomSpeed }),
     };
   }

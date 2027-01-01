@@ -7,6 +7,7 @@ import { HIGH_DETAIL, LOW_DETAIL } from "../engine/look.ts";
 import { SoundPlayer } from "../engine/sound-player.ts";
 import { Controls } from "./controls.ts";
 import { HealthBars } from "./health-bars.ts";
+import { PowerButton } from "./power-button.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
 import {
   CAMERA, LOW_CAMERA, type Models, PLACES, type PlayableFile, changeSeason, figuresIn, isSeason, loadDraft, loadModels, openStreet, pictureSize,
@@ -50,6 +51,13 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
       street.crossing.cross(game);
       drawCalls = show(street.crossing.changeAt(Number(crossed)));
     }
+    // `&turned=2` shows the ground that the hero turned this many seconds ago, and `&turned=2&drained` a lamp drained right then.
+    const turnedFor = options.get("turned");
+    if (turnedFor !== null && street.crossing) {
+      game.play(Number(turnedFor), options.has("drained"));
+      const turned = street.crossing.turnedBy(game);
+      drawCalls = street.renderer.draw(game.camera, { ...game.moment(Number(stillTime)), ...(turned && { turned }) }, Number(stillTime), ...size).drawCalls;
+    }
     canvas.dataset.drawCalls = String(drawCalls);
     return;
   }
@@ -64,6 +72,7 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
   const player = new SoundPlayer(sounds as unknown as Record<string, SoundRecipe>, street.steadySounds, ear());
   addSoundSwitch(soundButton, player, (key) => text(language, key));
   const bars = file.movement ? undefined : new HealthBars(document.querySelector<HTMLElement>("#health")!, text(language, "health"), text(language, "fallen"));
+  const button = new PowerButton(document.querySelector<HTMLButtonElement>("#turn")!, document.querySelector<HTMLElement>("#hint")!, (key) => text(language, key), () => controls.turn());
   // The distance of the camera is the player's choice, so it stays until the next visit.
   const kept = Number(localStorage.getItem(ZOOM_KEY));
   if (kept > 0) game.zoom = kept;
@@ -76,7 +85,10 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
     const heard = crossing?.isStill ? [] : game.advance(passed, held, width / height), change = crossing?.change;
     before = time;
     if (game.zoom !== zoom) localStorage.setItem(ZOOM_KEY, String((zoom = game.zoom)));
-    street.renderer.draw(game.camera, { ...game.moment(time), ...(change && { change }) }, time, width, height);
+    const turned = crossing?.turnedBy(game);
+    const { drawCalls } = street.renderer.draw(game.camera, { ...game.moment(time), ...(change && { change }), ...(turned && { turned }) }, time, width, height);
+    canvas.dataset.drawCalls = String(drawCalls);
+    button.show(game.power);
     player.listenAt(ear());
     for (const { name, at } of heard) player.play(name, at);
     bars?.show(game, width / height);
@@ -87,6 +99,8 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
       canvas.dataset.otherWorldReady = String(crossing.isReady);
     }
     canvas.dataset.hero = game.hero.at.map((value) => value.toFixed(2)).join();
+    canvas.dataset.power = game.power?.share.toFixed(2) ?? "";
+    canvas.dataset.circle = game.circle?.radius.toFixed(1) ?? "";
     canvas.dataset.zoom = zoom.toFixed(1);
     requestAnimationFrame(frame);
   };

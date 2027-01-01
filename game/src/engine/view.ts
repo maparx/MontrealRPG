@@ -54,8 +54,15 @@ export function createSunView(direction: Vec3, target: Vec3, half: number, pixel
   return multiply(orthographic(half, 1, 75), pose);
 }
 
-/** Creates a quick test that tells whether a ball touches the part of the world that the matrix shows. */
-export function createViewTest(matrix: Mat4): (centre: Vec3, radius: number) => boolean {
+export interface Ball {
+  readonly centre: Vec3;
+  readonly radius: number;
+  /** Means everything that does not touch the ball. */
+  readonly isHole?: boolean;
+}
+
+/** Creates a quick test that tells whether a ball touches the part of the world that the matrix shows, and another ball. */
+export function createViewTest(matrix: Mat4, within?: Ball): (centre: Vec3, radius: number) => boolean {
   const planes = new Float64Array(24);
   let at = 0;
   for (let axis = 0; axis < 3; axis++) for (const side of [1, -1]) {
@@ -65,6 +72,7 @@ export function createViewTest(matrix: Mat4): (centre: Vec3, radius: number) => 
   }
   return (centre, radius) => {
     const x = centre[0], y = centre[1], z = centre[2];
+    if (within && (Math.hypot(x - within.centre[0], y - within.centre[1], z - within.centre[2]) > radius + within.radius) !== (within.isHole ?? false)) return false;
     for (let i = 0; i < 24; i += 4) {
       if (planes[i]! * x + planes[i + 1]! * y + planes[i + 2]! * z + planes[i + 3]! < -radius) return false;
     }

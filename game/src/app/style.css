@@ -24,7 +24,8 @@ body {
   text-align: center;
 }
 
-#sound {
+#sound,
+#turn {
   position: fixed;
   right: calc(12px + env(safe-area-inset-right));
   bottom: calc(12px + env(safe-area-inset-bottom));
@@ -38,12 +39,46 @@ body {
   cursor: pointer;
 }
 
-#sound:focus-visible {
+#turn {
+  right: auto;
+  left: calc(16px + env(safe-area-inset-left));
+  width: 56px;
+  height: 56px;
+  background: conic-gradient(#8fa9d8 calc(var(--share) * 100%), #0d1117b0 0);
+}
+
+#turn svg {
+  opacity: 0.55;
+}
+
+#turn.ready {
+  border-color: #dfe9ff;
+  box-shadow: 0 0 14px #8fa9d8;
+  background: #30456e;
+}
+
+#turn.ready svg {
+  opacity: 1;
+}
+
+#hint {
+  position: fixed;
+  bottom: calc(18% + env(safe-area-inset-bottom));
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  text-shadow: 0 1px 6px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+
+#sound:focus-visible,
+#turn:focus-visible {
   outline: 2px solid #e8e4da;
   outline-offset: 2px;
 }
 
-#sound svg {
+#sound svg,
+#turn svg {
   display: block;
   fill: none;
   stroke: currentColor;

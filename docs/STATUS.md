@@ -1,6 +1,6 @@
 # Status
 
-**Phase:** L'Envers, phase 1 of 6: first look ([plan](plans/lenvers.md))
+**Phase:** L'Envers, phase 2 of 6: the whole journey in plain shapes ([plan](plans/lenvers.md)). Some checks of phase 1 wait for Matth.
 
 The new direction is in the [game brief](design/brief.md). Its first path is laid out in simple shapes.
 
@@ -37,19 +37,22 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 - The path of the first look, with a detailed mausoleum, angel and graves, in [Montreal](https://maparx.github.io/MontrealRPG/?place=first-look) and in
   [L'Envers](https://maparx.github.io/MontrealRPG/?place=first-look-envers). It leads to an overlook on the Oratoire. At the door of the
   mausoleum the hero crosses from one world into the other, and back. In L'Envers a gap splits the path, and the hero dashes over it.
+- In L'Envers the hero can [turn the ground](design/systems/turning.md): a circle of it shows Montreal for 8 seconds, for the
+  eye and for the feet. Draining a burning lamp makes the power ready again. A hedge of roots can only be passed this way.
 - A [district editor](https://maparx.github.io/MontrealRPG/editor.html) to move, add and remove things, paint the ground
   and play the result.
 
 ## Next
 
-1. Matth tries [the crossing](design/systems/crossing.md) in motion.
-2. Matth tries [the movement and the dash](design/systems/movement.md) with the civilian hero, and says whether the hero looks right.
-3. Measure the path on a recent mid-range laptop, in Chrome and Firefox.
+1. Matth tries [turning the ground](design/systems/turning.md), and says whether it is fun.
+2. Matth tries [the crossing](design/systems/crossing.md) in motion.
+3. Matth tries [the movement and the dash](design/systems/movement.md) with the civilian hero, and says whether the hero looks right.
+4. Measure the path on a recent mid-range laptop, in Chrome and Firefox. The speed test now has the path with turned ground.
+5. Then lay out the whole route of the chapter in plain shapes (step 2 of phase 2).
 
 ## Waiting on Matth
 
 - Whether the plot may be public. Until then it stays out of this repository.
-- Before phase 2: the open questions of the story. One of them is who the hero is, so clothes and face can still change.
 
 ## Not proven yet
 
@@ -59,5 +62,7 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
   On an Android phone (Mali-G715) on 2026-12-31, with rain, roots and ash, the cemetery reached 59 at 1280 x 720 in phone
   quality, and its slowest frame took 34 ms. Computer quality at 1920 x 1080 reached 37 on the quiet street there. The crossing
   was not part of either test.
+- The cost of turned ground on a real graphics card. Drawn in software, a picture with a circle took about 50% longer, and
+  352 draw calls instead of 237.
 - That the light of the Oratoire can guide the player while the dome itself is out of the picture.
 - How the sounds are to listen to, now that the steps are quieter. Matth found them too loud on 24 December.

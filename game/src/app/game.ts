@@ -9,7 +9,10 @@ import {
   type Enemy, type Fight, type FightEvent, type FightNumbers, type Fighter, type HeroWish, startFight, stepFight,
 } from "../rules/fight.ts";
 import { type Burst, type Explorer, type Gap, type MovementNumbers, startExplorer, stepExplorer } from "../rules/explorer.ts";
-import type { Obstacles, Spot } from "../rules/obstacles.ts";
+import { type Obstacles, type Spot, isInside } from "../rules/obstacles.ts";
+import {
+  NOT_TURNED, type Ground, type Turning, type TurningNumbers, findLamp, radiusOf, stepTurning, turnGround,
+} from "../rules/turning.ts";
 import { type Look, animate } from "./animate.ts";
 import type { Held } from "./controls.ts";
 import { type Overlook, lowerCamera } from "./overlook.ts";
@@ -42,6 +45,8 @@ const TRACE_LASTS = 0.5; // seconds
 const ARC = 0.3; // metres that a dash over a gap rises
 const FALL = 9; // metres per second, faster every second, after a miss
 const DARKEN = 0.22; // seconds
+const HINT_WITHIN = 11; // metres from the first place to turn the ground
+const GOES_DARK = 0.5; // seconds until a drained lamp is dark, or burns again
 const SINK_AFTER = 4; // seconds until a body starts to sink into the ground
 
 /** Where everyone starts. */
@@ -58,10 +63,22 @@ export interface FightPlace {
   /** What the button for quick movement does, in a place to explore instead of to fight in. */
   readonly movement?: Burst;
   readonly gaps?: readonly Gap[];
+  /** Where lamps burn. */
+  readonly lamps?: readonly Spot[];
+  /** The hero can turn the ground here. Inside the circle, the other place counts. */
+  readonly turning?: { readonly other: FightPlace; readonly numbers: TurningNumbers; readonly hint: Spot };
+}
+
+/** What the player has to know about the power to turn the ground. */
+export interface Power {
+  /** From 0 to 1, when it is ready. */
+  readonly share: number;
+  /** What a press would do now, if the player has never done it. */
+  readonly hint?: "turn" | "drain";
 }
 
 export interface GameSound {
-  readonly name: "step" | "swing" | "hit" | "hurt" | "fall" | "dodge" | "dash" | "miss";
+  readonly name: "step" | "swing" | "hit" | "hurt" | "fall" | "dodge" | "dash" | "miss" | "turn" | "close" | "drain" | "refuse";
   readonly at: Spot;
 }
 
@@ -93,6 +110,10 @@ export class Game {
   private stride: readonly [number, number] = [0, 0];
   /** Pale shapes that a dash leaves behind. */
   private traces: { readonly actor: Actor; readonly made: number }[] = [];
+  private turning: Turning = NOT_TURNED;
+  /** The direction in which the player wants to turn the ground. */
+  private turnWish: number | undefined;
+  private readonly used = new Set<"turn" | "drain">();
   private wasStriking = false;
   private burst: { readonly toward?: Spot } | undefined;
   private dark = 0;
@@ -137,8 +158,9 @@ export class Game {
     this.place = place;
     this.goal = this.target = this.burst = undefined;
     this.open = 0;
+    this.turning = { ...NOT_TURNED, rest: this.turning.rest };
     const { burst: _, ...still } = this.explorer;
-    this.explorer = still;
+    this.explorer = { ...still, safe: still.at };
   }
 
   private get view(): Camera {
@@ -170,6 +192,28 @@ export class Game {
     return this.open > 0;
   }
 
+  /** The ground that shows the other world. */
+  get circle(): { readonly at: Spot; readonly radius: number; readonly loose: number } | undefined {
+    const { circle } = this.turning, { numbers } = this.place.turning ?? {};
+    if (!circle || !numbers) return undefined;
+    return { at: circle.at, radius: radiusOf(this.turning, numbers), loose: Math.min(Math.max(1 - (numbers.lasts - circle.passed) / (numbers.closes * 2), 0), 1) };
+  }
+
+  /** The power to turn the ground, in a place that allows it. */
+  get power(): Power | undefined {
+    const { turning } = this.place;
+    if (!turning) return undefined;
+    const { rest } = this.turning, { numbers, hint: [x, y] } = turning, { at } = this.now.hero;
+    const canTurn = rest === 0 && !this.used.has("turn") && Math.hypot(at[0] - x, at[1] - y) < HINT_WITHIN;
+    const canDrain = rest > 0 && !this.used.has("drain") && this.lampNear() !== undefined;
+    return { share: 1 - rest / numbers.rest, ...(canTurn ? { hint: "turn" } : canDrain ? { hint: "drain" } : {}) };
+  }
+
+  private lampNear(): Spot | undefined {
+    const { turning, lamps = [] } = this.place;
+    return turning && findLamp(this.turning, this.now.hero.at, lamps, turning.other.lamps ?? [], this.circle?.radius ?? 0, turning.numbers);
+  }
+
   get enemiesLeft(): number {
     return this.now.enemies.filter(({ health }) => health > 0).length;
   }
@@ -193,6 +237,7 @@ export class Game {
       this.burst = toward ? { toward } : {};
     }
     this.wasStriking = held.strike ?? false;
+    if (held.turn) this.turnWish = wish.direction ? Math.atan2(wish.direction[1], wish.direction[0]) : this.explorer.turn;
     const sprint = held.sprint || (!held.tapped && held.point !== undefined && Math.max(...held.point.map(Math.abs)) > EDGE);
     if (held.strike) this.strikeWanted = REMEMBER;
     this.shaken += passed;
@@ -222,9 +267,19 @@ export class Game {
     this.middle = mix(this.middle, [...at, this.heightOf(at)], share);
     const isFalling = (this.explorer.missed ?? 0) > DARKEN;
     this.dark = Math.min(Math.max(this.dark + (isFalling ? passed : -passed) / DARKEN, 0), 1);
-    const { eye } = createView(this.camera, aspect), hidden = this.place.isHidden?.(this.above(at, CHEST), eye) ?? false;
+    const { eye } = createView(this.camera, aspect), chest = this.above(at, CHEST);
+    const hidden = this.place.isHidden?.(chest, eye) || (this.turning.circle !== undefined && this.place.turning?.other.isHidden?.(chest, eye)) || false;
     this.open = Math.min(Math.max(this.open + (hidden ? passed : -passed) / OPEN_TIME, 0), 1);
     return sounds;
+  }
+
+  /** Turns the ground ahead and lets some seconds pass, for a still picture. Then the hero can drain a lamp. */
+  play(seconds: number, drains: boolean): void {
+    const wait = (length: number, held: Held) => {
+      for (let passed = 0; passed < length; passed += STEP) this.advance(STEP, passed === 0 ? held : {}, 1);
+    };
+    wait(seconds, { turn: true });
+    if (drains) wait(1, { turn: true });
   }
 
   /** What to draw. `time` drives the idle animation. */
@@ -248,6 +303,10 @@ export class Game {
       footprints: this.prints.map(({ made, ...print }) => ({ ...print, depth: Math.max(1 - (this.time - made) / FILL, 0) })),
       opening: { at: this.above(this.hero.at, CHEST), size: this.open },
       ...(this.dark > 0 && { dark: this.dark }),
+      ...(this.turning.drained.length > 0 && { drained: this.turning.drained.map(({ at, left }) => {
+        const relight = this.place.turning?.numbers.relight ?? left;
+        return { at, share: Math.min((relight - left) / GOES_DARK, left / GOES_DARK, 1) };
+      }) }),
       hits: this.hits.map(({ made, ...hit }) => ({ ...hit, age: this.time + this.left - made })),
     };
   }
@@ -255,8 +314,10 @@ export class Game {
   /** One step in a place without a fight. */
   private explore(wish: HeroWish, sprint: boolean, sounds: GameSound[]): void {
     const { place, now } = this;
+    this.turn(sounds);
+    const { obstacles, gaps } = this.ground;
     const { hero, events } = stepExplorer(
-      this.explorer, { ...wish, sprint, ...(this.burst && { ...this.burst, burst: true }) }, STEP, place.obstacles, place.gaps ?? [], place.movement!, this.moves,
+      this.explorer, { ...wish, sprint, ...(this.burst && { ...this.burst, burst: true }) }, STEP, obstacles, gaps, place.movement!, this.moves,
     );
     this.burst = undefined;
     this.explorer = hero;
@@ -271,6 +332,25 @@ export class Game {
         this.middle = this.above(where);
         this.goal = undefined;
       } else sounds.push({ name: kind, at: where });
+    }
+  }
+
+  /** What stops the hero now. */
+  private get ground(): Ground {
+    const { obstacles, gaps = [], turning } = this.place, { circle } = this;
+    return turning && circle ? turnGround({ obstacles, gaps }, turning.other, circle.at, circle.radius) : { obstacles, gaps };
+  }
+
+  private turn(sounds: GameSound[]): void {
+    const { place: { turning, lamps = [] }, explorer: { at, burst, missed }, turnWish } = this;
+    this.turnWish = undefined;
+    if (!turning) return;
+    const press = burst || missed !== undefined ? undefined : turnWish;
+    const { turning: next, events } = stepTurning(this.turning, press, at, lamps, turning.other.lamps ?? [], STEP, turning.numbers);
+    this.turning = next;
+    for (const { kind, at: where } of events) {
+      if (kind === "turn" || kind === "drain") this.used.add(kind);
+      sounds.push({ name: kind, at: where });
     }
   }
 
@@ -300,7 +380,7 @@ export class Game {
 
   /** The height of the ground under the hero, or of the way through the air. */
   private heightOf(at: Spot): number {
-    const land = (spot: Spot) => this.place.landAt?.(...spot) ?? 0, { burst, missed, safe } = this.explorer;
+    const land = (spot: Spot) => this.landAt(spot), { burst, missed, safe } = this.explorer;
     if (missed !== undefined) return land(safe);
     if (!burst?.flight) return land(at);
     const [from, to] = burst.flight, share = Math.min(Math.hypot(at[0] - from[0], at[1] - from[1]) / Math.hypot(to[0] - from[0], to[1] - from[1]), 1);
@@ -308,7 +388,7 @@ export class Game {
   }
 
   private drawExplorer({ id, at, turn, speed }: Fighter, time: number): Actor {
-    const { burst, missed, rest } = this.explorer, { figure, paces } = this.looks.hero, land = this.place.landAt?.(...at) ?? 0;
+    const { burst, missed, rest } = this.explorer, { figure, paces } = this.looks.hero, land = this.landAt(at);
     const [before, now] = this.stride, stride = before + (now - before) * (this.left / STEP);
     const inAir = burst?.passed ?? missed, motions = animateExplorer(
       speed, stride, paces ?? [], time, inAir === undefined ? { endedFor: rest > 0 ? this.moves.rest - rest : Infinity } : { for: inAir },
@@ -408,7 +488,12 @@ export class Game {
 
   /** A point some metres above the land. */
   private above([x, y]: Spot, height = 0): Vec3 {
-    return [x, y, (this.place.landAt?.(x, y) ?? 0) + height];
+    return [x, y, this.landAt([x, y]) + height];
+  }
+
+  private landAt(spot: Spot): number {
+    const { circle, place: { turning, landAt } } = this;
+    return (circle && turning && isInside(circle, spot) ? turning.other.landAt : landAt)?.(...spot) ?? 0;
   }
 
   private pointAt(view: View, point: Spot, height: number): Spot | undefined {

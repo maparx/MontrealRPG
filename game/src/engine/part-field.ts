@@ -5,7 +5,7 @@ import { TAU } from "../core/numbers.ts";
 import { UNITS_PER_METRE } from "../core/units.ts";
 import { type NumberedPart, isDistant, simplifyParts } from "./distant.ts";
 import { type Program, createBuffer } from "./gl.ts";
-import { createViewTest } from "./view.ts";
+import { type Ball, createViewTest } from "./view.ts";
 
 const FLOATS = 24; // six groups of four numbers
 const SEED = 22; // where the number of a part is that decides its pattern
@@ -133,9 +133,9 @@ export class PartField {
     };
   }
 
-  /** Things far from the eye are drawn in a simpler version, or not at all. Returns the number of draw calls. */
-  draw(program: Program, matrix: Mat4, eye: Vec3, withDistant = true): number {
-    const { gl } = this, isSeen = createViewTest(matrix);
+  /** Things far from the eye are drawn in a simpler version, or not at all. With a ball, only what touches it is drawn. Returns the number of draw calls. */
+  draw(program: Program, matrix: Mat4, eye: Vec3, withDistant = true, within?: Ball): number {
+    const { gl } = this, isSeen = createViewTest(matrix, within);
     const visible = [...this.groups.values()].flat().filter(({ centre, radius }) => isSeen(centre, radius) && (withDistant || !isDistant(eye, centre)))
       .map(({ centre, batches, distant }) => (isDistant(eye, centre) ? { meshes: this.roughMeshes, batches: distant } : { meshes: this.meshes, batches }));
     let calls = 0;

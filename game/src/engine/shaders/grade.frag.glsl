@@ -4,8 +4,17 @@ out vec4 result;
 uniform sampler2D uSource, uGlow;
 uniform float uExposure, uSaturation, uTime;
 uniform vec3 uShadowTint, uHighlightTint;
+#ifdef TURNED
+uniform sampler2D uDepth;
+uniform mat4 uInverseView;
+#endif
 
 void main() {
+#ifdef TURNED
+  float depth = texture(uDepth, vUv).r;
+  vec4 p = uInverseView * vec4(vec3(vUv, depth) * 2.0 - 1.0, 1.0);
+  if (isLitElsewhere(p.xy / p.w, depth)) discard;
+#endif
   vec3 colour = texture(uSource, vUv).rgb + texture(uGlow, vUv).rgb * 0.36;
   vec2 fromMiddle = vUv - 0.5;
   colour *= (1.0 - dot(fromMiddle, fromMiddle) * 1.25) * uExposure;

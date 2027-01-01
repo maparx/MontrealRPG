@@ -4,6 +4,7 @@ out vec4 result;
 uniform sampler2D uColours, uNormals, uLightInfo, uContact;
 uniform mat4 uView;
 uniform float uLandHeight; // metres, under the camera target
+uniform vec4 uDrained[MAX_DRAINED]; // where a lamp went dark, how far that reaches, and how dark it is
 const float FAR_AIR = 400.0; // metres of air behind which nothing changes the colour
 
 // Walks across the picture towards a lamp and stops at anything in the way.
@@ -29,6 +30,7 @@ vec3 lightPoint(vec3 point, vec3 toEye) {
   vec4 colourInfo = texture(uColours, vUv), normalInfo = texture(uNormals, vUv), info = texture(uLightInfo, vUv);
   vec3 colour = colourInfo.rgb * colourInfo.rgb, normal = normalize(normalInfo.xyz * 2.0 - 1.0);
   float rough = max(colourInfo.a, 0.05), glow = info.r * info.r * MAX_GLOW, metal = info.a;
+  for (int i = 0; i < MAX_DRAINED; i++) glow *= 1.0 - uDrained[i].w * step(distance(point.xy, uDrained[i].xy), uDrained[i].z);
   float open = texture(uContact, vUv).r * info.b;
   bool snow = normalInfo.a > 0.2;
   vec3 shine = mix(vec3(info.g), colour, metal), matt = colour * (1.0 - metal);
@@ -71,6 +73,9 @@ vec3 lightPoint(vec3 point, vec3 toEye) {
 void main() {
   float depth = texture(uDepth, vUv).r;
   vec3 point = worldAt(vUv, depth), direction = normalize(worldAt(vUv, 1.0) - uEye), colour;
+#ifdef TURNED
+  if (isLitElsewhere(point.xy, depth)) discard;
+#endif
   if (depth < 1.0) colour = lightPoint(point, -direction);
   else {
     // Past the last ground, and in the sky, there is only haze.

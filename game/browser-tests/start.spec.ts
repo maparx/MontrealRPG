@@ -191,6 +191,51 @@ test("the hero dashes over the gap and back, and the zoom stays after loading ag
   expect(errors).toEqual([]);
 });
 
+test("the hero turns the ground to pass the hedge, and a lamp makes the power ready again", async ({ page }) => {
+  const errors: string[] = [], [pathX, pathY] = onPath(40.5), start = [pathX - 0.6, pathY + 0.6] as const; // beside the lamp
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 180 });
+  await skipDrawing(page);
+  await page.goto(`/?place=first-look-envers&at=${start.join()}`);
+  const view = page.locator("#view"), hint = page.locator("#hint"), power = async () => Number(await view.getAttribute("data-power"));
+  // How far the hero has come along the path, which leads straight up on the screen.
+  const along = async () => {
+    const [x, y] = ((await view.getAttribute("data-hero")) ?? start.join()).split(",").map(Number) as [number, number];
+    return 40.5 + (start[0] - x + start[1] - y) * Math.SQRT1_2;
+  };
+  const holdUntil = async (key: string, reached: () => Promise<boolean>) => {
+    await page.keyboard.down(key);
+    await expect.poll(reached, { intervals: [100], timeout: 60_000 }).toBe(true);
+    await page.keyboard.up(key);
+  };
+  await expect(hint).toContainText("turn the ground", { timeout: 60_000 });
+  // Use the power up, and drain the lamp beside the path.
+  await page.keyboard.press("e");
+  await expect(view).toHaveAttribute("data-circle", "4.5", { timeout: 30_000 });
+  await expect(hint).toContainText("drain the lamp");
+  expect(await power()).toBeLessThan(1);
+  await page.keyboard.press("e");
+  await expect.poll(power).toBe(1);
+  await expect(hint).toBeHidden();
+  // The hedge stops the hero until the ground is turned, here with the button for the mouse.
+  await holdUntil("w", async () => (await along()) > 47.5);
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1500);
+  expect(await along()).toBeLessThan(50);
+  await page.getByRole("button", { name: "Turn the ground (E)" }).click();
+  await expect.poll(along, { intervals: [100], timeout: 60_000 }).toBeGreaterThan(52);
+  await page.keyboard.up("w");
+  expect(errors).toEqual([]);
+});
+
+test("the ground that is turned shows the other world inside a seam", { tag: "@picture" }, async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 450 });
+  await page.goto(`/?place=first-look-envers&time=5&at=${onPath(47.5).join()}&turned=2`);
+  await expect(page.locator("#view")).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
+  expect(Number(await page.locator("#view").getAttribute("data-draw-calls"))).toBeLessThan(MOST_DRAW_CALLS);
+  await expect(page).toHaveScreenshot("turned-ground.png");
+});
+
 test("halfway through the crossing, both worlds show the same mausoleum", { tag: "@picture" }, async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 450 });
   await page.goto(`/?place=first-look&time=5&at=${CROSSING.at.join()}&crossed=0.6`);

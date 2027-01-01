@@ -33,6 +33,7 @@ export function buildCemetery(): Record<string, Model> {
     models[`root-arch-${i}`] = { ...carved(put(`root-arch-${i}`, [0, 0, 0])), solids: [-1, 1].map((side) => [side * ARCH_HALF * M, 0, 0.9 * M]) };
   }
   for (let i = 1; i <= 2; i++) models[`root-sprawl-${i}`] = carved(put(`root-sprawl-${i}`, [0, 0, 0]));
+  for (let i = 1; i <= 3; i++) models[`root-hedge-${i}`] = carved(put(`root-hedge-${i}`, [0, 0, 0]));
   for (let i = 1; i <= 6; i++) models[`gap-rock-${i}`] = carved(put(`gap-rock-${i}`, [0, 0, 0]));
   models["landing"] = landing();
   return models;

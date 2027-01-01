@@ -51,8 +51,32 @@ const sprawl = (seed: number): PieceRecipe => ({
   },
 });
 
+/** A piece of a hedge that nobody can push through. Its roots leave the ground, tangle and dive back in. */
+const hedge = (seed: number): PieceRecipe => ({
+  step: 1.7, low: [-1.6 * M, -0.9 * M, -0.5 * M], high: [1.6 * M, 0.9 * M, 2.5 * M], seed,
+  snow: { depth: 2, seed, material: ASH },
+  build(shape, random) {
+    shape.blend = 2.2;
+    for (let strand = 0; strand < 9; strand++) {
+      const from = (random() - 0.5) * 1.8, to = from + (random() < 0.5 ? -1 : 1) * (0.5 + random() * 0.9), high = 0.9 + random() * 1.25;
+      const thick = strand < 4 ? 0.15 + random() * 0.06 : 0.07 + random() * 0.05, deep = (random() - 0.5) * 0.7, twist = random() * TAU;
+      const points = Array.from({ length: 11 }, (_, i): Vec3 => {
+        const share = i / 10, turn = twist + share * 7;
+        return [
+          Math.min(Math.max(from + (to - from) * share + Math.cos(turn) * 0.16, -1.35), 1.35) * M,
+          (deep * (1 - share * 0.6) + Math.sin(turn) * 0.16) * M, (Math.sin(share * Math.PI) ** 0.8 * high - 0.25) * M,
+        ];
+      });
+      shape.chain(ROOT, points, points.map((_, i) => thick * (1.15 - 0.5 * (i / 10)) * M), 2.2);
+    }
+    for (let i = 0; i < 4; i++) crawl(shape, random, [(random() - 0.5) * 1.6 * M, 0, 0.1 * M], (i % 2 ? 1 : -1) * (Math.PI / 2) + random() - 0.5, 0.8, 0.13);
+    shape.detail = ridges;
+  },
+});
+
 export const ROOT_PIECES: Readonly<Record<string, PieceRecipe>> = {
   "root-arch-1": arch(61), "root-arch-2": arch(62), "root-arch-3": arch(63), "root-sprawl-1": sprawl(71), "root-sprawl-2": sprawl(72),
+  "root-hedge-1": hedge(91), "root-hedge-2": hedge(92), "root-hedge-3": hedge(93),
 };
 
 /** Bark only ever adds to a root, because taking away would cut the thin ends into pieces. */
