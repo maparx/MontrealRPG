@@ -42,6 +42,8 @@ import smoothEdges from "./shaders/smooth-edges.frag.glsl?raw";
 import snowfallFragment from "./shaders/snowfall.frag.glsl?raw";
 import snowfallVertex from "./shaders/snowfall.vert.glsl?raw";
 import surface from "./shaders/surface.frag.glsl?raw";
+import seam from "./shaders/seam.frag.glsl?raw";
+import turned from "./shaders/turned.glsl?raw";
 import waterFragment from "./shaders/water.frag.glsl?raw";
 import waterVertex from "./shaders/water.vert.glsl?raw";
 
@@ -55,6 +57,8 @@ export const HARD_EDGE = 1, PAVEMENT = 2;
 export const FIRE_KINDS = [["smoke", 9], ["spark", 14], ["flame", 5]] as const;
 /** The most hits that can throw sparks at once, how many each throws, and for how many seconds. */
 export const MAX_HITS = 24, SPARKS_PER_HIT = 26, HIT_LASTS = 0.5;
+/** The most lamps that can be drained at once. */
+export const MAX_DRAINED = 8;
 /** Metres from the middle to the edge of the opening in a house that hides the hero. */
 const OPENING_SIZE = 2.2;
 /** Sculpted pieces use the number after the last simple shape. */
@@ -73,7 +77,7 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     ROCK_CUTS: 9,
     PALETTE_SIZE: paletteSize,
     OPENING_SIZE: float(OPENING_SIZE),
-    MAX_SURFACES, MAX_HITS, SPARKS_PER_HIT,
+    MAX_SURFACES, MAX_DRAINED, MAX_HITS, SPARKS_PER_HIT,
     HIT_LASTS: float(HIT_LASTS),
     F_HARD_EDGE: HARD_EDGE,
     F_PAVEMENT: PAVEMENT,
@@ -106,21 +110,23 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     partDepth: program(landParts, shadow),
     pieces: program(landPieces, common, rock, surface),
     // Graphics cards draw shaders that can skip pixels more slowly, so these are used only when needed.
-    openParts: program(landParts, "#define OPENING", common, rock, opening, surface),
-    openPieces: program(landPieces, "#define OPENING", common, rock, opening, surface),
-    openPartDepth: program(landParts, common, opening, openDepth),
-    openPieceDepth: program(landPieces, common, opening, openDepth),
+    openParts: program(landParts, "#define OPENING", common, rock, turned, opening, surface),
+    openPieces: program(landPieces, "#define OPENING", common, rock, turned, opening, surface),
+    openPartDepth: program(landParts, common, turned, opening, openDepth),
+    openPieceDepth: program(landPieces, common, turned, opening, openDepth),
     pieceDepth: program(landPieces, shadow),
     figures: program(figuresVertex, common, figuresFragment),
     figureShadows: program(figuresVertex, shadow),
     footprints: program(footprintsVertex, common, footprintsFragment),
     groundPaint: program(fullscreen, common, groundPaint),
     ground: program(`${land}\n${groundVertex}`, common, groundFragment),
+    turnedGround: program(`${land}\n${groundVertex}`, "#define TURNED", common, turned, groundFragment),
     contact: program(fullscreen, contact),
     contactBlur: program(fullscreen, contactBlur),
     light: program(fullscreen, common, lighting, land, light),
+    turnedLight: program(fullscreen, "#define TURNED", common, lighting, land, turned, light),
     water: program(waterVertex, common, lighting, seeThrough, waterFragment),
-    glass: program(landParts, common, lighting, seeThrough, glass),
+    glass: program(landParts, common, lighting, seeThrough, turned, glass),
     halo: program(haloVertex, haloFragment),
     fire: program(fireVertex, common, fireFragment),
     hitSparks: program(hitSparks, common, fireFragment),
@@ -128,6 +134,8 @@ export function createPrograms(gl: WebGL2RenderingContext, detail: Detail, palet
     glowDown: program(fullscreen, glowDown),
     glowUp: program(fullscreen, glowUp),
     grade: program(fullscreen, common, grade),
+    turnedGrade: program(fullscreen, "#define TURNED", common, turned, grade),
+    seam: program(fullscreen, common, turned, seam),
     crossing: program(fullscreen, crossing),
     smoothEdges: program(fullscreen, smoothEdges),
   };

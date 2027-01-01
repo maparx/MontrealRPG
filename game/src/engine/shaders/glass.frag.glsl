@@ -4,6 +4,7 @@ in vec3 vAcross; // how far across and up the pane
 flat in vec4 vColour;
 
 void main() {
+  if (isOtherWorld(vWorld.xy)) discard;
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(uDepth, 0));
   pointBehind(uv);
   vec3 toEye = normalize(uEye - vWorld), normal = normalize(vNormal);

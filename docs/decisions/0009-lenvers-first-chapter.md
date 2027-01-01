@@ -1,6 +1,6 @@
 # 0009: Make L'Envers, a chapter of exploration, the first version
 
-- **Status:** Accepted
+- **Status:** Accepted. Length and boss replaced by [0013](0013-powers-and-a-boss-in-the-first-chapter.md)
 - **Date:** 2026-12-30
 - **Decided by:** Matth
 

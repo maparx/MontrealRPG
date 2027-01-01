@@ -74,6 +74,7 @@ and presses the dash button. The dash would go 30 degrees wrong, which is within
 | Run | Hold, or click a spot | W, A, S, D or arrows | Left stick |
 | Sprint | Hold near the edge of the picture | Shift | Right trigger |
 | Dodge or dash | Right click | Space | First button |
+| [Turn the ground](turning.md) | Wheel button | E | Third button |
 | Zoom | Wheel | + and - | Right stick, up and down |
 
 - Space and the first button still strike in places that have enemies. The dodge waits for combat there.

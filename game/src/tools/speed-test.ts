@@ -1,3 +1,4 @@
+import turning from "../../content/balance/turning.json";
 import { type Smoothness, measureSmoothness, median } from "../core/frame-times.ts";
 import type { Held } from "../app/controls.ts";
 import { chooseLanguage, text } from "../app/text.ts";
@@ -12,7 +13,7 @@ import { PATH_LENGTH, heightAt, onPath } from "./make-first-look.ts";
 interface Level {
   readonly name: "computerQuality" | "phoneQuality";
   readonly detail: Detail;
-  readonly scene: "quietStreet" | "fight" | "largeMap" | "cemetery";
+  readonly scene: "quietStreet" | "fight" | "largeMap" | "cemetery" | "otherWorld" | "turnedGround";
   readonly size: readonly [number, number];
   /** Frames per second, from the budgets in docs/plans/custom-engine.md. */
   readonly target: number;
@@ -35,6 +36,8 @@ const PHONE = { name: "phoneQuality", detail: LOW_DETAIL, size: [1600, 900], tar
 const COMPUTER = { name: "computerQuality", detail: HIGH_DETAIL, size: [1920, 1080], target: 60 } as const;
 const LEVELS: readonly Level[] = [
   { ...OLD_LAPTOP, scene: "cemetery" },
+  { ...OLD_LAPTOP, scene: "otherWorld" },
+  { ...OLD_LAPTOP, scene: "turnedGround" }, // the same way again, all the time with a circle that shows the other side
   ...[OLD_LAPTOP, PHONE, COMPUTER].flatMap((level) => (["quietStreet", "fight", "largeMap"] as const).map((scene) => ({ ...level, scene }))),
 ];
 const PAUSES = 3; // how many of the slowest frames to name
@@ -51,7 +54,7 @@ const stage = find("#stage"), status = find("#status"), report = find("#report")
 const isQuick = new URLSearchParams(location.search).has("quick");
 const seconds = isQuick ? 0.1 : 8, scale = isQuick ? 0.2 : 1, fewestFrames = isQuick ? 1 : 3;
 const levels: readonly Level[] = isQuick ? [
-  { ...OLD_LAPTOP, scene: "cemetery" }, { ...OLD_LAPTOP, scene: "fight" }, { ...PHONE, scene: "largeMap" }, { ...COMPUTER, scene: "quietStreet" },
+  { ...OLD_LAPTOP, scene: "cemetery" }, { ...OLD_LAPTOP, scene: "turnedGround" }, { ...OLD_LAPTOP, scene: "fight" }, { ...PHONE, scene: "largeMap" }, { ...COMPUTER, scene: "quietStreet" },
 ] : LEVELS;
 /** The commit that this page was built from, so that results from an old copy stand out. */
 const version = import.meta.env["VITE_VERSION"]?.slice(0, 7) ?? "local";
@@ -60,6 +63,8 @@ const version = import.meta.env["VITE_VERSION"]?.slice(0, 7) ?? "local";
 interface Scene {
   readonly models: Models;
   readonly file?: PlayableFile;
+  /** The other side of the crossing, for a circle that shows it. */
+  readonly across?: PlayableFile;
 }
 
 class InterruptedError extends Error {}
@@ -72,12 +77,10 @@ function playAlone(time: number): Held {
   return { direction: [Math.cos(angle), Math.sin(angle)], strike: time % 2 < 0.6 };
 }
 
-async function measure({ models, file }: Scene, level: Level): Promise<Result> {
+async function measure({ models, file, across }: Scene, level: Level): Promise<Result> {
   const canvas = document.createElement("canvas");
   stage.replaceChildren(canvas);
-  const { renderer, draw, startGame } = openStreet(
-    canvas, models, level.detail, file,
-  );
+  const { renderer, draw, startGame, crossing } = openStreet(canvas, models, level.detail, file, CAMERA, across);
   const [width, height] = level.size.map((length) => Math.round(length * scale)) as [number, number];
   const game = level.scene === "fight" ? startGame(true) : undefined;
   let played = 0;
@@ -89,10 +92,11 @@ async function measure({ models, file }: Scene, level: Level): Promise<Result> {
       const camera = { ...CAMERA, target: [TRIP_START[0] + played * TRIP_SPEED, TRIP_START[1], CAMERA.target[2]] as const };
       return renderer.draw(camera, { actors: [], footprints: [] }, time, width, height).drawCalls;
     }
-    if (level.scene === "cemetery") {
+    if (["cemetery", "otherWorld", "turnedGround"].includes(level.scene)) {
       const along = Math.min(PATH_START + played * PATH_SPEED, PATH_LENGTH), [x, y] = onPath(along);
       const camera = { ...lowerCamera(CAMERA, file?.overlooks ?? [], [x, y]), target: [x, y, heightAt(x, y) + CAMERA.target[2]] as const };
-      return renderer.draw(camera, { actors: [], footprints: [] }, time, width, height).drawCalls;
+      const turned = crossing && { world: crossing.otherWorld, at: onPath(along + turning.ahead), radius: turning.radius, loose: 0 };
+      return renderer.draw(camera, { actors: [], footprints: [], ...(turned && { turned }) }, time, width, height).drawCalls;
     }
     if (!game) return draw(time, width, height).drawCalls;
     game.advance(passed, playAlone(played), width / height);
@@ -191,13 +195,17 @@ async function run(): Promise<void> {
   report.replaceChildren();
   status.textContent = say("loading");
   try {
-    const [models, largeMap, autumn, cemetery] = await Promise.all([
-      loadModels(), loadTestArea(), loadModels("autumn"), loadFirstLook(),
+    const [models, largeMap, autumn, cemetery, envers] = await Promise.all([
+      loadModels(), loadTestArea(), loadModels("autumn"), loadFirstLook(), loadFirstLook("-envers"),
     ]), results: Result[] = [];
+    const scenes: Readonly<Record<Level["scene"], Scene>> = {
+      cemetery: { models: autumn, file: cemetery }, otherWorld: { models: autumn, file: envers },
+      turnedGround: { models: autumn, file: envers, across: cemetery }, largeMap: { models, file: largeMap }, quietStreet: { models }, fight: { models },
+    };
     for (const level of levels) {
       status.textContent = `${say("measuring")} ${results.length + 1}/${levels.length}`;
       await nextFrame(); // shows the line above before the page is busy
-      results.push(await measure(level.scene === "cemetery" ? { models: autumn, file: cemetery } : { models, ...(level.scene === "largeMap" ? { file: largeMap } : {}) }, level));
+      results.push(await measure(scenes[level.scene], level));
     }
     show(results);
     status.textContent = say("finished");

@@ -1,4 +1,4 @@
-import { type Obstacles, type Spot, slide } from "./obstacles.ts";
+import { type Circle, type Obstacles, type Spot, isInside, isSolid, slide } from "./obstacles.ts";
 import { type WalkNumbers, type Walker, type Wish, stepWalker } from "./walker.ts";
 
 interface BurstNumbers {
@@ -36,6 +36,8 @@ export interface Gap {
   readonly sides: readonly [Spot, Spot];
   /** Metres between the edges. */
   readonly wide: number;
+  /** A circle in which there is ground. */
+  readonly turned?: Circle;
 }
 
 /** What quick movement the place allows. */
@@ -56,7 +58,9 @@ export interface Explorer extends Walker {
   readonly rest: number;
   /** Seconds for which a press of the button still counts. */
   readonly pressed: number;
-  /** The last ground from which the hero set off. */
+  /** Whether the hero stands on ground that shows the other world. */
+  readonly onOther?: boolean;
+  /** The last ground that is free in this world, without any circle that shows the other one. */
   readonly safe: Spot;
 }
 
@@ -80,7 +84,8 @@ const headingTo = (from: Spot, to: Spot) => Math.atan2(to[1] - from[1], to[0] - 
 const difference = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 /** Whether a point lies over a gap. */
-export function isOverGap({ sides: [a, b], wide }: Gap, [x, y]: Spot): boolean {
+export function isOverGap({ sides: [a, b], wide, turned }: Gap, [x, y]: Spot): boolean {
+  if (turned && isInside(turned, [x, y])) return false;
   const heading = headingTo(a, b), middle: Spot = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   return Math.abs((x - middle[0]) * Math.cos(heading) + (y - middle[1]) * Math.sin(heading)) < wide / 2;
 }
@@ -102,6 +107,11 @@ export function stepExplorer(
   };
   if (hero.missed !== undefined) return sink(hero, seconds, numbers);
   if (hero.burst) return moveBurst(hero, seconds, obstacles, gaps, numbers);
+  // The ground that the hero stood on is gone, because a circle closed.
+  const { onOther, ...own } = hero;
+  if (onOther && isSolid(obstacles, hero.at) && !isSolid(obstacles, hero.safe)) return { hero: { ...own, missed: 0, speed: 0 }, events: [{ kind: "miss", at: hero.at }] };
+  const { turned, ...always } = obstacles, isOther = turned !== undefined && isInside(turned, hero.at);
+  hero = { ...own, ...(isOther && { onOther: true }), safe: isOther && isSolid(always, hero.at) ? hero.safe : hero.at };
   if (hero.pressed > 0 && hero.rest === 0) {
     const { direction, goal, toward = goal } = wish;
     const heading = direction && !wish.toward ? Math.atan2(direction[1], direction[0])
@@ -109,7 +119,7 @@ export function stepExplorer(
     const landing = kind === "dash" ? findLanding(hero.at, heading, gaps, numbers) : undefined;
     const way = landing ? headingTo(hero.at, landing) : heading;
     hero = {
-      ...hero, turn: hero.turn + Math.atan2(Math.sin(way - hero.turn), Math.cos(way - hero.turn)), pressed: 0, safe: hero.at,
+      ...hero, turn: hero.turn + Math.atan2(Math.sin(way - hero.turn), Math.cos(way - hero.turn)), pressed: 0,
       burst: { kind, heading: way, passed: 0, ...(landing && { flight: [hero.at, landing] as const }) },
     };
     return { hero, events: [{ kind, at: hero.at }] };

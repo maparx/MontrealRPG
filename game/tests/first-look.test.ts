@@ -24,7 +24,8 @@ for (const [name, file] of Object.entries({ montreal, envers })) test(`nothing s
   for (const [x, y] of steps) {
     if (name === "envers" && isOverSplit([x, y])) continue; // The hero dashes over it.
     expect(isBlocked(grid, x, y)).toBe(false);
-    for (const { model, at } of file.models) expect(Math.hypot(at[0] - x, at[1] - y)).toBeGreaterThan(/^(root-arch|landing|gap-rock)/.test(model) ? -1 : (sizes[model] ?? 0) + 0.4);
+    // Only the hedge of roots closes it, which `turning.test.ts` covers.
+    for (const { model, at } of file.models) expect(Math.hypot(at[0] - x, at[1] - y)).toBeGreaterThan(/^(root-arch|root-hedge|landing|gap-rock)/.test(model) ? -1 : (sizes[model] ?? 0) + 0.4);
   }
 });
 

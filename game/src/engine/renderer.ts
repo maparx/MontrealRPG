@@ -8,13 +8,19 @@ import { type Actor, FigureField, type FigureSource } from "./figure-field.ts";
 import { type Footprint, Footprints } from "./footprints.ts";
 import { GraphicsUnavailableError, type Program, Target, type Texture, createTexture, updateMipmaps } from "./gl.ts";
 import { Ground } from "./ground.ts";
-import { LampField } from "./lamp-field.ts";
+import { widthOf } from "./ground-tiles.ts";
+import { type Lamp, LampField } from "./lamp-field.ts";
 import type { Camera, Detail, LampKind, Look } from "./look.ts";
 import { Scenery } from "./scenery.ts";
-import { FIRE_KINDS, HIT_LASTS, MAX_HITS, type Programs, SPARKS_PER_HIT, createPrograms } from "./shaders.ts";
-import { FARTHEST, type View, createSunView, createView, isInView, placeSunShadows } from "./view.ts";
+import { FIRE_KINDS, HIT_LASTS, MAX_DRAINED, MAX_HITS, type Programs, SPARKS_PER_HIT, createPrograms } from "./shaders.ts";
+import { type Ball, FARTHEST, type View, createSunView, createView, isInView, placeSunShadows } from "./view.ts";
 
 const GLOW_LEVELS = 5;
+const TALL = 6; // metres from the middle of a turned circle to the top and the bottom of what stands in it
+const POST = 0.6; // metres around a lamp post that hold its light
+const SEAM: Vec3 = [0.5, 0.62, 0.85];
+const NO_DRAINED = new Array<number>(MAX_DRAINED * 4).fill(0);
+const NO_CIRCLE = [0, 0, 0, 0] as const;
 const HIDDEN = 0.01; // the share of a colour that haze has to let through for a thing to be drawn
 
 export interface Place {
@@ -36,8 +42,21 @@ export interface Moment {
   /** Opens a round view through everything in front of a place. Its size goes from 0 to 1. */
   readonly opening?: { readonly at: Vec3; readonly size: number };
   readonly change?: Change;
+  readonly turned?: Turned;
+  /** Lamps that do not burn now, by where they stand, and how dark they are, from 0 to 1. */
+  readonly drained?: readonly { readonly at: readonly [number, number]; readonly share: number }[];
   /** Darkens the picture, from 0 to 1. */
   readonly dark?: number;
+}
+
+/** A round piece of the ground that shows another world. */
+export interface Turned {
+  readonly world: World;
+  readonly at: readonly [number, number];
+  /** Metres. */
+  readonly radius: number;
+  /** How far its seam has frayed, from 0 to 1. */
+  readonly loose: number;
 }
 
 /** A place with everything that is loaded for it. */
@@ -106,6 +125,9 @@ export class Renderer {
   /** The last picture before the place changed. */
   private before: Target | undefined;
   private mixed: Target | undefined;
+  /** The part of this frame that shows another world, with a ball around what stands in it. */
+  private circle: (Turned & { readonly ball: Ball; readonly hole: Ball }) | undefined;
+  private drained: readonly number[] = [];
   private isWarm = false;
   private targets: Targets | undefined;
 
@@ -213,7 +235,7 @@ export class Renderer {
   }
 
   /** Draws one frame. `time` is in seconds, and `width` and `height` are in pixels. */
-  draw(camera: Camera, { actors, footprints, hits = [], opening, change, dark = 0 }: Moment, time: number, width: number, height: number): FrameReport {
+  draw(camera: Camera, { actors, footprints, hits = [], opening, change, turned, drained = [], dark = 0 }: Moment, time: number, width: number, height: number): FrameReport {
     const { canvas, gl, look, programs } = this;
     if (canvas.width !== width || canvas.height !== height || !this.targets) {
       canvas.width = width;
@@ -223,8 +245,15 @@ export class Renderer {
     const targets = this.targets!;
     const view = createView(camera, width / height), reach = findReach(look, camera);
     this.scenery.prepare(camera, view, Math.min(reach, this.sight));
-    this.lamps.prepare(this.scenery.lamps, view, camera.target, time);
-    const tiles = this.ground.prepare(view, reach);
+    turned?.world.scenery.prepare(camera, view, Math.min(reach, this.sight));
+    const ball = turned && { centre: [...turned.at, landAt(turned.world.place.grid, ...turned.at)] as Vec3, radius: Math.hypot(Math.max(turned.radius, 0), TALL) };
+    this.circle = turned && ball && { ...turned, ball, hole: { ...ball, isHole: true } };
+    this.drained = drained.slice(0, MAX_DRAINED).flatMap(({ at, share }) => [...at, POST, share]);
+    this.lamps.prepare(this.burningLamps(drained), view, camera.target, time);
+    const tiles = this.ground.prepare(view, reach), otherTiles = turned?.world.ground.prepare(view, reach).filter(({ place: [x, y, level] }) => {
+      const width = widthOf(level), [atX, atY] = turned.at, reaches = (at: number, from: number) => Math.max(from * width - at, at - (from + 1) * width, 0);
+      return Math.hypot(reaches(atX, x), reaches(atY, y)) < turned.radius + 0.2;
+    });
     const { velocity } = look.snowfall;
     const wind: Vec3 = [velocity[0] * look.wind, velocity[1] * look.wind, 0];
     this.figures.prepare(actors, time, wind, (x, y) => this.standingHeight(x, y));
@@ -252,12 +281,15 @@ export class Renderer {
     gl.colorMask(true, true, true, true);
     drawCalls += this.drawThings("colours", view.matrix, view.eye, time, opening);
     drawCalls += this.figures.draw(programs.figures.use().set("uView", view.matrix), view.matrix);
-    programs.ground.use().set("uView", view.matrix)
+    const groundProgram = turned ? programs.turnedGround : programs.ground;
+    groundProgram.use().set("uView", view.matrix).set("uTurned", this.cut(false))
       .texture("uFootprints", this.footprints.map.handle).set("uFootprintArea", this.footprints.place);
-    drawCalls += this.ground.draw(programs.ground, tiles);
+    drawCalls += this.ground.draw(groundProgram, tiles);
+    if (turned && otherTiles) drawCalls += turned.world.ground.draw(groundProgram.set("uTurned", this.cut(true)), otherTiles);
 
     gl.disable(gl.DEPTH_TEST);
     drawCalls += this.drawLight(targets, view, sunView, half, camera, time);
+    if (turned) drawCalls += this.drawSeam(targets, view, turned, time);
     drawCalls += this.drawSeeThrough(targets, view, sunView, half, camera, time);
     drawCalls += this.drawAir(targets, view, camera, hits, time);
     drawCalls += this.finishPicture(targets, view, time, dark, change);
@@ -289,10 +321,57 @@ export class Renderer {
     gl.disable(gl.SCISSOR_TEST);
   }
 
+  /** The lamps of this world outside the circle and of the other one inside it, except those that were drained. */
+  private burningLamps(drained: NonNullable<Moment["drained"]>): readonly Lamp[] {
+    const { circle } = this;
+    if (!circle && drained.length === 0) return this.scenery.lamps;
+    const away = ({ at }: Lamp, [x, y]: readonly [number, number]) => Math.hypot(at[0] - x, at[1] - y);
+    const isTurned = (lamp: Lamp) => circle !== undefined && away(lamp, circle.at) < circle.radius;
+    const lamps = [...this.scenery.lamps.filter((lamp) => !isTurned(lamp)), ...(circle?.world.scenery.lamps.filter(isTurned) ?? [])];
+    return lamps.flatMap((lamp) => {
+      const left = 1 - (drained.find(({ at }) => away(lamp, at) < POST)?.share ?? 0);
+      return left === 1 ? [lamp] : left <= 0 ? [] : [{ ...lamp, strength: lamp.strength * left, halo: lamp.halo * left }];
+    });
+  }
+
+  /** What `turned.glsl` needs to draw only what lies inside the circle, or only what lies outside it. */
+  private cut(inside: boolean): readonly number[] {
+    return this.circle ? [...this.circle.at, this.circle.radius, inside ? 1 : -1] : NO_CIRCLE;
+  }
+
+  /** Runs `draw` only for the part of the picture that the circle covers. */
+  private inCircle({ width, height }: Target, { matrix }: View, { ball: { centre: [x, y, z] }, radius }: NonNullable<Renderer["circle"]>, draw: () => void): void {
+    const { gl } = this, size = radius + 1.4;
+    const corners = [-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [-1, 1].map((c) => project(matrix, [x + a * size, y + b * size, z + c * TALL]))));
+    const range = (axis: 0 | 1, pixels: number) => {
+      const all = corners.map((corner) => (corner[axis] * 0.5 + 0.5) * pixels), low = Math.max(Math.floor(Math.min(...all)), 0);
+      return [low, Math.max(Math.min(Math.ceil(Math.max(...all)), pixels) - low, 0)] as const;
+    };
+    const [left, wide] = range(0, width), [bottom, high] = range(1, height);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(left, bottom, wide, high);
+    draw();
+    gl.disable(gl.SCISSOR_TEST);
+  }
+
+  private drawSeam(targets: Targets, view: View, { loose }: Turned, time: number): number {
+    const { gl, circle } = this;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.inCircle(targets.light, view, circle!, () => {
+      this.programs.seam.use().texture("uNoise", this.noise.handle).texture("uDepth", targets.surfaces.textures[3]!.handle)
+        .set("uInverseView", view.inverse).set("uTurned", this.cut(true)).set("uColour", SEAM).set("uLoose", loose).set("uTime", time);
+      this.fillPicture();
+    });
+    gl.disable(gl.BLEND);
+    return 1;
+  }
+
   /** How high a body stands at a point: on the land, and on stones and snow or stairs. */
   private standingHeight(x: number, y: number): number {
-    const { grid, surfaces } = this.place, { lift } = surfaces[surfaceAt(grid, x, y)]!;
-    return landAt(grid, x, y) + (lift ?? this.ground.heights.heightAt(x, y));
+    const { circle } = this, isTurned = circle && Math.hypot(x - circle.at[0], y - circle.at[1]) < circle.radius;
+    const { place: { grid, surfaces }, ground } = isTurned ? circle.world : this.world, { lift } = surfaces[surfaceAt(grid, x, y)]!;
+    return landAt(grid, x, y) + (lift ?? ground.heights.heightAt(x, y));
   }
 
   private landUnder({ target }: Camera): number {
@@ -313,19 +392,26 @@ export class Renderer {
 
   /** Draws what stands in the place, except figures and glass. */
   private drawThings(step: "shadows" | "depth" | "colours", matrix: Mat4, eye: Vec3, time: number, opening?: Moment["opening"]): number {
-    const { programs, look } = this, isOpen = opening !== undefined && opening.size > 0;
+    const { programs, look, circle, scenery, ground } = this, isOpen = opening !== undefined && opening.size > 0;
     const cut = isOpen ? [...opening.at, opening.size] : [0, 0, 0, 0];
-    const [partProgram, pieceProgram] = step === "colours"
-      ? isOpen ? [programs.openParts, programs.openPieces] : [programs.parts, programs.pieces]
-      : isOpen ? [programs.openPartDepth, programs.openPieceDepth] : [programs.partDepth, programs.pieceDepth];
-    const parts = partProgram.use();
-    parts.set("uView", matrix).set("uEye", eye).set("uTime", time).set("uWind", look.wind);
-    parts.set("uOpening", cut).texture("uLand", this.ground.land.handle).texture("uNoise", this.noise.handle);
-    let calls = this.scenery.parts.draw(parts, matrix, eye, step !== "depth");
-    const pieces = pieceProgram.use();
-    pieces.set("uView", matrix).set("uEye", eye).set("uOpening", cut).texture("uNoise", this.noise.handle);
-    pieces.texture("uLand", this.ground.land.handle);
-    return calls + this.scenery.pieces.draw(pieces, matrix, eye, step === "shadows");
+    const drawSome = (cuts: boolean, { scenery, ground }: Pick<World, "scenery" | "ground">, turned: readonly number[], within?: Ball) => {
+      const [partProgram, pieceProgram] = step === "colours"
+        ? cuts ? [programs.openParts, programs.openPieces] : [programs.parts, programs.pieces]
+        : cuts ? [programs.openPartDepth, programs.openPieceDepth] : [programs.partDepth, programs.pieceDepth];
+      const parts = partProgram.use();
+      parts.set("uView", matrix).set("uEye", eye).set("uTime", time).set("uWind", look.wind);
+      parts.set("uOpening", cut).set("uTurned", turned).texture("uLand", ground.land.handle).texture("uNoise", this.noise.handle);
+      const calls = scenery.parts.draw(parts, matrix, eye, step !== "depth", within);
+      const pieces = pieceProgram.use();
+      pieces.set("uView", matrix).set("uEye", eye).set("uOpening", cut).set("uTurned", turned).texture("uNoise", this.noise.handle);
+      pieces.texture("uLand", ground.land.handle);
+      return calls + scenery.pieces.draw(pieces, matrix, eye, step === "shadows", within);
+    };
+    const here = { scenery, ground };
+    if (!circle) return drawSome(isOpen, here, NO_CIRCLE);
+    // Only what stands near the circle needs the slower shaders that can skip pixels.
+    return drawSome(isOpen, here, NO_CIRCLE, circle.hole) + drawSome(true, here, this.cut(false), circle.ball) +
+      drawSome(true, circle.world, this.cut(true), circle.ball);
   }
 
   private drawLight(
@@ -343,24 +429,31 @@ export class Renderer {
     this.fillPicture();
 
     targets.light.bind();
-    this.useLighting(programs.light.use(), targets, view, sunView, sunHalf, camera, time)
+    const light = (program: Program, { place, ground }: World) => this.useLighting(program.use(), targets, view, sunView, sunHalf, camera, time, place.look)
+      .set("uDrained", this.drained.length > 0 ? [...this.drained, ...new Array(MAX_DRAINED * 4 - this.drained.length).fill(0)] : NO_DRAINED)
       .texture("uColours", colours.handle).texture("uNormals", normals.handle).texture("uLightInfo", lightInfo.handle)
       .texture("uContact", targets.contactBlur.textures[0]!.handle)
-      .texture("uLand", this.ground.land.handle).set("uLandHeight", this.landUnder(camera)).set("uView", view.matrix);
+      .texture("uLand", ground.land.handle).set("uLandHeight", this.landUnder(camera)).set("uView", view.matrix);
+    const { circle } = this;
+    light(circle ? programs.turnedLight : programs.light, this.world).set("uTurned", this.cut(false));
     this.fillPicture();
-    return 3;
+    if (!circle) return 3;
+    this.inCircle(targets.light, view, circle, () => {
+      light(programs.turnedLight, circle.world).set("uTurned", this.cut(true));
+      this.fillPicture();
+    });
+    return 4;
   }
 
   /** Gives a program in use what `lighting.glsl` needs. */
   private useLighting(
-    program: Program, targets: Targets, view: View, sunView: Mat4, sunHalf: number, camera: Camera, time: number,
+    program: Program, targets: Targets, view: View, sunView: Mat4, sunHalf: number, camera: Camera, time: number, look = this.look,
   ): Program {
-    const { look } = this;
     return this.lamps.use(program)
       .texture("uNoise", this.noise.handle).texture("uDepth", targets.surfaces.textures[3]!.handle)
       .texture("uShadowMap", this.shadowMap.textures[0]!.handle)
       .set("uInverseView", view.inverse).set("uSunView", sunView).set("uEye", view.eye)
-      .set("uSunDirection", normalize(look.sun.direction)).set("uSunColour", look.sun.colour)
+      .set("uSunDirection", normalize(this.look.sun.direction)).set("uSunColour", look.sun.colour)
       .set("uSkyColour", look.skyColour).set("uGroundColour", look.groundColour).set("uFogColour", look.fog.colour)
       .set("uFog", [look.fog.start * camera.distance, look.fog.density, look.fog.mist])
       .set("uTime", time).set("uShadowBlur", 0.045 / sunHalf);
@@ -385,7 +478,9 @@ export class Renderer {
     }
     this.useLighting(glass.use(), targets, view, sunView, sunHalf, camera, time)
       .set("uView", view.matrix).set("uWind", 0).texture("uLand", this.ground.land.handle);
-    const calls = sheets.length + this.scenery.glass.draw(glass, view.matrix, view.eye);
+    let calls = sheets.length + this.scenery.glass.draw(glass.set("uTurned", this.cut(false)), view.matrix, view.eye);
+    const { circle } = this;
+    if (circle) calls += circle.world.scenery.glass.draw(glass.set("uTurned", this.cut(true)), view.matrix, view.eye, true, circle.ball);
     gl.disable(gl.BLEND);
     return calls;
   }
@@ -469,19 +564,28 @@ export class Renderer {
       source = target;
     }
     targets.graded.bind();
-    programs.grade.use()
+    const grade = (program: Program, look: Look) => program.use()
       .texture("uNoise", this.noise.handle)
       .texture("uSource", targets.light.textures[0]!.handle).texture("uGlow", source.textures[0]!.handle)
       .set("uExposure", look.exposure * (1 - dark) ** 2).set("uSaturation", look.saturation).set("uTime", time)
       .set("uShadowTint", look.shadowTint).set("uHighlightTint", look.highlightTint);
+    const { circle } = this;
+    const gradeTurned = (look: Look, inside: boolean) => grade(programs.turnedGrade, look).texture("uDepth", targets.surfaces.textures[3]!.handle)
+      .set("uInverseView", view.inverse).set("uTurned", this.cut(inside));
+    if (circle) gradeTurned(look, false);
+    else grade(programs.grade, look);
     this.fillPicture();
+    if (circle) this.inCircle(targets.graded, view, circle, () => {
+      gradeTurned(circle.world.place.look, true);
+      this.fillPicture();
+    });
     const picture = change && this.before ? this.leadOver(targets, this.before, view, change) : targets.graded;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, targets.graded.width, targets.graded.height);
     programs.smoothEdges.use().texture("uSource", picture.textures[0]!.handle)
       .set("uPixel", [1 / targets.graded.width, 1 / targets.graded.height]);
     this.fillPicture();
-    return GLOW_LEVELS + (GLOW_LEVELS - 1) + (picture === targets.graded ? 2 : 3);
+    return GLOW_LEVELS + (GLOW_LEVELS - 1) + (picture === targets.graded ? 2 : 3) + (circle ? 1 : 0);
   }
 
   /** Mixes the last picture of the place before with the one of this place. */

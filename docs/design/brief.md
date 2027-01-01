@@ -1,7 +1,7 @@
 # Game brief: L'Envers
 
 - **Status:** Approved
-- **Updated:** 2026-12-30
+- **Updated:** 2027-01-01
 
 Matth approved the full brief and roadmap on 2026-12-30. This public version leaves out the plot.
 
@@ -26,7 +26,8 @@ A player who misses every secret can still finish.
 ## Hero
 
 One civilian in autumn clothing. They walk, run, sprint and dodge. In L'Envers they can also dash across marked gaps with a
-safe landing. A dash never passes a gate, and a miss returns the hero to safe ground.
+safe landing. A dash never passes a gate, and a miss returns the hero to safe ground. Their first power
+[turns a circle of ground](systems/turning.md), which then shows the other world. Lamps make it ready again.
 
 ## The two worlds
 
@@ -53,12 +54,13 @@ safe landing. A dash never passes a gate, and a miss returns the hero to safe gr
 
 ## First chapter
 
-One directed journey of 10 to 15 minutes. See [the plan](../plans/lenvers.md).
+One directed journey of about 20 minutes, from the cemetery up the mountain. It ends with a boss, without a
+combat system. See [decision 0013](../decisions/0013-powers-and-a-boss-in-the-first-chapter.md) and [the plan](../plans/lenvers.md).
 
 ## Not this chapter
 
-Combat, enemies, bosses, loot, skills, character creation, other districts, the inside of the Oratoire and playing together.
+Combat with weapons, enemies, loot, other powers, character creation, other districts, the inside of the Oratoire and playing together.
 
 ## Open questions
 
-- The identity of the hero and the open points of the plot, needed before phase 2 of the plan.
+- Whether the plot may be public.

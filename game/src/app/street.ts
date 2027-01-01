@@ -8,6 +8,7 @@ import summerEvening from "../../content/looks/summer-evening.json";
 import winterDay from "../../content/looks/winter-day.json";
 import winterEvening from "../../content/looks/winter-evening.json";
 import winterMorning from "../../content/looks/winter-morning.json";
+import turningNumbers from "../../content/balance/turning.json";
 import movementNumbers from "../../content/balance/movement.json";
 import figures from "../../content/models/figures.json";
 import obstacleSizes from "../../content/models/obstacles.json";
@@ -76,6 +77,8 @@ export interface PlayableFile extends PlaceFile {
   /** What the button for quick movement does here, in a place to explore instead of to fight in. */
   readonly movement?: Burst;
   readonly gaps?: readonly Gap[];
+  /** The hero can turn the ground here, which shows the other side of the crossing. A text names the key near `hint`. */
+  readonly turning?: { readonly hint: Spot };
   readonly hero: Start;
   readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
   readonly standIns?: readonly StandIn[];
@@ -198,15 +201,19 @@ export function openStreet(
   const describe = (place: Place, { hero, enemies, overlooks, movement, gaps }: PlayableFile): FightPlace => ({
     at: hero.at, turn: hero.turn, enemies: enemies?.at ?? [], obstacles: findObstacles(models.pack, place),
     landAt: (x, y) => landAt(place.grid, x, y), isHidden: createSight(findBuildings(models.pack, place)), overlooks: overlooks ?? [],
+    lamps: findLamps(models.pack, place),
     ...(movement && { movement }), ...(gaps && { gaps }),
   });
-  const here = describe(place, file);
+  let here = describe(place, file);
   let crossing: CrossingOver | undefined;
   if (file.crossing && across?.crossing) {
-    const other = preparePlace(models, across);
+    const other = preparePlace(models, across), there = { ...describe(other, across), enemies: [] };
+    const turn = (place: FightPlace, other: FightPlace, { turning }: PlayableFile) => ({ ...place, ...(turning && { turning: { ...turning, other, numbers: turningNumbers } }) });
+    const before = here;
+    here = turn(before, there, file);
     crossing = new CrossingOver(
       renderer, { world: renderer.current, place: here, spot: file.crossing },
-      { world: renderer.addWorld(other), place: { ...describe(other, across), enemies: [] }, spot: across.crossing },
+      { world: renderer.addWorld(other), place: turn(there, before, across), spot: across.crossing },
     );
   }
   const standIns = (file.standIns ?? []).map((standIn) => {
@@ -280,6 +287,11 @@ function findObstacles(pack: ModelPack, { grid, placements, water }: Place): Obs
     return radius === undefined ? solids : [{ at, radius }, ...solids];
   });
   return { grid: blockWildLand(grid, water, fightNumbers), round };
+}
+
+/** Where lamps burn that the hero can drain. */
+function findLamps(pack: ModelPack, { placements }: Place): Spot[] {
+  return placements.filter(({ model }) => pack.models[model]!.lights.some(({ kind }) => kind === "lamp")).map(({ at }) => at);
 }
 
 /** The weather, and every lamp that makes a sound. */

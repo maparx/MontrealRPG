@@ -1,0 +1,10 @@
+{
+  "radius": 4.5,
+  "ahead": 3,
+  "opens": 0.45,
+  "lasts": 8,
+  "closes": 1.2,
+  "rest": 14,
+  "reach": 2.4,
+  "relight": 40
+}

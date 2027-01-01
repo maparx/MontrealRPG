@@ -13,6 +13,9 @@ float trodden(vec2 at) {
 }
 
 void main() {
+#ifdef TURNED
+  if (isOtherWorld(vWorld.xy)) discard;
+#endif
   vec4 painted = texture(uColourMap, vUv), shape = texture(uShapeMap, vUv);
   float snow = shape.a, height = shape.b * 64.0 - 16.0;
   vec2 at = vWorld.xy / CELL * 5.3;

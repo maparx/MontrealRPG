@@ -111,6 +111,12 @@ decides which kinds of lamp cast shadows.
 When a building stands between the camera and the hero (`src/core/sight.ts`), the engine cuts a round opening into it.
 Shaders that can skip pixels are slower on many graphics cards, so the engine uses that version only while a house is open.
 
+A `Moment` can name a `turned` circle that shows another kept world. Both worlds are then drawn into the same picture, and
+`turned.glsl` decides for each pixel which of them it belongs to. Light and colour mood run once for each world, and
+`seam.frag.glsl` draws the edge. Only what stands near the circle uses the slower shaders. Obstacles follow the same circle
+(`turned` in `src/rules/obstacles.ts`). Add `?place=first-look-envers&time=5&at=x,y&turned=2` for a still picture of it, and
+`&drained` to drain a lamp beside the hero.
+
 Everything that stands on a map is divided into squares of 15 m. `src/engine/squares.ts` plans which squares the camera
 needs now, and which it may need soon. `src/engine/scenery.ts` loads at most one of the later ones per frame, and removes
 squares far away. When the camera looks along the ground, it also loads squares in the distance, up to `sight` in

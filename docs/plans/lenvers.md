@@ -1,18 +1,19 @@
 # Plan: L'Envers, first chapter
 
 - **Status:** Active
-- **Updated:** 2026-12-31
+- **Updated:** 2027-01-01
 
 ## Goal
 
-A player explores the first chapter from beginning to end in 10 to 15 minutes, on a mid-range laptop, in French or English.
+A player explores the first chapter from beginning to end in about 20 minutes, on a mid-range laptop, in French or English.
 The [game brief](../design/brief.md) describes it.
 
-Matth approved phase 1. Every later phase needs its own approval.
+Matth approved phases 1 and 2. Every later phase needs its own approval.
 
 ## Out of scope
 
-- Combat, enemies, loot and other districts. See [decision 0009](../decisions/0009-lenvers-first-chapter.md).
+- A combat system, enemies, loot, other powers and other districts. See
+  [decision 0013](../decisions/0013-powers-and-a-boss-in-the-first-chapter.md).
 - Music and recorded voices.
 - The plot, which stays out of this public plan.
 
@@ -56,12 +57,20 @@ Step 3, the hero:
 
 ### Phase 2: the whole journey in plain shapes
 
-**Result:** the chapter can be walked from beginning to end, in simple shapes with draft texts.
+**Result:** the chapter can be played from beginning to end, in simple shapes with draft texts. Matth approved this phase on
+2027-01-01.
+
+- [x] Step 1: [turning the ground](../design/systems/turning.md) and draining lamps, in the cemetery of the first look
+- [ ] Step 2: the whole route in plain shapes, from the start to the end
+- [ ] Step 3: reading and opening things, and saving
+- [ ] Step 4: the boss in plain shapes
 
 **Exit criteria**
 
-- [ ] A first-time player finishes in 10 to 15 minutes without help, and so does one who misses every secret
-- [ ] Closing the browser after the crossing and returning restores the right world, place and abilities
+- [ ] Matth finds turning the ground fun, and the first look keeps its speed while it is used
+- [ ] At least three places can only be passed, or passed better, by turning the ground
+- [ ] A first-time player finishes in about 20 minutes without help, and so does one who misses every secret
+- [ ] Closing the browser and returning restores the right world, place and abilities
 - [ ] Every text exists in French and English
 - [ ] Matth approves the route and the story
 

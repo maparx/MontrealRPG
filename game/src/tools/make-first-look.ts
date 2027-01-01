@@ -18,7 +18,9 @@ const DOOR_SIDE = 3; // metres of open ground in front of the mausoleum
 const DOOR_X = 3.75, DOOR_Y = 5, CROSSING_Y = 7.6; // metres from the corner of the mausoleum
 const ARCHES = [54, 59.5, 72.5]; // metres along the path
 const GAP = { along: 67.17, wide: 5, deep: 5, cut: 0.65 }; // metres: where the ground of L'Envers has split, and how
-const LAMPS = [6, 22, 40, 58];
+const LAMPS = [6, 22, 40, 58], STILL_BURNS = 40; // metres along the path. In L'Envers all but one are dead
+const HEDGE = { along: 50, every: 1.65 }; // metres: roots that close L'Envers from one edge of the map to the other
+const NOOK = { along: 57, aside: 10.5, size: 2.7 }; // metres: a ring of roots beside the path, with a burning lamp in it
 
 const smooth = (from: number, to: number, value: number) => {
   const share = clamp((value - from) / (to - from), 0, 1);
@@ -75,7 +77,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
   // The angel looks at whoever comes along the path.
   add("angel", toMap(ANGEL[0], bend(ANGEL[0]) + ANGEL[1]), -Math.PI / 4 - 0.4, 2.5);
   for (const model of ["oratory", "oratory-wood"]) add(model, toMap(ORATORY.along, ORATORY.right), -Math.PI / 4, 16);
-  LAMPS.forEach((along, i) => add(isEnvers ? "dead-lamp" : "street-lamp", toMap(along, bend(along) + (i % 2 === 0 ? 2.5 : -2.5)), 0, 1));
+  LAMPS.forEach((along, i) => add(isEnvers && along !== STILL_BURNS ? "dead-lamp" : "street-lamp", toMap(along, bend(along) + (i % 2 === 0 ? 2.5 : -2.5)), 0, 1));
   if (isEnvers) ARCHES.forEach((along, i) => add(`root-arch-${i + 1}`, onPath(along), Math.PI * 0.75));
 
   // Rows of graves on both sides of the bend.
@@ -105,9 +107,26 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     if (isFree(at, 0.7)) add(`root-sprawl-${1 + (i % 2)}`, at, random() * 6, 0.7);
   }
 
-  // Nothing stands in the gap. Taking things out afterwards keeps the rest of the wood the same in both worlds.
+  // Nothing stands in the gap, in the hedge, or between the path and the nook. Taking things out afterwards keeps the rest of the wood the same in both worlds.
   const isOverGap = ({ at }: { at: [number, number] }) => Math.abs(fromMap(...at)[0] - GAP.along) < GAP.wide / 2 + 0.4;
-  const standing = isEnvers ? models.filter((it) => !isOverGap(it)) : models;
+  const isInHedge = ({ at }: { at: [number, number] }) => Math.abs(fromMap(...at)[0] - HEDGE.along) < 1.1;
+  const nook = toMap(NOOK.along, bend(NOOK.along) + NOOK.aside);
+  const isAtNook = ({ model, at }: { model: string; at: [number, number] }) => {
+    const [along, right] = fromMap(...at), aside = right - bend(along);
+    return /tree|sprawl/.test(model) && aside > 0 && aside < NOOK.aside + 4 && Math.abs(along - NOOK.along) < NOOK.size + 1.3;
+  };
+  const standing = models.filter((it) => !isAtNook(it) && !(isEnvers && (isOverGap(it) || isInHedge(it))));
+  const chance = seededRandom(seed + 1); // keeps the rocks along the gap as they were
+  const grow = (at: readonly [number, number], turn: number) => {
+    if (Math.min(...at) < 0 || Math.max(...at) > SIZE * CELL) return; // up to the edge, so that nobody slips past
+    standing.push({ model: `root-hedge-${1 + Math.floor(chance() * 3)}`, at: at.map((value) => Math.round(value * 100) / 100) as [number, number], turn: Math.round(turn * 1000) / 1000 });
+  };
+  for (let right = -130; isEnvers && right < 130; right += HEDGE.every) grow(toMap(HEDGE.along + (chance() - 0.5) * 0.6, right), Math.PI * 0.75 + (chance() - 0.5) * 0.3);
+  for (let i = 0; isEnvers && i < 10; i++) {
+    const angle = (i / 10) * Math.PI * 2;
+    grow([nook[0] + Math.cos(angle) * NOOK.size, nook[1] + Math.sin(angle) * NOOK.size], angle + Math.PI / 2);
+  }
+  if (isEnvers) standing.push({ model: "street-lamp", at: nook.map((value) => Math.round(value * 100) / 100) as [number, number], turn: 0 });
   // Broken rock follows both edges, with its torn side towards the gap. The path climbs, so the lower
   // edge has rocks of its own.
   for (const side of [-1, 1]) for (let right = -45; isEnvers && right < 55; right += 1.35) {
@@ -131,7 +150,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     models: standing, scatter: { ...scatter, wildSurfaces: [soil] }, season: "autumn", look: isEnvers ? "envers" : "november-dusk",
     hero: { figure: "civilian", at: onPath(3), turn: -Math.PI * 0.75 },
     movement: isEnvers ? "dash" : "dodge",
-    ...(isEnvers && { gaps: [{ sides: GAP_SIDES, wide: GAP.wide }] }),
+    ...(isEnvers && { turning: { hint: onPath(HEDGE.along) }, gaps: [{ sides: GAP_SIDES, wide: GAP.wide }] }),
     crossing: {
       at: [corner[0] + DOOR_X, corner[1] + CROSSING_Y], reach: 0.9, door: [corner[0] + DOOR_X, corner[1] + DOOR_Y],
       to: isEnvers ? "first-look" : "first-look-envers",

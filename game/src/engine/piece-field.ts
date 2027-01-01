@@ -6,7 +6,7 @@ import { isDistant } from "./distant.ts";
 import { type Program, createBuffer } from "./gl.ts";
 import type { Standing } from "./part-field.ts";
 import { PIECE_SHAPE } from "./shaders.ts";
-import { createViewTest } from "./view.ts";
+import { type Ball, createViewTest } from "./view.ts";
 
 const FLOATS = 13; // place and turn, scale, seed, lit, wall colour, paint colour
 
@@ -29,12 +29,18 @@ interface Copy {
   readonly shadow: boolean;
 }
 
+interface Listed {
+  readonly instances: WebGLBuffer;
+  matrix?: Mat4;
+  within?: Ball | undefined;
+  runs: readonly Run[];
+}
+
 /** Every sculpted piece near the camera. All copies of one mesh are drawn together. */
 export class PieceField {
   private readonly gl: WebGL2RenderingContext;
-  private readonly instances: WebGLBuffer;
-  /** What is listed now. The depth and the colours of one frame use the same list. */
-  private listed: { readonly matrix: Mat4 | undefined; readonly runs: readonly Run[] } = { matrix: undefined, runs: [] };
+  /** What is listed now: one list for what lies in a hole, and one for the rest. The depth and the colours of one frame use the same lists. */
+  private readonly lists: readonly [Listed, Listed];
   private readonly palette: { readonly colour: Float32Array; readonly surface: Float32Array };
   private readonly meshes = new Map<
     string, { fine: Mesh; rough: Mesh; middle: Vec3; radius: number; copies: Map<string, Copy[]> }
@@ -43,7 +49,7 @@ export class PieceField {
   /** `other` is a field with the same models, whose meshes this one uses too. */
   constructor(gl: WebGL2RenderingContext, pack: ModelPack, other?: PieceField) {
     this.gl = gl;
-    this.instances = gl.createBuffer();
+    this.lists = [{ instances: gl.createBuffer(), runs: [] }, { instances: gl.createBuffer(), runs: [] }];
     this.palette = {
       colour: new Float32Array(pack.palette.flatMap(({ colour, kind }) => [...colour, MATERIAL_KINDS.indexOf(kind)])),
       surface: new Float32Array(pack.palette.flatMap(({ glow, snow }) => [glow, snow, 0, 0])),
@@ -85,14 +91,17 @@ export class PieceField {
     for (const { copies } of this.meshes.values()) copies.delete(name);
   }
 
-  /** Pieces far from the eye are drawn in their rough version. Returns the number of draw calls. */
-  draw(program: Program, matrix: Mat4, eye: Vec3, forShadows: boolean): number {
+  /** Pieces far from the eye are drawn in their rough version. With a ball, only what touches it is drawn. Returns the number of draw calls. */
+  draw(program: Program, matrix: Mat4, eye: Vec3, forShadows: boolean, within?: Ball): number {
     const { gl } = this;
-    if (matrix !== this.listed.matrix) this.listed = { matrix, runs: this.list(matrix, eye, forShadows) };
-    const { runs } = this.listed;
+    const listed = this.lists[within?.isHole ? 1 : 0];
+    if (matrix !== listed.matrix || within !== listed.within) {
+      Object.assign(listed, { matrix, within, runs: this.list(listed.instances, matrix, eye, forShadows, within) });
+    }
+    const { runs, instances } = listed;
     program.set("uShape", PIECE_SHAPE);
     program.set("uPaletteColour", this.palette.colour).set("uPaletteSurface", this.palette.surface);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
+    gl.bindBuffer(gl.ARRAY_BUFFER, instances);
     for (const { mesh, first, count } of runs) {
       gl.bindVertexArray(mesh.layout);
       let offset = first * 4;
@@ -106,8 +115,8 @@ export class PieceField {
   }
 
   /** Sends all copies in view to the graphics card, one mesh after the other. */
-  private list(matrix: Mat4, eye: Vec3, forShadows: boolean): Run[] {
-    const { gl } = this, isSeen = createViewTest(matrix), runs: Run[] = [];
+  private list(instances: WebGLBuffer, matrix: Mat4, eye: Vec3, forShadows: boolean, within?: Ball): Run[] {
+    const { gl } = this, isSeen = createViewTest(matrix, within), runs: Run[] = [];
     const numbers: number[] = [];
     for (const { fine, rough, copies } of this.meshes.values()) {
       const near: number[] = [], distant: number[] = [];
@@ -121,7 +130,7 @@ export class PieceField {
       }
     }
     gl.bindVertexArray(null);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
+    gl.bindBuffer(gl.ARRAY_BUFFER, instances);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(numbers), gl.DYNAMIC_DRAW);
     return runs;
   }
