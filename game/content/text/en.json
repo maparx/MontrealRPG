@@ -62,5 +62,16 @@
   "notAPlace": "This file is not a place that the game can open.",
   "draftNotKept": "The browser has no room for your changes. Save them as a file.",
   "ownFile": "My own file",
-  "startOver": "Start over"
+  "startOver": "Start over",
+  "title": "L’Envers",
+  "startGame": "Start",
+  "continueGame": "Continue",
+  "newGame": "Start again from the beginning",
+  "savedByItself": "The game saves by itself, in this browser.",
+  "read": "Read",
+  "openGate": "Open",
+  "locked": "Locked. Somebody has the keys.",
+  "unlocked": "One of the keys fits.",
+  "close": "Close",
+  "notSaved": "This browser can’t save the game. Your progress lasts until the page closes."
 }

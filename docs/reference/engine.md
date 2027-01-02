@@ -144,6 +144,11 @@ and waits until its surroundings are ready. `removeWorld` gives the memory of th
 floors that steep land closes on every side, low towards the camera. `src/tools/make-underground.ts` and `make-mountain.ts` use it for `?place=underground` and
 `?place=mountain`, each with a second world that ends in `-envers`, with the plain shapes of `src/models/route-blocks.ts`. `tests/route.test.ts` walks every map of the route.
 
+A place file can name a `story`: `finds` to read, `gates` to open and `voices` to hear. `src/rules/story.ts` has the rules and
+`src/app/story.ts` shows them, with the texts of `content/text/chapter.*.json`. Gates come last in the list of things on a map, so that
+`renderer.swap` can put the open one in place. `src/app/save.ts` keeps how far the hero is in the browser. Without `?place=`, the
+address opens `src/app/start-screen.ts` and then the chapter. See [the design](../design/systems/reading-and-saving.md).
+
 A place with `movement` is explored instead of fought in: `src/rules/explorer.ts` moves the hero there, with sprint, dodge or dash.
 Its `gaps` name the two landings of each strip that only a dash can cross. The land itself is lower there, which stops walkers.
 See [the design](../design/systems/movement.md). `&at=30,40` also starts a game on another spot.

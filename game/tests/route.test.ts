@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import moves from "../content/balance/movement.json";
 import numbers from "../content/balance/turning.json";
+import en from "../content/text/chapter.en.json";
+import fr from "../content/text/chapter.fr.json";
 import obstacleSizes from "../content/models/obstacles.json";
 import type { PlayableFile } from "../src/app/street.ts";
 import { blockWildLand, readGround } from "../src/core/place.ts";
@@ -9,7 +11,7 @@ import { buildProps } from "../src/models/props.ts";
 import { type Explorer, startExplorer, stepExplorer } from "../src/rules/explorer.ts";
 import { type Obstacles, type Spot, isSolid } from "../src/rules/obstacles.ts";
 import { type Ground, NOT_TURNED, type Turning, radiusOf, stepTurning, turnGround } from "../src/rules/turning.ts";
-import { makeFirstLook, onSidePath } from "../src/tools/make-first-look.ts";
+import { makeFirstLook, onPath, onSidePath } from "../src/tools/make-first-look.ts";
 import { MOUNTAIN_ROUTE, MOUNTAIN_TURNS, makeMountain } from "../src/tools/make-mountain.ts";
 import { UNDERGROUND_ROUTE, makeUnderground } from "../src/tools/make-underground.ts";
 
@@ -18,9 +20,11 @@ import { UNDERGROUND_ROUTE, makeUnderground } from "../src/tools/make-undergroun
 const STEP = 1 / 60, models = buildProps("autumn"), sizes: Readonly<Record<string, number>> = obstacleSizes;
 const away = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export function read(file: PlayableFile): Ground & { obstacles: Obstacles } {
+/** `opened` says whether the gates stand open. */
+function read(file: PlayableFile, opened = true): Ground & { obstacles: Obstacles } {
   const grid = blockWildLand(readGround(file, (model) => models[model]?.footprint), file.water ?? [], { steepest: 0.6, deepestWade: 0.45 });
-  const round = file.models.flatMap(({ model, at: [x, y], turn = 0 }) => {
+  const gates = (file.story?.gates ?? []).map(({ at, turn }) => ({ model: opened ? "iron-gate-open" : "iron-gate", at, turn }));
+  const round = [...file.models, ...gates].flatMap(({ model, at: [x, y], turn = 0 }) => {
     const c = Math.cos(turn), s = Math.sin(turn), { solids = [] } = models[model]!;
     return [
       ...(sizes[model] ? [{ at: [x, y] as Spot, radius: sizes[model] }] : []),
@@ -141,4 +145,36 @@ test("the ways join every map from the tunnel to the summit, and every arrival i
     for (const back of next.ways ?? []) expect(away(back.at, arrive)).toBeGreaterThan(back.reach);
   }
   expect(["underground-envers", "first-look-envers"].map((name) => files[name]!.ways![0]!.to)).toEqual(["first-look-envers", "mountain-envers"]);
+});
+
+test("the gate at the stairs stops the hero, and the keys are on this side of it", () => {
+  const { story, ways } = under.envers, isReached = flood(read(under.envers, false), UNDERGROUND_ROUTE.envers[0]!);
+  expect(isReached(ways![0]!.at)).toBe(false);
+  const keys = story!.finds!.find(({ id }) => id === story!.gates![0]!.needs)!;
+  expect(isReached(keys.at)).toBe(true);
+  expect(flood(read(under.envers), UNDERGROUND_ROUTE.envers[0]!)(ways![0]!.at)).toBe(true);
+});
+
+test("everything to read and open can be reached, and has its texts in both languages", () => {
+  const scatter = { seed: 77, wildSurfaces: [], rules: [] };
+  const files: [PlayableFile, Spot[]][] = [
+    [under.montreal, [UNDERGROUND_ROUTE.montreal[0]!]], [under.envers, [UNDERGROUND_ROUTE.envers[0]!]],
+    [makeFirstLook(scatter, "montreal"), [onPath(3)]], [makeFirstLook(scatter, "envers"), [onPath(3)]],
+    [makeMountain("montreal"), [MOUNTAIN_ROUTE[0]!]], [makeMountain("envers"), [0, 5, 9, 11, 13, 17, 20].map((i) => MOUNTAIN_ROUTE[i]!)],
+  ];
+  const named = { finds: new Set<string>(), gates: new Set<string>(), voices: new Set<string>() };
+  for (const [file, starts] of files) {
+    const flooded = (opened: boolean) => starts.map((start) => flood(read(file, opened), start)), legs = flooded(false), { finds = [], gates = [], voices = [] } = file.story!;
+    for (const { id, at: [x, y] } of [...finds, ...gates]) {
+      // From some spot around it, near enough to press the button.
+      const near = Array.from({ length: 8 }, (_, i): Spot => [x + Math.cos(i * Math.PI / 4) * 1.2, y + Math.sin(i * Math.PI / 4) * 1.2]);
+      expect(legs.some((isReached) => near.some(isReached)), id).toBe(true);
+    }
+    const openLegs = gates.length > 0 ? flooded(true) : legs; // a voice may wait behind a gate
+    for (const { id, at } of voices) expect(openLegs.some((isReached) => isReached(at)), id).toBe(true);
+    for (const { id } of finds) named.finds.add(id);
+    for (const { id } of gates) named.gates.add(id);
+    for (const { id } of voices) named.voices.add(id);
+  }
+  for (const texts of [en, fr]) for (const kind of ["finds", "gates", "voices"] as const) expect(Object.keys(texts[kind]).sort(), kind).toEqual([...named[kind]].sort());
 });

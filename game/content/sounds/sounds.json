@@ -100,5 +100,26 @@
       { "source": "low noise", "pitch": [420, 60], "loudness": 1.2, "length": 1 },
       { "source": "sine", "pitch": [196, 73], "loudness": 0.32, "length": 0.9 }
     ]
+  },
+  "page": {
+    "layers": [
+      { "source": "band noise", "pitch": [1800, 3200], "sharpness": 0.9, "loudness": 0.5, "length": 0.18 },
+      { "source": "high noise", "pitch": [3600, 2400], "loudness": 0.1, "delay": 0.12, "length": 0.12 }
+    ]
+  },
+  "gate": {
+    "layers": [
+      { "source": "band noise", "pitch": [1900, 1500], "sharpness": 4, "loudness": 1.1, "length": 0.06 },
+      { "source": "band noise", "pitch": [520, 780], "sharpness": 5, "loudness": 1.6, "delay": 0.18, "length": 0.9 },
+      { "source": "triangle", "pitch": [310, 420], "loudness": 0.07, "delay": 0.2, "length": 0.8 },
+      { "source": "sine", "pitch": [110, 60], "loudness": 0.45, "delay": 0.95, "length": 0.25 }
+    ]
+  },
+  "speaker": {
+    "layers": [
+      { "source": "band noise", "pitch": [1400, 1400], "sharpness": 1, "loudness": 0.35, "length": 0.5 },
+      { "source": "sine", "pitch": [660, 660], "loudness": 0.16, "delay": 0.12, "length": 0.7 },
+      { "source": "sine", "pitch": [523, 523], "loudness": 0.16, "delay": 0.45, "length": 0.9 }
+    ]
   }
 }

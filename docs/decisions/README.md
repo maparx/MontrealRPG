@@ -17,3 +17,4 @@ Written with the `record-decision` skill.
 | [0011](0011-speed-on-the-mac.md) | Judge speed on Matth's Mac | Superseded by 0012 |
 | [0012](0012-speed-on-a-mid-range-laptop.md) | Judge speed on a recent mid-range laptop | Accepted |
 | [0013](0013-powers-and-a-boss-in-the-first-chapter.md) | Give the first chapter a power and a boss, without a combat system | Accepted |
+| [0014](0014-public-texts-of-the-first-chapter.md) | Put the texts of the first chapter in the public repository | Accepted |

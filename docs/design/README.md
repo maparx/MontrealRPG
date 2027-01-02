@@ -13,9 +13,11 @@ Creative documents and game systems, written with the `design-doc` skill.
 | [Movement, dash and camera](systems/movement.md) | Draft |
 | [Turning the ground](systems/turning.md) | Draft |
 | [Ways between maps](systems/ways.md) | Draft |
+| [Reading, opening, the voice and saving](systems/reading-and-saving.md) | Draft |
 | Other game systems (`systems/`) | Not started |
 
-The full story stays out of this public repository until Matth says that it may be public.
+Only the texts of the first chapter are public. The rest of the story stays out of this repository: see
+[decision 0014](../decisions/0014-public-texts-of-the-first-chapter.md).
 
 ## Working assumptions
 

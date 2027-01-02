@@ -1,4 +1,9 @@
 {
+  "loudspeaker": 0.15,
+  "coin-telescope": 0.25,
+  "open-register": 0.45,
+  "road-sign": 0.5,
+  "written-slab": 0.5,
   "column": 0.4,
   "rubble": 1.1,
   "work-lamp": 0.15,

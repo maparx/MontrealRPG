@@ -181,6 +181,11 @@ export class Renderer {
     return this.createWorld(place, this.world);
   }
 
+  /** Puts another model where the placement with this number stands, such as an open gate. Call it between frames. */
+  swap({ scenery }: World, number: number, model: string): void {
+    scenery.swap(number, model);
+  }
+
   /** Forgets a place that is not drawn any more, and gives its memory back. */
   removeWorld(world: World): void {
     if (world === this.world) throw new Error("The place that is drawn cannot be removed");

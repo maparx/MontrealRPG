@@ -19,7 +19,7 @@ test("the game starts without errors, draws the street and stays within its budg
     if (message.type() === "error") errors.push(message.text());
   });
   // At this moment the stand-in figure walks back past the fire and has left prints in the snow.
-  await page.goto("/?time=14.5");
+  await page.goto("/?place=street-corner&time=14.5");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-draw-calls", /^\d+$/, { timeout: 90_000 });
   const picture = await page.screenshot({ path: "test-results/start.png" });
@@ -64,7 +64,7 @@ test("the ground reaches the horizon when the camera looks along it", { tag: "@p
 test("the player can walk with the keyboard and the mouse", async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
-  await page.goto("/?peaceful");
+  await page.goto("/?place=street-corner&peaceful");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-hero", /,/, { timeout: 60_000 });
   const path: string[] = [];
@@ -99,7 +99,7 @@ test("enemies come, and holding the strike key makes them fall", async ({ page }
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
   const questions = await watchQuestions(page);
-  await page.goto("/");
+  await page.goto("/?place=street-corner");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-enemies", "20", { timeout: 60_000 });
   const before = await questions();
@@ -118,7 +118,7 @@ test("a house opens when the hero walks behind it", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
   const questions = await watchQuestions(page);
-  await page.goto("/?peaceful");
+  await page.goto("/?place=street-corner&peaceful");
   const view = page.locator("#view");
   await expect(view).toHaveAttribute("data-opening", "false", { timeout: 60_000 });
   const before = await questions();
@@ -304,6 +304,79 @@ for (const [name, metres] of [["test-area", 40], ["plateau-block", 15], ["platea
   expect(errors).toEqual([]);
 });
 
+test("the chapter starts, the hero reads, and the game goes on there after loading again", async ({ page }) => {
+  const errors: string[] = [], downloads: Promise<number>[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => downloads.push(response.body().then(({ length }) => length, () => 0)));
+  await page.setViewportSize({ width: 640, height: 360 });
+  await skipDrawing(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeHidden();
+  await page.getByRole("button", { name: "Start" }).click();
+  const view = page.locator("#view"), prompt = page.locator("#act"), sheet = page.locator("#page");
+  await expect(view).toHaveAttribute("data-place", "underground", { timeout: 60_000 });
+  expect((await Promise.all(downloads)).reduce((sum, length) => sum + length, 0)).toBeLessThan(MOST_FIRST_DOWNLOAD);
+  // The work order hangs beside the first steps, straight up and a little to the right.
+  await page.keyboard.down("w");
+  await expect(prompt).toContainText("Work order", { timeout: 60_000 });
+  await page.keyboard.up("w");
+  await page.keyboard.press("f");
+  await expect(sheet).toContainText("Take no pictures");
+  const spot = await view.getAttribute("data-hero");
+  await page.keyboard.press("f");
+  await expect(sheet).toBeHidden();
+  await prompt.click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("chapter") ?? "{}") as { progress?: { found: string[] } });
+  await expect.poll(async () => (await saved()).progress?.found, { timeout: 60_000 }).toEqual(["work-order"]);
+  await page.reload();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(view).toHaveAttribute("data-place", "underground", { timeout: 60_000 });
+  const [x, y] = (await view.getAttribute("data-hero"))!.split(",").map(Number), [oldX, oldY] = spot!.split(",").map(Number);
+  expect(Math.hypot(x! - oldX!, y! - oldY!)).toBeLessThan(0.5);
+  await page.reload();
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(view).toHaveAttribute("data-hero", "170.00,172.50", { timeout: 60_000 });
+  expect(errors).toEqual([]);
+});
+
+test("a locked gate opens with the keys, and a save restores the other world and the power", async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await skipDrawing(page);
+  const view = page.locator("#view"), prompt = page.locator("#act"), voice = page.locator("#voice"), goOn = page.getByRole("button", { name: "Continue" });
+  const keep = (save: object) => page.evaluate((text) => localStorage.setItem("chapter", text), JSON.stringify({ version: 1, turn: -Math.PI / 2, ...save }));
+  // Opening one place alone does not touch the save, so it can be prepared there.
+  const prepare = async (save: object) => {
+    await page.goto("/?place=underground-envers&at=105,16.5");
+    await expect(prompt).toContainText("Iron gate", { timeout: 60_000 });
+    await keep(save);
+  };
+  await prepare({});
+  await page.keyboard.press("f");
+  await expect(voice).toContainText("Locked");
+  await prepare({ place: "underground-envers", at: [105, 16.5], canTurn: false, progress: { found: ["keys"], opened: [], heard: [] } });
+  await page.goto("/");
+  await goOn.click();
+  await expect(prompt).toContainText("Iron gate", { timeout: 60_000 });
+  await prompt.click();
+  await expect(voice).toContainText("keys fits");
+  await expect(prompt).toBeHidden();
+  await page.keyboard.down("w");
+  await page.keyboard.down("a"); // straight up the stairs
+  await expect(view).toHaveAttribute("data-place", "first-look-envers", { timeout: 60_000 });
+  await page.keyboard.up("w");
+  await page.keyboard.up("a");
+  await expect(view).toHaveAttribute("data-power", "");
+
+  await prepare({ place: "first-look-envers", at: onPath(30), canTurn: true, progress: { found: [], opened: ["stairs-gate"], heard: [] } });
+  await page.goto("/");
+  await goOn.click();
+  await expect(view).toHaveAttribute("data-place", "first-look-envers", { timeout: 60_000 });
+  await expect(view).toHaveAttribute("data-power", "1.00");
+});
+
 test("the player can turn the sound on and off, and the game remembers it", async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (message) => {
@@ -311,7 +384,7 @@ test("the player can turn the sound on and off, and the game remembers it", asyn
   });
   await page.setViewportSize({ width: 320, height: 180 });
   await skipDrawing(page);
-  await page.goto("/");
+  await page.goto("/?place=street-corner");
   const button = page.getByRole("button", { name: "Sound" });
   await expect(button).toHaveAttribute("aria-pressed", "false", { timeout: 60_000 });
   // The first click anywhere starts the sound.
