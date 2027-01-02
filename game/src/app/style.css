@@ -148,3 +148,120 @@ body {
   border: 1px solid #0d1117;
   background: linear-gradient(to right, #d9512c calc(var(--health) * 100%), #0d1117b0 0);
 }
+
+#act {
+  position: fixed;
+  bottom: calc(26% + env(safe-area-inset-bottom));
+  left: 50%;
+  width: max-content;
+  max-width: 92vw;
+  padding: 0.5em 1.1em;
+  transform: translateX(-50%);
+}
+
+#act,
+dialog button {
+  border: 1px solid #e8e4da70;
+  border-radius: 1.5em;
+  background: #0d1117c0;
+  color: #e8e4da;
+  font: inherit;
+  cursor: pointer;
+}
+
+#act:focus-visible,
+dialog button:focus-visible {
+  outline: 2px solid #e8e4da;
+  outline-offset: 2px;
+}
+
+#act[hidden],
+#start button[hidden] {
+  display: none;
+}
+
+#voice {
+  position: fixed;
+  bottom: calc(5% + env(safe-area-inset-bottom));
+  left: 50%;
+  width: min(34em, 100vw - 176px);
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  text-shadow: 0 1px 6px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+
+#voice.speaker {
+  color: #ffd9a0;
+  font-style: italic;
+}
+
+#page {
+  box-sizing: border-box;
+  width: min(32em, 92vw);
+  max-height: 86vh;
+  padding: 1.2em 1.8em 1.4em;
+  border: 0;
+  border-radius: 3px;
+  background: #d9d0bb;
+  color: #2a241c;
+  font-family: Georgia, serif;
+  box-shadow: 0 12px 50px #000;
+}
+
+#page h2 {
+  margin: 0 0 0.6em;
+  font-size: 1.15em;
+}
+
+#page p {
+  margin: 0 0 0.7em;
+}
+
+#page button {
+  margin-top: 0.4em;
+  padding: 0.35em 1.1em;
+}
+
+#page::backdrop {
+  background: #0008;
+}
+
+#start {
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: center;
+}
+
+#start::backdrop {
+  background: radial-gradient(#1b2330, #07090d);
+}
+
+#start h1 {
+  margin: 0 0 0.7em;
+  font: 400 min(4.5em, 16vw) / 1 Georgia, serif;
+  letter-spacing: 0.06em;
+}
+
+#start button {
+  display: block;
+  min-width: 15em;
+  margin: 0.7em auto;
+  padding: 0.6em 1.4em;
+}
+
+#start p {
+  margin-top: 1.6em;
+  opacity: 0.65;
+  font-size: 0.85em;
+}
+
+/* On a narrow screen, the voice stands above the two round buttons. */
+@media (max-width: 600px) {
+  #voice {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    width: 92vw;
+  }
+}

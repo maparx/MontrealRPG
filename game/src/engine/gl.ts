@@ -1,5 +1,10 @@
 export class GraphicsUnavailableError extends Error {}
 
+/** Throws before anything is loaded if the browser has no WebGL 2. */
+export function checkGraphics(): void {
+  if (!document.createElement("canvas").getContext("webgl2")) throw new GraphicsUnavailableError();
+}
+
 type UniformValue = number | ArrayLike<number>;
 
 /** A pair of shaders and their settings. */

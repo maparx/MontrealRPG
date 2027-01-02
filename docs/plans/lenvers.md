@@ -15,7 +15,7 @@ Matth approved phases 1 and 2. Every later phase needs its own approval.
 - A combat system, enemies, loot, other powers and other districts. See
   [decision 0013](../decisions/0013-powers-and-a-boss-in-the-first-chapter.md).
 - Music and recorded voices.
-- The plot, which stays out of this public plan.
+- The plot after the first chapter, which stays out of this public repository.
 
 ## Phases
 
@@ -65,7 +65,7 @@ Step 3, the hero:
   - [x] [Ways](../design/systems/ways.md) from one map to the next, and the part under the city
   - [x] From the cemetery to the foot of the mountain
   - [x] The mountain, up to the summit
-- [ ] Step 3: reading and opening things, and saving
+- [x] Step 3: [reading and opening things, and saving](../design/systems/reading-and-saving.md)
 - [ ] Step 4: the boss in plain shapes
 
 **Exit criteria**
@@ -73,8 +73,8 @@ Step 3, the hero:
 - [ ] Matth finds turning the ground fun, and the first look keeps its speed while it is used
 - [x] At least three places can only be passed, or passed better, by turning the ground
 - [ ] A first-time player finishes in about 20 minutes without help, and so does one who misses every secret
-- [ ] Closing the browser and returning restores the right world, place and abilities
-- [ ] Every text exists in French and English
+- [x] Closing the browser and returning restores the right world, place and abilities
+- [x] Every text exists in French and English
 - [ ] Matth approves the route and the story
 
 ### Phases 3 to 5: finish the places, a third of the chapter at a time

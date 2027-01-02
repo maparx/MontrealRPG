@@ -62,5 +62,16 @@
   "notAPlace": "Ce fichier n’est pas un lieu que le jeu peut ouvrir.",
   "draftNotKept": "Le navigateur n’a plus de place pour vos changements. Enregistrez-les dans un fichier.",
   "ownFile": "Mon fichier",
-  "startOver": "Repartir de l’original"
+  "startOver": "Repartir de l’original",
+  "title": "L’Envers",
+  "startGame": "Commencer",
+  "continueGame": "Continuer",
+  "newGame": "Recommencer depuis le début",
+  "savedByItself": "La partie s’enregistre d’elle-même, dans ce navigateur.",
+  "read": "Lire",
+  "openGate": "Ouvrir",
+  "locked": "C’est barré. Quelqu’un a les clés.",
+  "unlocked": "Une des clés fait.",
+  "close": "Fermer",
+  "notSaved": "Ce navigateur ne peut pas enregistrer la partie. Votre progression dure jusqu’à la fermeture de la page."
 }

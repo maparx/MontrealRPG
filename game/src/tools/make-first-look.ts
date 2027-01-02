@@ -150,6 +150,12 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
   // Last, so that the lamps before it keep their flicker.
   standing.push({ model: isEnvers ? "street-lamp" : "dead-lamp", at: onSidePath(SIDE_PATH.far - 1).map((value) => Math.round((value - 1.6) * 100) / 100) as [number, number], turn: 0 });
 
+  // Something to read: a tag on the hedge, and a newspaper in front of the mausoleum.
+  const note = isEnvers ? { id: "tag", model: "cloth-tag", at: toMap(HEDGE.along - 1.25, bend(HEDGE.along) + 0.5), turn: -Math.PI / 4 } :
+    { id: "newspaper", model: "newspaper", at: [corner[0] + 3.2, corner[1] + 10.4] as [number, number], turn: -0.5 };
+  note.at = note.at.map((value) => Math.round(value * 100) / 100) as [number, number];
+  standing.push({ model: note.model, at: note.at, turn: Math.round(note.turn * 1000) / 1000 });
+
   const rows = Array.from({ length: SIZE }, (_, fromTop) => Array.from({ length: SIZE }, (_, x) => {
     const [along, right] = fromMap((x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL);
     const [mapX, mapY] = [(x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL];
@@ -170,6 +176,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
       at: [corner[0] + DOOR_X, corner[1] + CROSSING_Y], reach: 0.9, door: [corner[0] + DOOR_X, corner[1] + DOOR_Y],
       to: isEnvers ? "first-look" : "first-look-envers",
     },
+    story: { finds: [{ id: note.id, at: note.at }] },
     ways: [{ at: onSidePath(SIDE_PATH.far), reach: 1.5, to: isEnvers ? "mountain-envers" : "mountain", ...MOUNTAIN_FOOT }],
     overlooks: [{ at: onPath(PATH_LENGTH), reach: 24, pitch: 0.1, distance: 13 }],
   };

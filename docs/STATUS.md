@@ -6,7 +6,8 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 
 ## Works today
 
-- The game opens in the browser on a snowy street corner with the light, fog, stone and snow of the prototype.
+- The game opens with a first screen and then the chapter. It saves by itself, so the player can go on later.
+- The [test fight](https://maparx.github.io/MontrealRPG/?place=street-corner) on a snowy street corner has the light, fog, stone and snow of the prototype.
 - The ground, weather, lamps and houses are data. Houses and street furniture are generated before release.
 - The hero of L'Envers is a civilian in a wool coat, a yellow tuque and a scarf. Coat and scarf move like cloth.
 - An armoured warrior with a greatsword is the hero of the test fight. Metal shines, and the cape and tabard move like cloth.
@@ -39,6 +40,8 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
   mausoleum the hero crosses from one world into the other, and back. In L'Envers a gap splits the path, and the hero dashes over it.
 - In L'Envers the hero can [turn the ground](design/systems/turning.md): a circle of it shows Montreal for 8 seconds, for the
   eye and for the feet. Draining a burning lamp makes the power ready again. A hedge of roots can only be passed this way.
+- Along the route there are things to read, a locked gate, and a voice on loudspeakers as text, in French and English:
+  [how it works](design/systems/reading-and-saving.md).
 - The chapter starts [under the city](https://maparx.github.io/MontrealRPG/?place=underground), in plain shapes: a rail tunnel, stations and
   vaults, up to the cemetery. From there a side path leads to the [mountain](https://maparx.github.io/MontrealRPG/?place=mountain-envers),
   with a refuge, a road in bends, a view of a city, and the summit with its cross. The whole route can be walked.
@@ -48,16 +51,12 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
 
 ## Next
 
-1. Matth walks the whole route from [its start](https://maparx.github.io/MontrealRPG/?place=underground), and says where it drags or confuses.
-2. Reading and opening things, and saving (step 3 of phase 2). It needs a design document first, and Matth's word on public texts.
+1. Matth plays the whole route from [its start](https://maparx.github.io/MontrealRPG/), and says where it drags or confuses, and
+   whether the texts and the voice fit.
+2. The end of the chapter in plain shapes: the boss on the summit (step 4 of phase 2). It needs a design document first.
 3. Measure the path on a recent mid-range laptop, in Chrome and Firefox. The speed test has the path with turned ground.
-4. Then the end of the chapter in plain shapes (step 4 of phase 2).
 
 Matth finds the movement and turning the ground nice and smooth on their phone.
-
-## Waiting on Matth
-
-- Whether the plot may be public. Until then it stays out of this repository.
 
 ## Not proven yet
 

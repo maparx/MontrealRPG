@@ -4,6 +4,7 @@ import { CELL } from "../core/units.ts";
 import { SPAN } from "../models/route-blocks.ts";
 import type { Gap } from "../rules/explorer.ts";
 import type { Spot } from "../rules/obstacles.ts";
+import type { StoryPlace } from "../rules/story.ts";
 import { type Floor, carve } from "./carve.ts";
 import { type World, onSidePath } from "./make-first-look.ts";
 import { MOUNTAIN_FOOT } from "./mountain-foot.ts";
@@ -94,6 +95,17 @@ export function makeMountain(world: World): PlayableFile {
     for (const [x, y] of [[153, 137], [157, 141], [156, 148]] as const) add("root-sprawl-1", x, y, random() * 6);
   }
 
+  if (isEnvers) {
+    add("open-register", 158.3, 152.4);
+    add("coin-telescope", 40.7, 100);
+    add("red-thread", CROSS[0], CROSS[1] + 3.1);
+    for (const [x, y] of [[152, 156.8], [42.5, 104], [88, 32]] as const) add("loudspeaker", x, y);
+  } else add("road-sign", 153.2, 135.4);
+  const story: StoryPlace = isEnvers ? {
+    finds: [{ id: "register", at: [158.3, 153.3] }, { id: "viewer", at: [41.5, 100] }, { id: "thread", at: [CROSS[0] + 0.3, CROSS[1] + 4.2] }],
+    voices: [{ id: "refuge", at: [155, 156], reach: 5 }, { id: "view", at: TERRACE, reach: 6 }, { id: "summit", at: [CROSS[0], CROSS[1] + 6], reach: 4 }],
+  } : { finds: [{ id: "road-closed", at: [153.2, 136.2] }] };
+
   const gaps: readonly Gap[] = [{ sides: [[SPLIT.at + 2.95, 145], [SPLIT.at - 2.95, 145]], wide: SPLIT.wide, long: 6 }];
   const spot = { at: [50, 105], door: [50, 105], reach: 0 } as const; // closed until the end of the chapter
   const soil = isEnvers ? "dead-soil" : "fallen-leaves";
@@ -105,6 +117,7 @@ export function makeMountain(world: World): PlayableFile {
     hero: { figure: "civilian", at: MOUNTAIN_FOOT.arrive, turn: MOUNTAIN_FOOT.turn }, movement: isEnvers ? "dash" : "dodge",
     crossing: { ...spot, to: isEnvers ? "mountain" : "mountain-envers" },
     ...(isEnvers && { turning: { hint: [FALLEN.to, 125] as const }, gaps }),
+    story,
     ways: [{ at: BACK, reach: 1.2, to: isEnvers ? "first-look-envers" : "first-look", arrive: onSidePath(9), turn: Math.PI * 0.75 }],
     overlooks: [
       { at: [42, 98], reach: 12, pitch: 0.17, distance: 13 },

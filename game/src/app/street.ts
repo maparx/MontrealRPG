@@ -19,7 +19,7 @@ import streetCorner from "../../content/places/street-corner.json";
 import { clipLength } from "../core/animation.ts";
 import { type Picture, decodeFigure } from "../core/figure.ts";
 import { type ModelPack, decodePack } from "../core/model-pack.ts";
-import { type PlaceFile, blockWildLand, readGround, standBuilding } from "../core/place.ts";
+import { type PlaceFile, type Placement, blockWildLand, readGround, standBuilding } from "../core/place.ts";
 import { type Building, createSight } from "../core/sight.ts";
 import { scatter } from "../core/scatter.ts";
 import type { Vec3 } from "../core/matrix.ts";
@@ -33,6 +33,7 @@ import type { CrossingSpot } from "../rules/crossing.ts";
 import type { Burst, Gap } from "../rules/explorer.ts";
 import type { FightNumbers } from "../rules/fight.ts";
 import type { Obstacles, Spot } from "../rules/obstacles.ts";
+import type { StoryPlace } from "../rules/story.ts";
 import type { Way } from "../rules/ways.ts";
 import type { Look } from "./animate.ts";
 import { CrossingOver } from "./crossing-over.ts";
@@ -84,6 +85,8 @@ export interface PlayableFile extends PlaceFile {
   readonly turning?: { readonly hint: Spot };
   /** What leads to places with another map. */
   readonly ways?: readonly Way[];
+  /** What there is to read, open and hear. */
+  readonly story?: StoryPlace;
   readonly hero: Start;
   readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
   readonly standIns?: readonly StandIn[];
@@ -175,8 +178,10 @@ export async function loadModels(season?: Season, names: readonly string[] = Obj
   return { pack, figures: Object.fromEntries(names.map((name, i) => [name, sources[i]!])) };
 }
 
-/** Puts a map in the light and weather of the game. */
-export function preparePlace({ pack, figures: sources }: Models, file: PlaceFile & Pick<PlayableFile, "look">): Place {
+const CLOSED_GATE = "iron-gate", OPEN_GATE = "iron-gate-open";
+
+/** Puts a map in the light and weather of the game. Gates come last in its list, and those in `opened` stand open. */
+export function preparePlace({ pack, figures: sources }: Models, file: PlaceFile & Pick<PlayableFile, "look" | "story">, opened: readonly string[] = []): Place {
   const grid = readGround(file, (model) => pack.models[model]?.footprint);
   const placements = file.models.map(({ model, at, turn = 0 }) => {
     const { footprint } = pack.models[model] ?? {};
@@ -184,12 +189,14 @@ export function preparePlace({ pack, figures: sources }: Models, file: PlaceFile
     const { origin, turn: quarters } = standBuilding(footprint, at, turn);
     return { model, at: origin, turn: quarters };
   });
-  placements.push(...scatter(grid, file.scatter));
+  placements.push(...scatter(grid, file.scatter), ...(file.story?.gates ?? []).map(({ id, at, turn }) => ({ model: opened.includes(id) ? OPEN_GATE : CLOSED_GATE, at, turn })));
   return { grid, placements, water: file.water ?? [], surfaces, lamps, look: LOOKS[file.look ?? "winter-day"], figures: sources } as unknown as Place;
 }
 
 /** A place, and the one on the other side of its crossing. */
 export interface Pair {
+  /** The name of the place, in `PLACES`. */
+  readonly name?: string;
   readonly file: PlayableFile;
   readonly across?: PlayableFile | undefined;
 }
@@ -204,13 +211,18 @@ export interface Street {
    */
   draw(time: number, width: number, height: number): FrameReport;
   /** Starts a game with the hero on their first spot, or on another one. */
-  startGame(withEnemies: boolean, at?: Spot): Game;
+  startGame(withEnemies: boolean, at?: Spot, turn?: number): Game;
   /** Leads to the place on the other side, if there is one. */
   readonly crossing: CrossingOver | undefined;
   /** What leads to other maps from where the hero is now. */
   readonly ways: readonly Way[];
-  /** Goes on in another place, and forgets this one. */
+  /** Goes on in another place, and forgets this one. Gates that were opened before are open. */
   move(game: Game, pair: Pair, at: Spot, turn: number): void;
+  /** The name of the place where the hero is, and its story. */
+  readonly name: string;
+  readonly story: StoryPlace;
+  /** Opens a gate of the place where the hero is, for good. */
+  openGate(id: string): void;
 }
 
 /** One place, or two that a crossing connects, with what the game needs to know about them. */
@@ -222,20 +234,20 @@ interface Opened {
 }
 
 export function openStreet(
-  canvas: HTMLCanvasElement, models: Models, detail: Detail, file: PlayableFile = STREET_CORNER, camera = CAMERA, across?: PlayableFile,
+  canvas: HTMLCanvasElement, models: Models, detail: Detail, file: PlayableFile = STREET_CORNER, camera = CAMERA, across?: PlayableFile, name = "", alreadyOpen: readonly string[] = [],
 ): Street {
-  const place = preparePlace(models, file), renderer = new Renderer(canvas, models.pack, place, detail);
-  const describe = (place: Place, { hero, enemies, overlooks, movement, gaps, ways }: PlayableFile): FightPlace => ({
+  const opened = [...alreadyOpen], place = preparePlace(models, file, opened), renderer = new Renderer(canvas, models.pack, place, detail);
+  const describe = (place: Place, { hero, enemies, overlooks, movement, gaps, ways, story }: PlayableFile, name = ""): FightPlace => ({
     at: hero.at, turn: hero.turn, enemies: enemies?.at ?? [], obstacles: findObstacles(models.pack, place),
     landAt: (x, y) => landAt(place.grid, x, y), isHidden: createSight(findBuildings(models.pack, place)), overlooks: overlooks ?? [],
     lamps: findLamps(models.pack, place),
-    ...(movement && { movement }), ...(gaps && { gaps }), ...(ways && { ways }),
+    ...(movement && { movement }), ...(gaps && { gaps }), ...(ways && { ways }), ...(story && { story }), name,
   });
   /** `world` is where the renderer has already drawn up the place. */
-  const open = ({ file, across }: Pair, place: Place, world: World): Opened => {
-    const here = describe(place, file), steadySounds = findSteadySounds(models.pack, place, file);
+  const open = ({ name, file, across }: Pair, place: Place, world: World): Opened => {
+    const here = describe(place, file, name), steadySounds = findSteadySounds(models.pack, place, file);
     if (!file.crossing || !across?.crossing) return { here, worlds: [world], steadySounds };
-    const other = preparePlace(models, across), there = { ...describe(other, across), enemies: [] }, otherWorld = renderer.addWorld(other);
+    const other = preparePlace(models, across, opened), there = { ...describe(other, across, file.crossing.to), enemies: [] }, otherWorld = renderer.addWorld(other);
     const turn = (place: FightPlace, other: FightPlace, { turning }: PlayableFile) => ({ ...place, ...(turning && { turning: { ...turning, other, numbers: turningNumbers } }) });
     const first = turn(here, there, file);
     const crossing = new CrossingOver(
@@ -243,7 +255,8 @@ export function openStreet(
     );
     return { here: first, worlds: [world, otherWorld], steadySounds, crossing };
   };
-  let now = open({ file, across }, place, renderer.current);
+  const hereNow = () => now.crossing?.current ?? now.here;
+  let now = open({ name, file, across }, place, renderer.current);
   const standIns = (file.standIns ?? []).map((standIn) => {
     const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.warrior;
     const { speed: walkSpeed, steps } = clips.walk;
@@ -261,7 +274,23 @@ export function openStreet(
       return now.crossing;
     },
     get ways() {
-      return (now.crossing?.current ?? now.here).ways ?? [];
+      return hereNow().ways ?? [];
+    },
+    get name() {
+      return hereNow().name ?? "";
+    },
+    get story() {
+      return hereNow().story ?? {};
+    },
+    openGate(id) {
+      const { obstacles, story: { gates = [] } = {} } = hereNow(), index = gates.findIndex((gate) => gate.id === id), { at } = gates[index]!;
+      opened.push(id);
+      const { placements } = renderer.current.place, number = placements.length - gates.length + index;
+      renderer.swap(renderer.current, number, OPEN_GATE);
+      // The list belongs to this street alone, and the rules look at it anew in every step.
+      const round = obstacles.round as Round[], open = solidsOf(models.pack, { model: OPEN_GATE, at, turn: gates[index]!.turn });
+      const closed = new Set(solidsOf(models.pack, { model: CLOSED_GATE, at, turn: gates[index]!.turn }).map((it) => String(it.at)));
+      round.splice(0, round.length, ...round.filter((it) => !closed.has(String(it.at))), ...open);
     },
     draw(time, width, height) {
       const moment = {
@@ -270,13 +299,13 @@ export function openStreet(
       };
       return renderer.draw(camera, moment, time, width, height);
     },
-    startGame(withEnemies, at) {
-      const { here } = now, start = { ...here, at: at ?? here.at, enemies: withEnemies ? here.enemies : [] };
+    startGame(withEnemies, at, turn) {
+      const { here } = now, start = { ...here, at: at ?? here.at, turn: turn ?? here.turn, enemies: withEnemies ? here.enemies : [] };
       const hero = findLook(models, file.hero.figure), looks = { hero, enemy: file.enemies ? findLook(models, file.enemies.figure) : hero };
       return new Game(start, fightNumbers as unknown as FightNumbers, movementNumbers, looks, camera);
     },
     move(game, pair, at, turn) {
-      const { worlds } = now, place = preparePlace(models, pair.file), world = renderer.addWorld(place);
+      const { worlds } = now, place = preparePlace(models, pair.file, opened), world = renderer.addWorld(place);
       renderer.enter(world);
       for (const old of worlds) renderer.removeWorld(old);
       now = open(pair, place, world);
@@ -318,17 +347,20 @@ function findBuildings(pack: ModelPack, { grid, placements }: Place): Building[]
   });
 }
 
-function findObstacles(pack: ModelPack, { grid, placements, water }: Place): Obstacles {
-  const sizes: Readonly<Record<string, number>> = obstacleSizes;
-  const round = placements.flatMap(({ model, at, turn }) => {
-    const radius = sizes[model], c = Math.cos(turn), s = Math.sin(turn);
-    const solids = (pack.models[model]!.solids ?? []).map((solid) => {
-      const [x, y, size] = solid.map((value) => value / UNITS_PER_METRE) as unknown as Vec3;
-      return { at: [at[0] + x * c - y * s, at[1] + x * s + y * c] as const, radius: size };
-    });
-    return radius === undefined ? solids : [{ at, radius }, ...solids];
+type Round = Obstacles["round"][number];
+
+/** The round things that stop a body at a placed model. */
+function solidsOf(pack: ModelPack, { model, at, turn }: Placement): Round[] {
+  const radius = (obstacleSizes as Readonly<Record<string, number>>)[model], c = Math.cos(turn), s = Math.sin(turn);
+  const solids = (pack.models[model]!.solids ?? []).map((solid) => {
+    const [x, y, size] = solid.map((value) => value / UNITS_PER_METRE) as unknown as Vec3;
+    return { at: [at[0] + x * c - y * s, at[1] + x * s + y * c] as const, radius: size };
   });
-  return { grid: blockWildLand(grid, water, fightNumbers), round };
+  return radius === undefined ? solids : [{ at, radius }, ...solids];
+}
+
+function findObstacles(pack: ModelPack, { grid, placements, water }: Place): Obstacles {
+  return { grid: blockWildLand(grid, water, fightNumbers), round: placements.flatMap((placement) => solidsOf(pack, placement)) };
 }
 
 /** Where lamps burn that the hero can drain. */

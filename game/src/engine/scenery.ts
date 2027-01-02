@@ -116,6 +116,16 @@ export class Scenery {
     return !near && !rough;
   }
 
+  /** Puts another model where the one with this number in the list stands. */
+  swap(number: number, model: string): void {
+    const square = this.squares.find(({ placements }) => placements.some((it) => it.number === number));
+    if (!square) return;
+    const changed = { ...square, placements: square.placements.map((it) => (it.number === number ? { ...it, model } : it)) };
+    this.squares = this.squares.map((it) => (it === square ? changed : it));
+    const loaded = this.loaded.get(square.key);
+    if (loaded) this.load(changed, loaded.isExact);
+  }
+
   /** Gives the memory of the graphics card back. Nothing can be drawn afterwards. */
   dispose(): void {
     for (const { square } of [...this.loaded.values()]) this.unload(square);

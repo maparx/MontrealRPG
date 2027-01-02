@@ -1,0 +1,27 @@
+{
+  "finds": {
+    "work-order": { "title": "Bon de travail, quart de nuit", "text": "Inspecter le passage latéral entre 1 h et 5 h. Les racines sont revenues dans le même mur, pour la troisième fois.\nLes couper. Pas de photos.\nSi quelqu’un en manteau gris est arrivé avant vous, laissez-le faire." },
+    "chalk": { "title": "À la craie sur le roc", "text": "Ce passage-là est pas sur mon plan.\nSur le mien non plus.\nJ’ai demandé en haut. Il est sur aucun plan. Ils m’ont dit d’oublier la question." },
+    "line-map": { "title": "Plan des lignes", "text": "Trois lignes sont imprimées en couleur. La quatrième, la 3, est cousue au fil rouge.\nL’aiguille pend encore au dernier point." },
+    "keys": { "title": "Trousseau de clés", "text": "L’étiquette dit : « Pour qui viendra. Prière de les raccrocher. »\nLe clou est usé, brillant, comme si quelqu’un les décrochait tous les jours." },
+    "niches": { "title": "Les niches", "text": "Elles sont toutes vides, et toutes balayées.\nQuelqu’un a posé une chandelle neuve devant chacune." },
+    "steps": { "title": "Gravé dans le plâtre", "text": "Seize marches en montant.\nDix-sept en descendant.\nJe ne descends plus." },
+    "tag": { "title": "Une étiquette dans la haie", "text": "Les racines ne sont pas emmêlées. Elles sont cousues, à tout petits points.\nUne étiquette pend à la couture, comme à l’intérieur d’un manteau. Elle dit : « Réversible. Regarder des deux côtés. »" },
+    "newspaper": { "title": "Un journal mouillé", "text": "« Juste de vieux arbres », répète la Ville, après que des racines ont encore soulevé la route de la montagne.\nEn page 3 : la croix est éteinte depuis deux nuits. « Les lampes n’ont rien, dit un électricien. C’est autre chose qui boit la lumière. »\nC’est le journal de demain. Une journée entière a passé sans vous." },
+    "road-closed": { "title": "Route barrée", "text": "TRAVAUX D’ARBRES. PAS D’ACCÈS AU SOMMET.\nQuelqu’un a rayé « d’arbres » au stylo, et a écrit au-dessus : « d’aiguille »." },
+    "register": { "title": "Registre des objets perdus", "text": "1 parapluie, noir.\n1 trombone à coulisse.\n214 gants, tous de la main gauche.\n1 quart de nuit, encore chaud. On attend son propriétaire." },
+    "viewer": { "title": "Longue-vue à pièces", "text": "Toutes les fenêtres sont allumées. Les rues sont balayées, et pas un mur n’est fissuré.\nIl n’y a personne à aucune fenêtre." },
+    "thread": { "title": "Le fil rouge", "text": "Il est gros comme un câble, et il monte le long de l’acier jusque dans le noir.\nIl est chaud. Toutes les quelques secondes, il tire un peu, comme si quelqu’un, très loin, vérifiait le point." }
+  },
+  "voices": {
+    "hello": ["Est-ce que ça marche ? … Bonsoir, et bienvenue sur la ligne 3.", "Ça fait un bon bout de temps qu’on n’a pas eu de passager.", "Le prochain train est en retard. On s’en excuse. Ça fait un moment qu’il est en retard."],
+    "passage": ["Le tunnel s’est effondré devant vous.", "Prenez le passage des ouvriers, à côté de la lampe. Il est étroit, mais il est honnête."],
+    "holes": ["Attention aux trous dans le plancher. Je me dis toujours que je vais les réparer.", "La grille au bout est barrée. Les clés sont accrochées de ce côté-ci, près de la lampe."],
+    "quiet": ["On n’enterre personne, ici.", "On garde la place prête, c’est tout."],
+    "stairs": ["Cet escalier monte au cimetière. Vous allez voir une lumière sur une colline.", "C’est la même des deux côtés. Fiez-vous à celle-là."],
+    "refuge": ["Vous avez trouvé les objets perdus ! Assoyez-vous, réchauffez-vous les mains.", "Ce que vous avez perdu est probablement ici. Et si vous n’avez encore rien perdu, prenez votre temps."],
+    "view": ["Voilà. C’est beau, non ?", "Toutes les lumières marchent. Je les vérifie moi-même."],
+    "summit": ["Vous, là ? À votre place, je reculerais."]
+  },
+  "gates": { "stairs-gate": "Grille de fer" }
+}

@@ -1,7 +1,7 @@
 # Game brief: L'Envers
 
 - **Status:** Approved
-- **Updated:** 2027-01-01
+- **Updated:** 2027-01-02
 
 Matth approved the full brief and roadmap on 2026-12-30. This public version leaves out the plot.
 
@@ -63,4 +63,4 @@ Combat with weapons, enemies, loot, other powers, character creation, other dist
 
 ## Open questions
 
-- Whether the plot may be public.
+- Whether the rest of the plot may be public. The [texts of the first chapter](../decisions/0014-public-texts-of-the-first-chapter.md) are.

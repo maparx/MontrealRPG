@@ -1,0 +1,27 @@
+{
+  "finds": {
+    "work-order": { "title": "Work order, night shift", "text": "Inspect the side passage between 1 and 5 a.m. The roots are back in the same wall, for the third time.\nCut them. Take no pictures.\nIf someone in a grey coat is there before you, leave them to it." },
+    "chalk": { "title": "Chalk on the rock", "text": "This passage isn’t on my plan.\nNot on mine either.\nI asked upstairs. It isn’t on any plan. They told me to forget the question." },
+    "line-map": { "title": "Map of the lines", "text": "Three lines are printed in colour. The fourth, number 3, is sewn on with red thread.\nThe needle still hangs from the last stitch." },
+    "keys": { "title": "Ring of keys", "text": "The tag says: “For whoever comes. Please hang them back.”\nThe nail is worn bright, as if somebody took them down every day." },
+    "niches": { "title": "The niches", "text": "All of them are empty, and all of them are swept.\nSomebody has put a fresh candle in front of each one." },
+    "steps": { "title": "Scratched into the plaster", "text": "Sixteen steps on the way up.\nSeventeen on the way down.\nI don’t go down any more." },
+    "tag": { "title": "A cloth tag in the hedge", "text": "The roots aren’t tangled. They are sewn, with very small stitches.\nA tag hangs from the seam, the kind you find inside a coat. It says: “Reversible. Look at both sides.”" },
+    "newspaper": { "title": "A wet newspaper", "text": "“Only old trees,” says the city, after roots lifted the road on the mountain once more.\nOn page 3: the cross has been dark for two nights. “There is nothing wrong with the lamps,” says an electrician. “Something else is drinking the light.”\nIt is tomorrow’s paper. You have been gone for a whole day." },
+    "road-closed": { "title": "Road closed", "text": "TREE WORK. NO ACCESS TO THE SUMMIT.\nSomebody has crossed out “tree” with a pen, and written above it: “needle”." },
+    "register": { "title": "Register of lost things", "text": "1 umbrella, black.\n1 trombone.\n214 gloves, all left.\n1 night shift, still warm. Owner expected." },
+    "viewer": { "title": "Coin telescope", "text": "Every window is lit. The streets are swept, and not one wall is cracked.\nNobody is standing at any of the windows." },
+    "thread": { "title": "The red thread", "text": "It is as thick as a cable, and it runs up the steel into the dark.\nIt is warm. Every few seconds it pulls a little, as if somebody far away was testing the stitch." }
+  },
+  "voices": {
+    "hello": ["Is this on? … Good evening, and welcome to line 3.", "You are our first passenger in quite a while.", "The next train is late. We apologize. It has been late for some time."],
+    "passage": ["The tunnel has come down ahead of you.", "Take the workers’ passage, by the lamp. It’s narrow, but it’s honest."],
+    "holes": ["Mind the holes in the floor. I keep meaning to fix them.", "The gate at the far end is locked. The keys hang on this side, next to the lamp."],
+    "quiet": ["We don’t bury anyone down here.", "We just keep the place ready."],
+    "stairs": ["Those stairs go up to the cemetery. You’ll see a light on a hill.", "It’s the same on both sides. Trust that one."],
+    "refuge": ["You found the lost and found! Sit down, warm your hands.", "Whatever you’ve lost is probably here. And if you haven’t lost anything yet, take your time."],
+    "view": ["There. Isn’t it beautiful?", "Every light works. I check them myself."],
+    "summit": ["Dear passenger? I would step back from there."]
+  },
+  "gates": { "stairs-gate": "Iron gate" }
+}

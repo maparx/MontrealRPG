@@ -14,6 +14,7 @@ export class PowerButton {
     button.title = label("turnGround");
     button.setAttribute("aria-label", button.title);
     button.addEventListener("click", press);
+    button.addEventListener("mousedown", (event) => event.preventDefault()); // Else the button keeps the focus, and the space bar presses it.
   }
 
   show(power: Power | undefined): void {

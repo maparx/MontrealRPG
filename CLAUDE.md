@@ -59,7 +59,7 @@ Do not create other top-level folders or document locations without a recorded d
 ## This repository is public
 
 - Never commit secrets, personal details or private conversations. That includes work logs.
-- Keep the plot out of the repository until Matth says that it may be public. Ask them for it when a task needs it.
+- Only the texts of the first chapter may be public (decision 0014). Keep the rest of the plot out of the repository. Ask Matth for it when a task needs it.
 - Never commit assets that may not be redistributed publicly. Most purchased packs fall in this group.
 - The prototype that the engine comes from stays out of the repository. Its story and names are not used.
 - Diablo is a reference for camera, combat pace and loot. Never copy its names, art, text, music or story.

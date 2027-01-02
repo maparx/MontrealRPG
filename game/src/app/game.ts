@@ -13,6 +13,7 @@ import { type Obstacles, type Spot, isInside } from "../rules/obstacles.ts";
 import {
   NOT_TURNED, type Ground, type Turning, type TurningNumbers, findLamp, radiusOf, stepTurning, turnGround,
 } from "../rules/turning.ts";
+import type { StoryPlace } from "../rules/story.ts";
 import type { Way } from "../rules/ways.ts";
 import { type Look, animate } from "./animate.ts";
 import type { Held } from "./controls.ts";
@@ -66,6 +67,9 @@ export interface FightPlace {
   readonly gaps?: readonly Gap[];
   /** What leads to places with another map. */
   readonly ways?: readonly Way[];
+  /** The name of the place, and what there is to read, open and hear. */
+  readonly name?: string;
+  readonly story?: StoryPlace;
   /** Where lamps burn. */
   readonly lamps?: readonly Spot[];
   /** The hero can turn the ground here. Inside the circle, the other place counts. */
@@ -117,7 +121,7 @@ export class Game {
   /** The direction in which the player wants to turn the ground. */
   private turnWish: number | undefined;
   /** Whether the hero has the power to turn the ground. */
-  private canTurn: boolean;
+  canTurn: boolean;
   private readonly used = new Set<"turn" | "drain">();
   private wasStriking = false;
   private burst: { readonly toward?: Spot } | undefined;
@@ -183,6 +187,12 @@ export class Game {
     this.turning = NOT_TURNED;
     this.traces = [];
     this.prints.length = 0;
+  }
+
+  /** Where the hero can go on later. There is no such spot in the air or while the ground is turned, because it may be solid without that. */
+  get restingPlace(): { readonly at: Spot; readonly turn: number } | undefined {
+    const { at, turn, burst, missed } = this.explorer;
+    return burst || missed !== undefined || this.turning.circle ? undefined : { at, turn };
   }
 
   private get view(): Camera {

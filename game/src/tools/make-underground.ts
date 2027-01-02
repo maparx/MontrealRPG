@@ -2,6 +2,7 @@ import type { PlayableFile } from "../app/street.ts";
 import { seededRandom } from "../core/random.ts";
 import { SPAN } from "../models/route-blocks.ts";
 import type { Spot } from "../rules/obstacles.ts";
+import type { StoryPlace } from "../rules/story.ts";
 import { type Floor, carve } from "./carve.ts";
 import { type World, onPath } from "./make-first-look.ts";
 
@@ -18,6 +19,17 @@ export const UNDERGROUND_ROUTE: Readonly<Record<World, readonly Spot[]>> = {
   envers: [
     [107.5, 137.6], [107.5, 106], [62, 105], [55, 105], [55, 97], [52.5, 95], [52.5, 80], [37.5, 80], [37.5, 60], [41, 49], [52.5, 49], [55, 60.5], [65, 60.5],
     [68.75, 52], [68.75, 35], [95, 35], [95, 20], [105, 20], [105, 9],
+  ],
+};
+
+// What there is to read, open and hear. The texts are in `content/text/chapter.*.json`.
+const MONTREAL_STORY: StoryPlace = { finds: [{ id: "work-order", at: [168.4, 168.6] }, { id: "chalk", at: [129.5, 151] }] };
+const ENVERS_STORY: StoryPlace = {
+  finds: [{ id: "line-map", at: [97.5, 104.4] }, { id: "keys", at: [34.7, 48.7] }, { id: "niches", at: [78, 34.8] }, { id: "steps", at: [102.2, 16.2] }],
+  gates: [{ id: "stairs-gate", at: [105, 15.1], turn: 0, needs: "keys" }],
+  voices: [
+    { id: "hello", at: [107.5, 105.5], reach: 4 }, { id: "passage", at: [55, 98], reach: 4 }, { id: "holes", at: [37.5, 60], reach: 4 },
+    { id: "quiet", at: [68.75, 40], reach: 3 }, { id: "stairs", at: [105, 11.5], reach: 2 },
   ],
 };
 
@@ -99,6 +111,17 @@ export function makeUnderground(world: World): PlayableFile {
     add("stone-stairs", 105, 15, Math.PI);
     add("street-lamp", 106.9, 11);
   }
+  // Things to read hang on walls or stand at the edge of the floor.
+  if (!isEnvers) {
+    add("wall-note", 167.75, 168.6, -Math.PI / 2);
+    add("written-slab", 128.8, 151, -Math.PI / 2);
+  } else {
+    add("line-map", 97.5, 103.5);
+    add("key-ring", 34.7, 47.85);
+    add("written-slab", 102.2, 15.3);
+    add("low-candles", 78, 34.3);
+    for (const [x, y] of [[110.5, 103.4], [57.2, 99.5], [39.6, 61.9], [66.9, 45.5], [101.2, 20]] as const) add("loudspeaker", x, y);
+  }
   // Roots come through the wall. On the other side they have torn it open.
   for (const x of [105, 110]) add("root-hedge-1", x, BREAK[1] + 0.3, 0);
   if (!isEnvers) add("root-hedge-2", BREAK[0], BREAK[1] + 0.1, 0);
@@ -111,6 +134,7 @@ export function makeUnderground(world: World): PlayableFile {
       rows: ground.rows, heights: ground.heights,
     },
     models, scatter: { seed: 3, wildSurfaces: [], rules: [] }, season: "autumn", look: isEnvers ? "underground-envers" : "underground",
+    story: isEnvers ? ENVERS_STORY : MONTREAL_STORY,
     hero: { figure: "civilian", at: isEnvers ? spot.at : [170, 172.5], turn: -Math.PI / 2 }, movement: "dodge",
     // The wall closes behind the hero, so the spot takes nobody back.
     crossing: isEnvers ? { ...spot, reach: 0, to: "underground" } : { ...spot, reach: 1, to: "underground-envers" },
