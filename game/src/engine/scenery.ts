@@ -116,6 +116,12 @@ export class Scenery {
     return !near && !rough;
   }
 
+  /** Gives the memory of the graphics card back. Nothing can be drawn afterwards. */
+  dispose(): void {
+    for (const { square } of [...this.loaded.values()]) this.unload(square);
+    for (const field of [this.parts, this.glass, this.pieces]) field.dispose();
+  }
+
   private unload({ key }: Square): void {
     this.parts.remove(key);
     this.glass.remove(key);

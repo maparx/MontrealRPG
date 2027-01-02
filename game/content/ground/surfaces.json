@@ -112,6 +112,33 @@
     "hardEdge": false,
     "pavement": false
   },
+  "dark-rock": {
+    "pattern": "rock",
+    "tint": [0.35, 0.35, 0.38],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": true,
+    "pavement": false
+  },
+  "ballast": {
+    "pattern": "gravel",
+    "tint": [0.7, 0.68, 0.66],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": true,
+    "pavement": false
+  },
+  "platform": {
+    "pattern": "flagstone",
+    "tint": [0.95, 0.92, 0.88],
+    "holdsSnow": 0,
+    "extraSnow": 0,
+    "wetness": 0,
+    "hardEdge": true,
+    "pavement": false
+  },
   "gravel": {
     "pattern": "gravel",
     "tint": [1, 1, 1],

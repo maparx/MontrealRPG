@@ -27,7 +27,7 @@ export class Ground {
   private readonly tiled: TiledLand;
   private readonly size: number;
   private readonly tiles: TileStore<Target>;
-  private readonly mesh: { readonly layout: WebGLVertexArrayObject; readonly count: number };
+  private readonly mesh: ReturnType<typeof createGrid>;
   private readonly surface = new Float32Array(MAX_SURFACES * 4);
   private readonly tint = new Float32Array(MAX_SURFACES * 4);
   private readonly leaves = new Float32Array(MAX_SURFACES * 4);
@@ -113,6 +113,15 @@ export class Ground {
     return this.tiles.painted;
   }
 
+  /** Gives the memory of the graphics card back. Nothing can be drawn afterwards. */
+  dispose(): void {
+    for (const target of this.tiles.empty()) target.dispose();
+    for (const { handle } of [this.map, this.land]) this.gl.deleteTexture(handle);
+    this.gl.deleteVertexArray(this.mesh.layout);
+    for (const buffer of this.mesh.buffers) this.gl.deleteBuffer(buffer);
+    this.heights.dispose();
+  }
+
   private paint([x, y, level]: TilePlace, oldTarget: Target | undefined): Target {
     const { gl, size } = this;
     const target = oldTarget ?? new Target(gl, [
@@ -160,10 +169,11 @@ function createGrid(gl: WebGL2RenderingContext, steps: number) {
   }
   const layout = gl.createVertexArray();
   gl.bindVertexArray(layout);
-  createBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(points));
-  createBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices));
+  const buffers = [
+    createBuffer(gl, gl.ARRAY_BUFFER, new Float32Array(points)), createBuffer(gl, gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices)),
+  ];
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
   gl.bindVertexArray(null);
-  return { layout, count: indices.length };
+  return { layout, buffers, count: indices.length };
 }

@@ -36,6 +36,11 @@ export class CrossingOver {
     return this.state.passed !== undefined;
   }
 
+  /** The place where the hero is. */
+  get current(): FightPlace {
+    return this.here.place;
+  }
+
   get otherWorld(): World {
     return this.there.world;
   }

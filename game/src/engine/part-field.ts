@@ -114,6 +114,12 @@ export class PartField {
     this.groups.delete(name);
   }
 
+  /** Gives the memory of the graphics card back. */
+  dispose(): void {
+    for (const name of [...this.groups.keys()]) this.remove(name);
+    for (const { points, indices } of [...this.meshes, ...this.roughMeshes]) for (const buffer of [points, indices]) this.gl.deleteBuffer(buffer);
+  }
+
   private createGroup(lists: readonly Float32Array[], distant: readonly Float32Array[]): Group {
     const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
     for (const numbers of lists) {

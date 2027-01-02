@@ -7,10 +7,11 @@ import { HIGH_DETAIL, LOW_DETAIL } from "../engine/look.ts";
 import { SoundPlayer } from "../engine/sound-player.ts";
 import { Controls } from "./controls.ts";
 import { HealthBars } from "./health-bars.ts";
+import { Journey } from "./journey.ts";
 import { PowerButton } from "./power-button.ts";
 import { addSoundSwitch } from "./sound-switch.ts";
 import {
-  CAMERA, LOW_CAMERA, type Models, PLACES, type PlayableFile, changeSeason, figuresIn, isSeason, loadDraft, loadModels, openStreet, pictureSize,
+  CAMERA, LOW_CAMERA, type Models, PLACES, type Pair, type PlayableFile, changeSeason, figuresIn, isSeason, loadDraft, loadModels, openStreet, pictureSize,
 } from "./street.ts";
 import { chooseLanguage, text } from "./text.ts";
 
@@ -30,8 +31,8 @@ function showMessage(key: "graphicsUnavailable" | "loadingFailed"): void {
   message.hidden = false;
 }
 
-/** `across` is the place on the other side of the crossing. */
-function start(models: Models, file: PlayableFile, across?: PlayableFile): void {
+/** `open` loads another place by its name. */
+function start(models: Models, { file, across }: Pair, open: (name: string) => Promise<Pair>): void {
   const detail = isPhone ? LOW_DETAIL : HIGH_DETAIL;
   // `?time=5` shows one still frame, so that tests and comparisons always get the same picture.
   const options = new URLSearchParams(location.search), stillTime = options.get("time");
@@ -39,8 +40,8 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
   const street = openStreet(canvas, models, detail, file, options.has("low") ? LOW_CAMERA : CAMERA, across);
   // `&at=30,40` starts the hero on another spot, in metres on the map.
   const at = options.get("at")?.split(",").map(Number) as [number, number] | undefined;
-  if (stillTime !== null && file.overlooks) {
-    // Places with a path show the hero on their spot.
+  if (stillTime !== null && file.movement) {
+    // Places to explore show the hero on their spot.
     const game = street.startGame(false, at), size = pictureSize(canvas, detail);
     const show = (change?: Change) =>
       street.renderer.draw(game.camera, { ...game.moment(Number(stillTime)), ...(change && { change }) }, Number(stillTime), ...size).drawCalls;
@@ -67,7 +68,7 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
     return;
   }
   // `?peaceful` leaves the enemies out, to look around or to test walking alone.
-  const game = street.startGame(!options.has("peaceful"), at), controls = new Controls(canvas);
+  const game = street.startGame(!options.has("peaceful"), at), controls = new Controls(canvas), journey = new Journey(street, open);
   const ear = (): Ear => ({ at: game.hero.at, right: CAMERA.yaw + Math.PI / 2 });
   const player = new SoundPlayer(sounds as unknown as Record<string, SoundRecipe>, street.steadySounds, ear());
   addSoundSwitch(soundButton, player, (key) => text(language, key));
@@ -80,13 +81,16 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
   let before: number | undefined;
   const frame = (milliseconds: number) => {
     const time = milliseconds / 1000, [width, height] = pictureSize(canvas, detail);
-    const passed = time - (before ?? time), held = controls.read(), { crossing } = street;
-    if (crossing?.advance(game, passed, width / height)) player.play("crossing", game.hero.at);
-    const heard = crossing?.isStill ? [] : game.advance(passed, held, width / height), change = crossing?.change;
+    const passed = time - (before ?? time), held = controls.read();
+    if (journey.advance(game, passed, width / height)) player.change(street.steadySounds);
+    const { crossing } = street;
+    if (!journey.isStill && crossing?.advance(game, passed, width / height)) player.play("crossing", game.hero.at);
+    const heard = crossing?.isStill || journey.isStill ? [] : game.advance(passed, held, width / height), change = crossing?.change;
     before = time;
     if (game.zoom !== zoom) localStorage.setItem(ZOOM_KEY, String((zoom = game.zoom)));
     const turned = crossing?.turnedBy(game);
-    const { drawCalls } = street.renderer.draw(game.camera, { ...game.moment(time), ...(change && { change }), ...(turned && { turned }) }, time, width, height);
+    const moment = game.moment(time), dark = Math.max(moment.dark ?? 0, journey.dark);
+    const { drawCalls } = street.renderer.draw(game.camera, { ...moment, dark, ...(change && { change }), ...(turned && { turned }) }, time, width, height);
     canvas.dataset.drawCalls = String(drawCalls);
     button.show(game.power);
     player.listenAt(ear());
@@ -98,6 +102,7 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
       canvas.dataset.crossings = String(crossing.count);
       canvas.dataset.otherWorldReady = String(crossing.isReady);
     }
+    canvas.dataset.maps = String(journey.count);
     canvas.dataset.hero = game.hero.at.map((value) => value.toFixed(2)).join();
     canvas.dataset.power = game.power?.share.toFixed(2) ?? "";
     canvas.dataset.circle = game.circle?.radius.toFixed(1) ?? "";
@@ -110,11 +115,13 @@ function start(models: Models, file: PlayableFile, across?: PlayableFile): void 
 try {
   // `?place=` opens another place than the street corner, and `&draft` shows it as the editor left it.
   const options = new URLSearchParams(location.search), season = options.get("season"), name = options.get("place") ?? "street-corner";
-  const load = () => (options.has("draft") ? loadDraft(name) : undefined) ?? (PLACES[name] ?? PLACES["street-corner"]!)();
+  const draft = options.has("draft") ? loadDraft(name) : undefined;
   // `?season=summer` shows any place in summer.
-  const file = await load();
-  const across = file.crossing && await PLACES[file.crossing.to]!(), inSeason = (it: PlayableFile) => (isSeason(season) ? changeSeason(it, season) : it);
-  start(await loadModels(isSeason(season) ? season : file.season, figuresIn(file)), inSeason(file), across && inSeason(across));
+  const inSeason = (it: PlayableFile) => (isSeason(season) ? changeSeason(it, season) : it);
+  const complete = async (file: PlayableFile): Promise<Pair> => ({ file: inSeason(file), across: file.crossing && inSeason(await PLACES[file.crossing.to]!()) });
+  const open = async (to: string) => complete(await PLACES[to]!());
+  const pair = draft ? await complete(draft) : await open(name in PLACES ? name : "street-corner");
+  start(await loadModels(isSeason(season) ? season : pair.file.season, figuresIn(pair.file)), pair, open);
 } catch (error) {
   showMessage(error instanceof GraphicsUnavailableError ? "graphicsUnavailable" : "loadingFailed");
   if (!(error instanceof GraphicsUnavailableError)) throw error;

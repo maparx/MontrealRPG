@@ -30,12 +30,14 @@ export interface MovementNumbers {
   readonly zoom: { readonly nearest: number; readonly farthest: number };
 }
 
-/** A strip that nobody can walk into. It goes on to both sides. */
+/** A strip that nobody can walk into. */
 export interface Gap {
   /** The landings on both sides. The hero can dash from each to the other. */
   readonly sides: readonly [Spot, Spot];
   /** Metres between the edges. */
   readonly wide: number;
+  /** Metres to each side of the landings that it reaches. Without it, it never ends. */
+  readonly long?: number;
   /** A circle in which there is ground. */
   readonly turned?: Circle;
 }
@@ -84,10 +86,11 @@ const headingTo = (from: Spot, to: Spot) => Math.atan2(to[1] - from[1], to[0] - 
 const difference = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 /** Whether a point lies over a gap. */
-export function isOverGap({ sides: [a, b], wide, turned }: Gap, [x, y]: Spot): boolean {
+export function isOverGap({ sides: [a, b], wide, long = Infinity, turned }: Gap, [x, y]: Spot): boolean {
   if (turned && isInside(turned, [x, y])) return false;
   const heading = headingTo(a, b), middle: Spot = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  return Math.abs((x - middle[0]) * Math.cos(heading) + (y - middle[1]) * Math.sin(heading)) < wide / 2;
+  const [dx, dy] = [x - middle[0], y - middle[1]], c = Math.cos(heading), s = Math.sin(heading);
+  return Math.abs(dx * c + dy * s) < wide / 2 && Math.abs(dy * c - dx * s) < long;
 }
 
 /** The landing that a dash in this direction leads to, the best aimed first. */

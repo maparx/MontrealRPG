@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { Worker, isMainThread, workerData } from "node:worker_threads";
 import { gzipSync } from "node:zlib";
 import figures from "../../content/models/figures.json" with { type: "json" };
 import triplexes from "../../content/models/triplexes.json" with { type: "json" };
@@ -25,6 +26,7 @@ import type { PlaceFile } from "../core/place.ts";
 import { type FigureRecipe, importFigure } from "./import-figure.ts";
 import { makeFirstLook } from "./make-first-look.ts";
 import { makePlateauBlock } from "./make-plateau-block.ts";
+import { makeUnderground } from "./make-underground.ts";
 import { makeTestArea } from "./make-test-area.ts";
 
 // Builds every generated model into one file, and every imported figure into its own, so the player's browser never has to. It does nothing when
@@ -33,19 +35,22 @@ import { makeTestArea } from "./make-test-area.ts";
 const game = new URL("../../", import.meta.url);
 const folder = new URL("public/models/", game);
 const stamp = new URL("models.source", folder);
-const outputs = ["street.bin", "street-summer.bin", "street-autumn.bin", "test-area.json", "plateau-block.json", "first-look.json", "first-look-envers.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
+/** One file for each season. */
+const PACKS: Readonly<Record<string, Season>> = { "street.bin": "winter", "street-summer.bin": "summer", "street-autumn.bin": "autumn" };
+const outputs = [...Object.keys(PACKS), "test-area.json", "plateau-block.json", "first-look.json", "first-look-envers.json", "underground.json", "underground-envers.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
 
-let oratory: MeshData, oratoryWood: MeshData;
 const version = hashSources();
-if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.every((url) => existsSync(url))) {
+if (!isMainThread) {
+  const file = workerData as string;
+  save(file, bakePack(PACKS[file]!));
+} else if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.every((url) => existsSync(url))) {
   console.log("Models are up to date.");
 } else {
   mkdirSync(folder, { recursive: true });
-  oratory = buildOratoryMesh();
-  oratoryWood = buildOratoryWood();
-  save("street.bin", bakePack("winter"));
-  save("street-summer.bin", bakePack("summer"));
-  save("street-autumn.bin", bakePack("autumn"));
+  // Each season takes long, so they run side by side.
+  await Promise.all(Object.keys(PACKS).map((file) => new Promise<void>((resolve, reject) => {
+    new Worker(new URL(import.meta.url), { workerData: file }).on("error", reject).on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`${file} failed`))));
+  })));
   for (const [name, recipe] of Object.entries(figures)) {
     save(`${name}.bin`, encodeFigure(importFigure(readFileSync(new URL(`assets/${recipe.file}`, game)), recipe as FigureRecipe)));
   }
@@ -53,6 +58,7 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
   for (const [name, place] of Object.entries({
     "test-area": makeTestArea(scatter), "plateau-block": makePlateauBlock(scatter),
     "first-look": makeFirstLook(scatter, "montreal"), "first-look-envers": makeFirstLook(scatter, "envers"),
+    "underground": makeUnderground("montreal"), "underground-envers": makeUnderground("envers"),
   })) {
     save(`${name}.json`, new TextEncoder().encode(JSON.stringify(place)));
   }
@@ -61,6 +67,7 @@ if (existsSync(stamp) && readFileSync(stamp, "utf8") === version && outputs.ever
 
 /** Every model of the street in one file, as it looks in a season. */
 function bakePack(season: Season): Uint8Array {
+  const oratory = buildOratoryMesh(), oratoryWood = buildOratoryWood();
   const meshes: Record<string, { fine: MeshData; rough: MeshData }> = {}, isThawed = season !== "winter";
   for (const [name, recipe] of Object.entries({ ...BUILDING_PIECES, ...PLEX_PIECES, ...STREET_PIECES, ...CEMETERY_PIECES, ...GRAVE_PIECES, ...ROOT_PIECES, ...GAP_PIECES })) {
     if (isThawed && isSnowbank(name)) continue;

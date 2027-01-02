@@ -1,7 +1,7 @@
 # Plan: L'Envers, first chapter
 
 - **Status:** Active
-- **Updated:** 2027-01-01
+- **Updated:** 2027-01-02
 
 ## Goal
 
@@ -62,6 +62,9 @@ Step 3, the hero:
 
 - [x] Step 1: [turning the ground](../design/systems/turning.md) and draining lamps, in the cemetery of the first look
 - [ ] Step 2: the whole route in plain shapes, from the start to the end
+  - [x] [Ways](../design/systems/ways.md) from one map to the next, and the part under the city
+  - [ ] From the cemetery to the foot of the mountain
+  - [ ] The mountain
 - [ ] Step 3: reading and opening things, and saving
 - [ ] Step 4: the boss in plain shapes
 

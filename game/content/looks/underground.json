@@ -1,0 +1,26 @@
+{
+  "sun": {
+    "direction": [-0.62, -0.62, 0.48],
+    "colour": [0.22, 0.2, 0.185]
+  },
+  "skyColour": [0.155, 0.15, 0.145],
+  "groundColour": [0.04, 0.045, 0.055],
+  "fog": {
+    "colour": [0.022, 0.022, 0.024],
+    "start": 0.906,
+    "density": 0.011,
+    "mist": 0.08
+  },
+  "exposure": 1.5,
+  "saturation": 0.9,
+  "shadowTint": [0.95, 1, 1.05],
+  "highlightTint": [1.04, 1, 0.94],
+  "snowCover": 0,
+  "snowfall": {
+    "flakes": 0,
+    "velocity": [-0.4, 0.3, -0.3],
+    "kind": "ash"
+  },
+  "wind": 0.2,
+  "sound": "wind"
+}

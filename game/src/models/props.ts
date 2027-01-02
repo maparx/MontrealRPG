@@ -6,6 +6,7 @@ import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import { type Random, pick, seededRandom } from "../core/random.ts";
 import type { Season } from "./season.ts";
 import { buildCemetery } from "./cemetery.ts";
+import { ROUTE_BLOCKS } from "./route-blocks.ts";
 import { ball, blade, box, rock, rod } from "./parts.ts";
 
 const STRAW = ["#85784f", "#94845a", "#6a5f3c", "#726a49", "#5d6040"].map((hex) => material("flat", hex));
@@ -43,7 +44,7 @@ export function buildProps(season: Season = "winter"): Record<string, Model> {
   for (const mesh of ["barrel", "crate", "bollard", "bench", "tree"]) models[mesh] = single(mesh);
   models["bare-tree"] = single("tree");
   models["dead-lamp"] = single("lamp-post");
-  Object.assign(models, buildCemetery());
+  Object.assign(models, buildCemetery(), ROUTE_BLOCKS);
   if (season === "summer") models["tree"] = inLeaf(models["tree"]!, LEAVES, 84);
   if (season === "autumn") models["tree"] = inLeaf(models["tree"]!, FADED, 30, true);
   const blades = season === "summer" ? GRASS : STRAW;

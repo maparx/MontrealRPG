@@ -77,6 +77,13 @@ export class GroundHeights {
     this.tiles.delete(key);
   }
 
+  /** Gives the memory of the graphics card back. */
+  dispose(): void {
+    for (const key of [...this.tiles.keys()]) this.forget(key);
+    this.gl.deleteFramebuffer(this.reader);
+    this.target.dispose();
+  }
+
   private tile(column: number, row: number): TileHeights {
     const key = `${column},${row}`;
     let tile = this.tiles.get(key);
