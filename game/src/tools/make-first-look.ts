@@ -3,6 +3,7 @@ import type { PlaceFile } from "../core/place.ts";
 import { clamp } from "../core/numbers.ts";
 import { seededRandom } from "../core/random.ts";
 import { CELL } from "../core/units.ts";
+import { MOUNTAIN_FOOT } from "./mountain-foot.ts";
 
 // The path of the first look, in simple shapes: a bend with graves, a mausoleum and an angel, a wood, and a rise from which
 // the Oratoire shows. Both worlds have the same path, stones and trees. See `docs/plans/lenvers.md`.
@@ -21,6 +22,8 @@ const GAP = { along: 67.17, wide: 5, deep: 5, cut: 0.65 }; // metres: where the 
 const LAMPS = [6, 22, 40, 58], STILL_BURNS = 40; // metres along the path. In L'Envers all but one are dead
 const HEDGE = { along: 50, every: 1.65 }; // metres: roots that close L'Envers from one edge of the map to the other
 const NOOK = { along: 57, aside: 10.5, size: 2.7 }; // metres: a ring of roots beside the path, with a burning lamp in it
+
+const SIDE_PATH = { along: 90, far: 12, half: 1.5 }; // metres: from the overlook to the foot of the mountain
 
 const smooth = (from: number, to: number, value: number) => {
   const share = clamp((value - from) / (to - from), 0, 1);
@@ -50,6 +53,9 @@ export function heightAt(x: number, y: number, world: World = "montreal"): numbe
 
 /** The landings on both sides of the gap. */
 export const GAP_SIDES = [-1, 1].map((side) => toMap(GAP.along + side * (GAP.wide / 2 + 0.45), bend(GAP.along))) as [[number, number], [number, number]];
+
+/** A point on the path that leads away from the overlook, this many metres from the middle of the path. */
+export const onSidePath = (far: number) => toMap(SIDE_PATH.along, bend(SIDE_PATH.along) + far);
 
 export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed = 1854): PlayableFile {
   const random = seededRandom(seed), isEnvers = world === "envers", soil = isEnvers ? "dead-soil" : "fallen-leaves";
@@ -115,7 +121,13 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     const [along, right] = fromMap(...at), aside = right - bend(along);
     return /tree|sprawl/.test(model) && aside > 0 && aside < NOOK.aside + 4 && Math.abs(along - NOOK.along) < NOOK.size + 1.3;
   };
-  const standing = models.filter((it) => !isAtNook(it) && !(isEnvers && (isOverGap(it) || isInHedge(it))));
+  const isOnSidePath = ({ model, at }: { model: string; at: [number, number] }) => {
+    const [along, right] = fromMap(...at);
+    // The camera stands low behind the hero here, so trees on its side go as well.
+    const isBehind = right > 4.5 && along > SIDE_PATH.along - 15 && along < SIDE_PATH.along;
+    return /tree|sprawl/.test(model) && right > -2 && right < SIDE_PATH.far + 5 && (isBehind || Math.abs(along - SIDE_PATH.along) < SIDE_PATH.half + 1.5);
+  };
+  const standing = models.filter((it) => !isAtNook(it) && !isOnSidePath(it) && !(isEnvers && (isOverGap(it) || isInHedge(it))));
   const chance = seededRandom(seed + 1); // keeps the rocks along the gap as they were
   const grow = (at: readonly [number, number], turn: number) => {
     if (Math.min(...at) < 0 || Math.max(...at) > SIZE * CELL) return; // up to the edge, so that nobody slips past
@@ -135,12 +147,15 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
     standing.push({ model: `gap-rock-${(side < 0 ? 4 : 1) + Math.floor(random() * 3)}`, at: [Math.round(x * 100) / 100, Math.round(y * 100) / 100], turn: Math.round((turn + (random() - 0.5) * 0.3) * 1000) / 1000 });
   }
   if (isEnvers) for (const at of GAP_SIDES) standing.push({ model: "landing", at: [...at], turn: 0 });
+  // Last, so that the lamps before it keep their flicker.
+  standing.push({ model: isEnvers ? "street-lamp" : "dead-lamp", at: onSidePath(SIDE_PATH.far - 1).map((value) => Math.round((value - 1.6) * 100) / 100) as [number, number], turn: 0 });
 
   const rows = Array.from({ length: SIZE }, (_, fromTop) => Array.from({ length: SIZE }, (_, x) => {
     const [along, right] = fromMap((x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL);
     const [mapX, mapY] = [(x + 0.5) * CELL, (SIZE - fromTop - 0.5) * CELL];
     if (Math.abs(mapX - corner[0] - 3.75) < 1.4 && mapY > corner[1] && mapY < corner[1] + 9.4) return "f"; // a paved way to the vault
     if (along > HILL[0]! - 6) return "h";
+    if (Math.abs(along - SIDE_PATH.along) < SIDE_PATH.half && right > 0 && right < SIDE_PATH.far + 2) return "f";
     return along > -25 && along < PATH_LENGTH + 2 && awayFromPath(along, right) < HALF_PATH ? "f" : "s";
   }).join(""));
   const heights = Array.from({ length: SIZE + 1 }, (_, fromTop) =>
@@ -155,6 +170,7 @@ export function makeFirstLook(scatter: PlaceFile["scatter"], world: World, seed 
       at: [corner[0] + DOOR_X, corner[1] + CROSSING_Y], reach: 0.9, door: [corner[0] + DOOR_X, corner[1] + DOOR_Y],
       to: isEnvers ? "first-look" : "first-look-envers",
     },
+    ways: [{ at: onSidePath(SIDE_PATH.far), reach: 1.5, to: isEnvers ? "mountain-envers" : "mountain", ...MOUNTAIN_FOOT }],
     overlooks: [{ at: onPath(PATH_LENGTH), reach: 24, pitch: 0.1, distance: 13 }],
   };
 }

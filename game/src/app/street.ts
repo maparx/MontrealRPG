@@ -133,7 +133,7 @@ export const loadPlateauBlock = async () => await (await load("plateau-block.jso
 /** A path in a cemetery in simple shapes, as it is in Montreal or in L'Envers. Made by `src/tools/make-first-look.ts`. */
 export const loadFirstLook = async (world: "" | "-envers" = "") => await (await load(`first-look${world}.json`)).json() as PlayableFile;
 
-/** The way under the city in plain shapes. Made by `src/tools/make-underground.ts`. */
+/** The route of the chapter in plain shapes. Made by `make-underground.ts` and `make-mountain.ts` in `src/tools/`. */
 const loadPlace = (name: string) => async () => await (await load(`${name}.json`)).json() as PlayableFile;
 
 const draftKey = (place: string) => `draft-${place}`;
@@ -151,6 +151,7 @@ export const PLACES: Readonly<Record<string, () => PlayableFile | Promise<Playab
   "street-corner": () => STREET_CORNER, "montreal-street": () => MONTREAL_STREET, "plateau-block": loadPlateauBlock,
   "test-area": loadTestArea, "first-look": () => loadFirstLook(), "first-look-envers": () => loadFirstLook("-envers"),
   "underground": loadPlace("underground"), "underground-envers": loadPlace("underground-envers"),
+  "mountain": loadPlace("mountain"), "mountain-envers": loadPlace("mountain-envers"),
 };
 
 async function loadFigure(name: string): Promise<FigureSource> {

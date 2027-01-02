@@ -9,6 +9,8 @@ import { buildProps } from "../src/models/props.ts";
 import { type Explorer, startExplorer, stepExplorer } from "../src/rules/explorer.ts";
 import { type Obstacles, type Spot, isSolid } from "../src/rules/obstacles.ts";
 import { type Ground, NOT_TURNED, type Turning, radiusOf, stepTurning, turnGround } from "../src/rules/turning.ts";
+import { makeFirstLook, onSidePath } from "../src/tools/make-first-look.ts";
+import { MOUNTAIN_ROUTE, MOUNTAIN_TURNS, makeMountain } from "../src/tools/make-mountain.ts";
 import { UNDERGROUND_ROUTE, makeUnderground } from "../src/tools/make-underground.ts";
 
 // Walks the route of the chapter from one end of each map to the other, by the rules of the game.
@@ -29,8 +31,8 @@ export function read(file: PlayableFile): Ground & { obstacles: Obstacles } {
   return { gaps: file.gaps ?? [], obstacles: { grid, round } };
 }
 
-/** Walks from spot to spot, and returns the first one that the hero does not reach. Spots in `turnAt` turn the ground first. */
-function walk(here: Ground, there: Ground | undefined, route: readonly Spot[], turnAt: readonly Spot[] = []): { missed: Spot | undefined; seconds: number } {
+/** Walks from spot to spot, and returns the first one that the hero does not reach. Before the spots in `turnAt` they turn the ground, and to those in `dashTo` they dash. */
+function walk(here: Ground, there: Ground | undefined, route: readonly Spot[], turnAt: readonly Spot[] = [], dashTo: readonly Spot[] = []): { missed: Spot | undefined; seconds: number } {
   let hero: Explorer = startExplorer(route[0]!, 0), turning: Turning = NOT_TURNED, seconds = 0;
   for (const goal of route.slice(1)) {
     let press = turnAt.includes(goal), left = away(hero.at, goal) / moves.run.speed + 2 + (press ? numbers.rest : 0);
@@ -42,7 +44,7 @@ function walk(here: Ground, there: Ground | undefined, route: readonly Spot[], t
         if (ready) press = false;
         if (turning.circle) ground = turnGround(here, there, turning.circle.at, radiusOf(turning, numbers));
       }
-      hero = stepExplorer(hero, press ? {} : { goal }, STEP, ground.obstacles, ground.gaps, "dodge", moves).hero;
+      hero = stepExplorer(hero, press ? {} : { goal, burst: dashTo.includes(goal) && seconds > 0 }, STEP, ground.obstacles, ground.gaps, dashTo.length > 0 ? "dash" : "dodge", moves).hero;
     }
     if (left <= 0) return { missed: goal, seconds };
   }
@@ -88,4 +90,55 @@ test("the way under the city stays closed on every side, and behind the hero", (
   }
   expect(flood(read(under.envers), UNDERGROUND_ROUTE.envers[0]!)([130, 165])).toBe(false);
   expect(under.envers.crossing!.reach).toBe(0);
+});
+
+const mountain = { montreal: read(makeMountain("montreal")), envers: read(makeMountain("envers")) };
+const SPLIT: Spot = MOUNTAIN_ROUTE[8]!;
+
+test("the hero climbs the mountain from the foot to the summit, and turns the ground three times", () => {
+  const { missed, seconds } = walk(mountain.envers, mountain.montreal, MOUNTAIN_ROUTE, MOUNTAIN_TURNS, [SPLIT]);
+  expect(missed).toBeUndefined();
+  expect(seconds).toBeGreaterThan(60);
+});
+
+test.each(MOUNTAIN_TURNS.map((spot) => [spot] as const))("nothing but turning the ground leads to %s", (spot) => {
+  const from = MOUNTAIN_ROUTE[MOUNTAIN_ROUTE.indexOf(spot) - 1]!;
+  expect(flood(mountain.envers, from)(spot)).toBe(false);
+  expect(walk(mountain.envers, undefined, [from, spot], [], [spot]).missed).toBe(spot);
+  expect(flood(mountain.montreal, from)(spot)).toBe(true);
+});
+
+test("the road of Montreal is closed above the foot of the mountain", () => {
+  const isReached = flood(mountain.montreal, MOUNTAIN_ROUTE[0]!);
+  expect(isReached([155, 145])).toBe(true);
+  expect(isReached([155, 125])).toBe(false);
+});
+
+test("nobody leaves the road of the mountain", () => {
+  const legs = [0, 5, 9, 11, 17, 20].map((i) => flood(mountain.envers, MOUNTAIN_ROUTE[i]!)), most = 144 * CELL - 2;
+  for (const isReached of legs) for (let along = 2; along < most; along += CELL / 2) {
+    for (const spot of [[along, 2], [along, most], [2, along], [most, along]] as Spot[]) expect(isReached(spot)).toBe(false);
+  }
+});
+
+test.each(["montreal", "envers"] as const)("the side path leads from the overlook to the way in %s", (world) => {
+  const file = makeFirstLook({ seed: 77, wildSurfaces: [], rules: [] }, world), [way] = file.ways!;
+  expect(walk(read(file), undefined, [onSidePath(0), onSidePath(11.5)]).missed).toBeUndefined();
+  expect(away(onSidePath(11.5), way!.at)).toBeLessThan(way!.reach);
+  expect(away(onSidePath(9), way!.at)).toBeGreaterThan(way!.reach);
+});
+
+test("the ways join every map from the tunnel to the summit, and every arrival is free ground", () => {
+  const scatter = { seed: 77, wildSurfaces: [], rules: [] };
+  const files: Record<string, PlayableFile> = {
+    "underground-envers": under.envers, "first-look": makeFirstLook(scatter, "montreal"), "first-look-envers": makeFirstLook(scatter, "envers"),
+    "mountain": makeMountain("montreal"), "mountain-envers": makeMountain("envers"),
+  };
+  for (const [name, { ways = [] }] of Object.entries(files)) for (const { to, arrive } of ways) {
+    const next = files[to]!, ground = read(next);
+    expect(next, `${name} leads to ${to}`).toBeDefined();
+    expect(isSolid({ ...ground.obstacles, round: ground.obstacles.round.map((it) => ({ ...it, radius: it.radius + moves.run.radius })) }, arrive)).toBe(false);
+    for (const back of next.ways ?? []) expect(away(back.at, arrive)).toBeGreaterThan(back.reach);
+  }
+  expect(["underground-envers", "first-look-envers"].map((name) => files[name]!.ways![0]!.to)).toEqual(["first-look-envers", "mountain-envers"]);
 });
