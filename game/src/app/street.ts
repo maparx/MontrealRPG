@@ -5,6 +5,8 @@ import envers from "../../content/looks/envers.json";
 import novemberDusk from "../../content/looks/november-dusk.json";
 import seasons from "../../content/looks/seasons.json";
 import summerEvening from "../../content/looks/summer-evening.json";
+import underground from "../../content/looks/underground.json";
+import undergroundEnvers from "../../content/looks/underground-envers.json";
 import winterDay from "../../content/looks/winter-day.json";
 import winterEvening from "../../content/looks/winter-evening.json";
 import winterMorning from "../../content/looks/winter-morning.json";
@@ -25,12 +27,13 @@ import { landAt } from "../core/terrain.ts";
 import { CELL, UNITS_PER_METRE } from "../core/units.ts";
 import type { FigureSource } from "../engine/figure-field.ts";
 import type { Camera, Detail } from "../engine/look.ts";
-import { type FrameReport, type Place, Renderer } from "../engine/renderer.ts";
+import { type FrameReport, type Place, Renderer, type World } from "../engine/renderer.ts";
 import type { SteadySound } from "../engine/sound-player.ts";
 import type { CrossingSpot } from "../rules/crossing.ts";
 import type { Burst, Gap } from "../rules/explorer.ts";
 import type { FightNumbers } from "../rules/fight.ts";
 import type { Obstacles, Spot } from "../rules/obstacles.ts";
+import type { Way } from "../rules/ways.ts";
 import type { Look } from "./animate.ts";
 import { CrossingOver } from "./crossing-over.ts";
 import { type FightPlace, Game } from "./game.ts";
@@ -60,7 +63,7 @@ const loadBytes = async (name: string) => (await load(`${name}.bin`)).arrayBuffe
 
 /** Light and weather. A place names one of them. */
 const LOOKS = {
-  "envers": envers, "november-dusk": novemberDusk,
+  "envers": envers, "november-dusk": novemberDusk, "underground": underground, "underground-envers": undergroundEnvers,
   "summer-evening": summerEvening, "winter-day": winterDay, "winter-evening": winterEvening, "winter-morning": winterMorning,
 } as const;
 
@@ -79,6 +82,8 @@ export interface PlayableFile extends PlaceFile {
   readonly gaps?: readonly Gap[];
   /** The hero can turn the ground here, which shows the other side of the crossing. A text names the key near `hint`. */
   readonly turning?: { readonly hint: Spot };
+  /** What leads to places with another map. */
+  readonly ways?: readonly Way[];
   readonly hero: Start;
   readonly enemies?: { readonly figure: string; readonly at: readonly Spot[] };
   readonly standIns?: readonly StandIn[];
@@ -128,6 +133,9 @@ export const loadPlateauBlock = async () => await (await load("plateau-block.jso
 /** A path in a cemetery in simple shapes, as it is in Montreal or in L'Envers. Made by `src/tools/make-first-look.ts`. */
 export const loadFirstLook = async (world: "" | "-envers" = "") => await (await load(`first-look${world}.json`)).json() as PlayableFile;
 
+/** The way under the city in plain shapes. Made by `src/tools/make-underground.ts`. */
+const loadPlace = (name: string) => async () => await (await load(`${name}.json`)).json() as PlayableFile;
+
 const draftKey = (place: string) => `draft-${place}`;
 
 /** A place as the player changed it in the editor. It is kept in the browser, one for each place. */
@@ -142,6 +150,7 @@ export const keepDraft = (place: string, file: PlayableFile) => localStorage.set
 export const PLACES: Readonly<Record<string, () => PlayableFile | Promise<PlayableFile>>> = {
   "street-corner": () => STREET_CORNER, "montreal-street": () => MONTREAL_STREET, "plateau-block": loadPlateauBlock,
   "test-area": loadTestArea, "first-look": () => loadFirstLook(), "first-look-envers": () => loadFirstLook("-envers"),
+  "underground": loadPlace("underground"), "underground-envers": loadPlace("underground-envers"),
 };
 
 async function loadFigure(name: string): Promise<FigureSource> {
@@ -178,6 +187,12 @@ export function preparePlace({ pack, figures: sources }: Models, file: PlaceFile
   return { grid, placements, water: file.water ?? [], surfaces, lamps, look: LOOKS[file.look ?? "winter-day"], figures: sources } as unknown as Place;
 }
 
+/** A place, and the one on the other side of its crossing. */
+export interface Pair {
+  readonly file: PlayableFile;
+  readonly across?: PlayableFile | undefined;
+}
+
 export interface Street {
   /** Sounds that never stop. */
   readonly steadySounds: readonly SteadySound[];
@@ -190,32 +205,44 @@ export interface Street {
   /** Starts a game with the hero on their first spot, or on another one. */
   startGame(withEnemies: boolean, at?: Spot): Game;
   /** Leads to the place on the other side, if there is one. */
+  readonly crossing: CrossingOver | undefined;
+  /** What leads to other maps from where the hero is now. */
+  readonly ways: readonly Way[];
+  /** Goes on in another place, and forgets this one. */
+  move(game: Game, pair: Pair, at: Spot, turn: number): void;
+}
+
+/** One place, or two that a crossing connects, with what the game needs to know about them. */
+interface Opened {
+  readonly here: FightPlace;
+  readonly worlds: readonly World[];
+  readonly steadySounds: readonly SteadySound[];
   readonly crossing?: CrossingOver;
 }
 
 export function openStreet(
   canvas: HTMLCanvasElement, models: Models, detail: Detail, file: PlayableFile = STREET_CORNER, camera = CAMERA, across?: PlayableFile,
 ): Street {
-  const place = preparePlace(models, file);
-  const renderer = new Renderer(canvas, models.pack, place, detail);
-  const describe = (place: Place, { hero, enemies, overlooks, movement, gaps }: PlayableFile): FightPlace => ({
+  const place = preparePlace(models, file), renderer = new Renderer(canvas, models.pack, place, detail);
+  const describe = (place: Place, { hero, enemies, overlooks, movement, gaps, ways }: PlayableFile): FightPlace => ({
     at: hero.at, turn: hero.turn, enemies: enemies?.at ?? [], obstacles: findObstacles(models.pack, place),
     landAt: (x, y) => landAt(place.grid, x, y), isHidden: createSight(findBuildings(models.pack, place)), overlooks: overlooks ?? [],
     lamps: findLamps(models.pack, place),
-    ...(movement && { movement }), ...(gaps && { gaps }),
+    ...(movement && { movement }), ...(gaps && { gaps }), ...(ways && { ways }),
   });
-  let here = describe(place, file);
-  let crossing: CrossingOver | undefined;
-  if (file.crossing && across?.crossing) {
-    const other = preparePlace(models, across), there = { ...describe(other, across), enemies: [] };
+  /** `world` is where the renderer has already drawn up the place. */
+  const open = ({ file, across }: Pair, place: Place, world: World): Opened => {
+    const here = describe(place, file), steadySounds = findSteadySounds(models.pack, place, file);
+    if (!file.crossing || !across?.crossing) return { here, worlds: [world], steadySounds };
+    const other = preparePlace(models, across), there = { ...describe(other, across), enemies: [] }, otherWorld = renderer.addWorld(other);
     const turn = (place: FightPlace, other: FightPlace, { turning }: PlayableFile) => ({ ...place, ...(turning && { turning: { ...turning, other, numbers: turningNumbers } }) });
-    const before = here;
-    here = turn(before, there, file);
-    crossing = new CrossingOver(
-      renderer, { world: renderer.current, place: here, spot: file.crossing },
-      { world: renderer.addWorld(other), place: turn(there, before, across), spot: across.crossing },
+    const first = turn(here, there, file);
+    const crossing = new CrossingOver(
+      renderer, { world, place: first, spot: file.crossing }, { world: otherWorld, place: turn(there, here, across), spot: across.crossing },
     );
-  }
+    return { here: first, worlds: [world, otherWorld], steadySounds, crossing };
+  };
+  let now = open({ file, across }, place, renderer.current);
   const standIns = (file.standIns ?? []).map((standIn) => {
     const { attack, walk } = models.figures[standIn.figure]!.figure.clips, { foot, clips } = figures.warrior;
     const { speed: walkSpeed, steps } = clips.walk;
@@ -225,9 +252,16 @@ export function openStreet(
     return { standIn, gait };
   });
   return {
-    steadySounds: findSteadySounds(models.pack, place),
     renderer,
-    ...(crossing && { crossing }),
+    get steadySounds() {
+      return now.steadySounds;
+    },
+    get crossing() {
+      return now.crossing;
+    },
+    get ways() {
+      return (now.crossing?.current ?? now.here).ways ?? [];
+    },
     draw(time, width, height) {
       const moment = {
         actors: standIns.map(({ standIn, gait }) => moveStandIn(standIn, gait, time)),
@@ -236,9 +270,16 @@ export function openStreet(
       return renderer.draw(camera, moment, time, width, height);
     },
     startGame(withEnemies, at) {
-      const start = { ...here, at: at ?? here.at, enemies: withEnemies ? here.enemies : [] };
+      const { here } = now, start = { ...here, at: at ?? here.at, enemies: withEnemies ? here.enemies : [] };
       const hero = findLook(models, file.hero.figure), looks = { hero, enemy: file.enemies ? findLook(models, file.enemies.figure) : hero };
       return new Game(start, fightNumbers as unknown as FightNumbers, movementNumbers, looks, camera);
+    },
+    move(game, pair, at, turn) {
+      const { worlds } = now, place = preparePlace(models, pair.file), world = renderer.addWorld(place);
+      renderer.enter(world);
+      for (const old of worlds) renderer.removeWorld(old);
+      now = open(pair, place, world);
+      game.move(now.here, at, turn);
     },
   };
 }
@@ -295,14 +336,14 @@ function findLamps(pack: ModelPack, { placements }: Place): Spot[] {
 }
 
 /** The weather, and every lamp that makes a sound. */
-function findSteadySounds(pack: ModelPack, { placements }: Place): SteadySound[] {
+function findSteadySounds(pack: ModelPack, { placements }: Place, { look = "winter-day" }: PlayableFile): SteadySound[] {
   const kinds = lamps as Readonly<Record<string, { readonly sound?: string }>>;
   const heard = placements.flatMap(({ model, at: [x, y] }) =>
     (pack.models[model]?.lights ?? []).flatMap(({ kind }): SteadySound[] => {
       const name = kinds[kind]?.sound;
       return name ? [{ name, at: [x, y] }] : [];
     }));
-  return [{ name: winterDay.sound }, ...heard];
+  return [{ name: LOOKS[look].sound }, ...heard];
 }
 
 /** The size in pixels of a picture that fills the canvas, but has no more pixels than the detail allows. */

@@ -181,6 +181,13 @@ export class Renderer {
     return this.createWorld(place, this.world);
   }
 
+  /** Forgets a place that is not drawn any more, and gives its memory back. */
+  removeWorld(world: World): void {
+    if (world === this.world) throw new Error("The place that is drawn cannot be removed");
+    world.ground.dispose();
+    world.scenery.dispose();
+  }
+
   /** The place that is drawn now. */
   get current(): World {
     return this.world;

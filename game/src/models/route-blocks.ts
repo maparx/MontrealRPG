@@ -1,0 +1,69 @@
+import { material } from "../core/materials.ts";
+import type { Vec3 } from "../core/matrix.ts";
+import type { Model, Part } from "../core/model-pack.ts";
+import { seededRandom } from "../core/random.ts";
+import { CELL, UNITS_PER_METRE as M } from "../core/units.ts";
+import { ball, box, rock, rod } from "./parts.ts";
+
+// Plain shapes for the first version of the route of the chapter. They show where things stand and how large they are.
+// Finished pieces replace them one place at a time.
+
+const CONCRETE = material("limestone", "#6c6b66"), DARK_CONCRETE = material("limestone", "#45454a"), TILE = material("ashlar", "#8a5a2c");
+const STEEL = material("iron", "#5b5f66"), RUST = material("iron", "#5a4034"), SLEEPER = material("wood", "#3a2f27"), EDGE = material("flat", "#a39468");
+const CAR = material("flat", "#7d8a92"), WINDOW = material("pane", "#1b2530"), BONE = material("limestone", "#9a927f"), HOLE = material("flat", "#0b0b0d");
+const COLD = material("glow", "#dfe8ff", { glow: 1.8 }), WARM = material("glow", "#ffb45a", { glow: 2.4 });
+
+const plain = (parts: Part[], more: Partial<Model> = {}): Model => ({ parts, pieces: [], lights: [], ...more });
+/** A box in metres. `foot` is the middle of its lower face. */
+const block = (foot: Vec3, size: Vec3, paint: Parameters<typeof box>[2]) => box(foot.map((value) => value * M) as unknown as Vec3, size.map((value) => value * M) as unknown as Vec3, paint);
+
+/** Metres along x that one piece of wall, track or edge covers. */
+export const SPAN = 5;
+
+/** A wall along x that looks towards y. */
+const wall = (stripe: boolean): Model => plain([
+  block([SPAN / 2, 0, -0.2], [SPAN, 0.3, 3.9], stripe ? CONCRETE : DARK_CONCRETE),
+  ...[0.2, SPAN / 2].map((x) => block([x, 0.2, -0.2], [0.35, 0.25, 4], DARK_CONCRETE)),
+  ...(stripe ? [block([SPAN / 2, 0.17, 1.5], [SPAN, 0.08, 0.9], TILE)] : []),
+]);
+
+function niches(): Model {
+  const parts = [block([SPAN / 2, 0, -0.2], [SPAN, 0.5, 3.4], BONE)];
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 2; i++) parts.push(block([1.3 + i * 2.4, 0.24, 0.35 + row * 0.95], [1.9, 0.06, 0.6], HOLE));
+  return plain(parts);
+}
+
+const track = (): Model => plain([
+  ...[0.4, 1.25, 2.1, 2.9, 3.75, 4.6].map((x) => block([x, 0, -0.06], [0.24, 2.5, 0.16], SLEEPER)),
+  ...[-0.72, 0.72].map((y) => block([SPAN / 2, y, 0.1], [SPAN, 0.09, 0.14], STEEL)),
+]);
+
+/** Rails that end in the air. */
+const brokenTrack = (): Model => plain([
+  ...[0.4, 1.25].map((x) => block([x, 0, -0.06], [0.24, 2.5, 0.16], SLEEPER)),
+  rod([0, -0.72 * M, 0.17 * M], [2.6 * M, -0.8 * M, 0.5 * M], 2, 2, RUST), rod([0, 0.72 * M, 0.17 * M], [1.9 * M, 1 * M, 0.15 * M], 2, 2, RUST),
+]);
+
+/** A rail car of no real network. It covers 10 by 2 ground squares. */
+function railCar(): Model {
+  const long = 10 * CELL, wide = 2 * CELL, parts = [block([long / 2, wide / 2, 0.35], [long - 0.2, wide - 0.1, 2.3], CAR), block([long / 2, wide / 2, 0], [long - 1, wide - 0.6, 0.4], RUST)];
+  for (let i = 0; i < 5; i++) for (const y of [0.04, wide - 0.04]) parts.push(block([1.7 + i * 2.3, y, 1.25], [1.5, 0.06, 0.8], WINDOW));
+  return plain(parts, { footprint: [10, 2] });
+}
+
+function rubble(): Model {
+  const random = seededRandom(91);
+  return plain(Array.from({ length: 9 }, (_, i) => rock([(random() - 0.5) * 1.7 * M, (random() - 0.5) * 1.7 * M, -4], [(0.5 + random() * 0.5) * M, (0.4 + random() * 0.5) * M, (0.4 + random() * 0.7) * M], DARK_CONCRETE, [random() * 6, 0, random() * 0.5], i)));
+}
+
+const lampOn = (high: number, paint: typeof COLD, kind: Model["lights"][number]["kind"]): Model =>
+  plain([rod([0, 0, 0], [0, 0, high * M], 1.6, 1.2, STEEL), ball([0, 0, high * M], [7, 7, 3.4], paint)], { lights: [{ kind, at: [0, 0, high * M] }] });
+
+/** Plain shapes that a scene can place by name. */
+export const ROUTE_BLOCKS: Readonly<Record<string, Model>> = {
+  "tunnel-wall": wall(false), "station-wall": wall(true), "niche-wall": niches(), "track": track(), "broken-track": brokenTrack(), "rail-car": railCar(),
+  "rubble": rubble(), "platform-edge": plain([block([SPAN / 2, 0, 0], [SPAN, 0.4, 0.07], EDGE)]),
+  "column": plain([block([0, 0, 0], [0.55, 0.55, 3.3], CONCRETE)]),
+  "work-lamp": lampOn(1.9, COLD, "work-lamp"), "low-candles": plain([-5, 0, 6].map((x, i) => rod([x, i * 3 - 3, 0], [x, i * 3 - 3, 5 + i * 2], 1.6, 1.4, WARM)), { lights: [{ kind: "candle", at: [0, 0, 12] }] }),
+  "dark-lamp": plain([rod([0, 0, 0], [0, 0, 1.9 * M], 1.6, 1.2, STEEL), ball([0, 0, 1.9 * M], [7, 7, 3.4], STEEL)]),
+};

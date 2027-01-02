@@ -228,6 +228,32 @@ test("the hero turns the ground to pass the hedge, and a lamp makes the power re
   expect(errors).toEqual([]);
 });
 
+test("a way leads to the next map, and the hero can turn the ground only after standing on both sides", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 320, height: 180 });
+  await skipDrawing(page);
+  await page.goto("/?place=underground-envers&at=105,12");
+  const view = page.locator("#view"), attribute = (name: string, value: string) => expect(view).toHaveAttribute(name, value, { timeout: 60_000 });
+  await attribute("data-maps", "0");
+  await page.keyboard.down("w");
+  await page.keyboard.down("a"); // left and up on the screen is straight up the stairs
+  await attribute("data-maps", "1");
+  await page.keyboard.up("a");
+  await attribute("data-power", "");
+  // The door of the mausoleum is straight up from where the hero arrives.
+  await attribute("data-crossings", "1");
+  await page.keyboard.up("w");
+  await page.keyboard.down("s");
+  await page.waitForTimeout(3000);
+  await page.keyboard.up("s");
+  await page.keyboard.down("w");
+  await attribute("data-crossings", "2");
+  await page.keyboard.up("w");
+  await attribute("data-power", "1.00");
+  expect(errors).toEqual([]);
+});
+
 test("the ground that is turned shows the other world inside a seam", { tag: "@picture" }, async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 450 });
   await page.goto(`/?place=first-look-envers&time=5&at=${onPath(47.5).join()}&turned=2`);
@@ -246,6 +272,7 @@ test("halfway through the crossing, both worlds show the same mausoleum", { tag:
 for (const [name, place, spot, at] of [
   ["first-look", "first-look", "mausoleum", onPath(27)], ["first-look-envers", "first-look-envers", "overlook", onPath(PATH_LENGTH)],
   ["gap", "first-look-envers", "gap", ENVERS.gaps![0]!.sides[0]],
+  ["underground", "underground", "wall of roots", [107.5, 140]], ["underground-envers", "underground-envers", "second station", [52.5, 49]],
 ] as const) {
   test(`${name} looks as approved at the ${spot}`, { tag: "@picture" }, async ({ page }) => {
     const errors: string[] = [];

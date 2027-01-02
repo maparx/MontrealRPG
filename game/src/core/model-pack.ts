@@ -47,7 +47,7 @@ export interface Piece {
 /** A light that belongs to a model. Distances are in model units. */
 export interface ModelLight {
   readonly at: Vec3;
-  readonly kind: "lamp" | "window" | "fire" | "sanctuary" | "breach" | "candle" | "landing";
+  readonly kind: "lamp" | "window" | "work-lamp" | "fire" | "sanctuary" | "breach" | "candle" | "landing";
 }
 
 export interface Model {

@@ -67,6 +67,14 @@ export class TileStore<T> {
     this.tiles.delete(String(place));
   }
 
+  /** Takes everything out, so that it can be deleted. */
+  empty(): T[] {
+    const all = [...this.spare, ...[...this.tiles.values()].map(({ content }) => content)];
+    this.spare.length = 0;
+    this.tiles.clear();
+    return all;
+  }
+
   private has(place: TilePlace): boolean {
     return this.tiles.has(String(place));
   }

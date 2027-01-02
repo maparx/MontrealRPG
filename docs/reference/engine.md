@@ -139,6 +139,11 @@ square of it per frame, `enter` switches to it, and `crossing.frag.glsl` leads o
 spot and the other place under `crossing`. `src/app/crossing-over.ts` runs it: see [the design](../design/systems/crossing.md).
 Add `&crossed=0.5` to a still picture to see it halfway.
 
+A place file can name `ways` to other maps. `src/app/journey.ts` runs them: it fades to dark, lets the street `move` to the next place,
+and waits until its surroundings are ready. `removeWorld` gives the memory of the old maps back. `src/tools/carve.ts` lays out plain
+floors that steep land closes on every side, low towards the camera. `src/tools/make-underground.ts` uses it for `?place=underground`,
+with the plain shapes of `src/models/route-blocks.ts`. `tests/route.test.ts` walks every map of the route.
+
 A place with `movement` is explored instead of fought in: `src/rules/explorer.ts` moves the hero there, with sprint, dodge or dash.
 Its `gaps` name the two landings of each strip that only a dash can cross. The land itself is lower there, which stops walkers.
 See [the design](../design/systems/movement.md). `&at=30,40` also starts a game on another spot.

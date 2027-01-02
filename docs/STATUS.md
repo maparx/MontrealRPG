@@ -39,16 +39,19 @@ The new direction is in the [game brief](design/brief.md). Its first path is lai
   mausoleum the hero crosses from one world into the other, and back. In L'Envers a gap splits the path, and the hero dashes over it.
 - In L'Envers the hero can [turn the ground](design/systems/turning.md): a circle of it shows Montreal for 8 seconds, for the
   eye and for the feet. Draining a burning lamp makes the power ready again. A hedge of roots can only be passed this way.
+- The chapter starts [under the city](https://maparx.github.io/MontrealRPG/?place=underground), in plain shapes: a rail tunnel, stations and
+  vaults, up to the cemetery. [Ways](design/systems/ways.md) lead from one map to the next with a short dark moment.
 - A [district editor](https://maparx.github.io/MontrealRPG/editor.html) to move, add and remove things, paint the ground
   and play the result.
 
 ## Next
 
-1. Matth tries [turning the ground](design/systems/turning.md), and says whether it is fun.
-2. Matth tries [the crossing](design/systems/crossing.md) in motion.
-3. Matth tries [the movement and the dash](design/systems/movement.md) with the civilian hero, and says whether the hero looks right.
-4. Measure the path on a recent mid-range laptop, in Chrome and Firefox. The speed test now has the path with turned ground.
-5. Then lay out the whole route of the chapter in plain shapes (step 2 of phase 2).
+1. Continue the route in plain shapes: from the cemetery to the foot of the mountain, then the mountain (step 2 of phase 2).
+2. Matth walks the part [under the city](https://maparx.github.io/MontrealRPG/?place=underground).
+3. Measure the path on a recent mid-range laptop, in Chrome and Firefox. The speed test has the path with turned ground.
+4. Then reading and opening things, and saving (step 3 of phase 2).
+
+Matth finds the movement and turning the ground nice and smooth on their phone.
 
 ## Waiting on Matth
 

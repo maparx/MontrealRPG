@@ -8,6 +8,15 @@
     "flames": 0,
     "castsShadow": false
   },
+  "work-lamp": {
+    "colour": [0.62, 0.74, 0.95],
+    "strength": 11,
+    "reach": 11,
+    "flicker": 0.03,
+    "halo": 0.4,
+    "flames": 0,
+    "castsShadow": false
+  },
   "window": {
     "colour": [0.828, 0.229, 0.03],
     "strength": 1.62,

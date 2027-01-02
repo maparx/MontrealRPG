@@ -15,11 +15,11 @@ const VARY = 0.12; // share by which the pitch of a repeated sound changes, so t
 /** Plays sounds that are described by numbers. Browsers allow this only after the player has clicked or typed. */
 export class SoundPlayer {
   private readonly samples: ReadonlyMap<string, Float32Array<ArrayBuffer>>;
-  private readonly steady: readonly SteadySound[];
+  private steady: readonly SteadySound[];
   private readonly buffers = new Map<string, AudioBuffer>();
   private context: AudioContext | undefined;
   private output: AudioNode | undefined;
-  private readonly placed: { readonly at: readonly [number, number]; readonly gain: GainNode; readonly pan: StereoPannerNode }[] = [];
+  private running: { readonly at?: readonly [number, number] | undefined; readonly source: AudioBufferSourceNode; readonly gain: GainNode; readonly pan: StereoPannerNode }[] = [];
   private ear: Ear;
 
   constructor(recipes: Readonly<Record<string, SoundRecipe>>, steady: readonly SteadySound[], ear: Ear) {
@@ -43,7 +43,8 @@ export class SoundPlayer {
   /** Moves the point where sounds are heard. */
   listenAt(ear: Ear): void {
     this.ear = ear;
-    for (const { at, gain, pan } of this.placed) {
+    for (const { at, gain, pan } of this.running) {
+      if (!at) continue;
       const { loudness, side } = hear(ear, at);
       gain.gain.value = loudness;
       pan.pan.value = side;
@@ -70,12 +71,27 @@ export class SoundPlayer {
       buffer.copyToChannel(samples, 0);
       this.buffers.set(name, buffer);
     }
-    for (const { name, at } of this.steady) {
-      const { source, gain, pan } = this.connect(context, volume, name, at);
-      if (at) this.placed.push({ at, gain, pan });
-      source.loop = true;
-      source.start();
+    this.startSteady(context, volume);
+  }
+
+  /** Other sounds that never stop, for another place. */
+  change(steady: readonly SteadySound[]): void {
+    this.steady = steady;
+    for (const { source, pan } of this.running) {
+      source.stop();
+      pan.disconnect();
     }
+    this.running = [];
+    if (this.context && this.output) this.startSteady(this.context, this.output);
+  }
+
+  private startSteady(context: AudioContext, output: AudioNode): void {
+    this.running = this.steady.map(({ name, at }) => {
+      const nodes = this.connect(context, output, name, at);
+      nodes.source.loop = true;
+      nodes.source.start();
+      return { at, ...nodes };
+    });
   }
 
   private connect(

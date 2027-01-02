@@ -91,6 +91,11 @@ export class PieceField {
     for (const { copies } of this.meshes.values()) copies.delete(name);
   }
 
+  /** Gives the memory of the graphics card back, except for the meshes, which other fields may use. */
+  dispose(): void {
+    for (const { instances } of this.lists) this.gl.deleteBuffer(instances);
+  }
+
   /** Pieces far from the eye are drawn in their rough version. With a ball, only what touches it is drawn. Returns the number of draw calls. */
   draw(program: Program, matrix: Mat4, eye: Vec3, forShadows: boolean, within?: Ball): number {
     const { gl } = this;

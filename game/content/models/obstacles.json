@@ -1,4 +1,8 @@
 {
+  "column": 0.4,
+  "rubble": 1.1,
+  "work-lamp": 0.15,
+  "dark-lamp": 0.15,
   "street-lamp": 0.25,
   "fire-basket": 0.42,
   "barrel": 0.38,

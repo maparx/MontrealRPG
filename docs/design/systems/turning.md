@@ -16,7 +16,8 @@ moment. The player looks at an obstacle and asks: is it there on the other side 
 
 ### Turning
 
-- The power works only in places that allow it. For now that is L'Envers.
+- The power works only in places that allow it. For now that is L'Envers. A hero who walked there first has to
+  [stand on both sides](ways.md#the-power-to-turn-the-ground).
 - One press turns a circle of ground. Its middle lies `ahead` metres from the hero, in the direction that the player holds or
   that the hero faces. The hero always stands inside it.
 - Inside the circle everything is as in the other world: ground, walls, trees, graves, lamps and light. What exists only on

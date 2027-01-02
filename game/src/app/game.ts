@@ -13,6 +13,7 @@ import { type Obstacles, type Spot, isInside } from "../rules/obstacles.ts";
 import {
   NOT_TURNED, type Ground, type Turning, type TurningNumbers, findLamp, radiusOf, stepTurning, turnGround,
 } from "../rules/turning.ts";
+import type { Way } from "../rules/ways.ts";
 import { type Look, animate } from "./animate.ts";
 import type { Held } from "./controls.ts";
 import { type Overlook, lowerCamera } from "./overlook.ts";
@@ -63,6 +64,8 @@ export interface FightPlace {
   /** What the button for quick movement does, in a place to explore instead of to fight in. */
   readonly movement?: Burst;
   readonly gaps?: readonly Gap[];
+  /** What leads to places with another map. */
+  readonly ways?: readonly Way[];
   /** Where lamps burn. */
   readonly lamps?: readonly Spot[];
   /** The hero can turn the ground here. Inside the circle, the other place counts. */
@@ -113,6 +116,8 @@ export class Game {
   private turning: Turning = NOT_TURNED;
   /** The direction in which the player wants to turn the ground. */
   private turnWish: number | undefined;
+  /** Whether the hero has the power to turn the ground. */
+  private canTurn: boolean;
   private readonly used = new Set<"turn" | "drain">();
   private wasStriking = false;
   private burst: { readonly toward?: Spot } | undefined;
@@ -142,6 +147,7 @@ export class Game {
 
   constructor(place: FightPlace, numbers: FightNumbers, moves: MovementNumbers, looks: { hero: Look; enemy: Look }, view: Camera, seed = 1) {
     this.place = place;
+    this.canTurn = place.turning !== undefined;
     this.numbers = numbers;
     this.looks = looks;
     this.moves = moves;
@@ -153,14 +159,30 @@ export class Game {
     this.middle = this.above(place.at);
   }
 
-  /** Goes on in another place with the same map. The hero and the camera stay as they are. */
-  enter(place: FightPlace): void {
+  /**
+   * Goes on in another place with the same map. The hero and the camera stay as they are. Whoever has stood on both sides can
+   * turn the ground from then on.
+   */
+  enter(place: FightPlace, hasCrossed = true): void {
     this.place = place;
+    this.canTurn ||= hasCrossed && place.turning !== undefined;
     this.goal = this.target = this.burst = undefined;
     this.open = 0;
     this.turning = { ...NOT_TURNED, rest: this.turning.rest };
     const { burst: _, ...still } = this.explorer;
     this.explorer = { ...still, safe: still.at };
+  }
+
+  /** Goes on in a place with another map, where the hero stands on this spot. */
+  move(place: FightPlace, at: Spot, turn: number): void {
+    this.enter(place, false);
+    this.explorer = startExplorer(at, turn);
+    this.stride = [0, 0];
+    this.now = this.before = startFight(at, turn, place.enemies, this.numbers);
+    this.middle = this.above(at);
+    this.turning = NOT_TURNED;
+    this.traces = [];
+    this.prints.length = 0;
   }
 
   private get view(): Camera {
@@ -201,8 +223,8 @@ export class Game {
 
   /** The power to turn the ground, in a place that allows it. */
   get power(): Power | undefined {
-    const { turning } = this.place;
-    if (!turning) return undefined;
+    const { canTurn: isKnown, place: { turning } } = this;
+    if (!turning || !isKnown) return undefined;
     const { rest } = this.turning, { numbers, hint: [x, y] } = turning, { at } = this.now.hero;
     const canTurn = rest === 0 && !this.used.has("turn") && Math.hypot(at[0] - x, at[1] - y) < HINT_WITHIN;
     const canDrain = rest > 0 && !this.used.has("drain") && this.lampNear() !== undefined;
@@ -344,7 +366,7 @@ export class Game {
   private turn(sounds: GameSound[]): void {
     const { place: { turning, lamps = [] }, explorer: { at, burst, missed }, turnWish } = this;
     this.turnWish = undefined;
-    if (!turning) return;
+    if (!turning || !this.canTurn) return;
     const press = burst || missed !== undefined ? undefined : turnWish;
     const { turning: next, events } = stepTurning(this.turning, press, at, lamps, turning.other.lamps ?? [], STEP, turning.numbers);
     this.turning = next;
