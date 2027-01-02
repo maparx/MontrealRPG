@@ -58,7 +58,15 @@ There is no prompt and no sound of its own yet. Reduced motion needs no change, 
 | Map | What the player does |
 | --- | --- |
 | `underground` | Walks a rail tunnel in Montreal to a wall that tears, then through stations and vaults of L'Envers to the surface |
-| `first-look` | Crosses at the mausoleum, and learns to turn the ground |
+| `first-look` | Crosses at the mausoleum, learns to turn the ground, and reaches the overlook. A side path leads on, in both worlds |
+| `mountain` in Montreal | Sees the dark cross on the hill, and finds the road closed by roots. The only way is back |
+| `mountain` in L'Envers | Passes a refuge, climbs the road, sees the city from a terrace, and follows a trail to the summit |
+
+Turning the ground is needed four times: at the hedge in the cemetery, at a road that has fallen away, at roots across the road,
+and at rocks across the trail. A lamp burns near each of them. A fifth spot, a split in the road, can be dashed over or turned.
+
+The shortest way without a stop is about 850 metres, or 4 minutes at a run. Looking around, reading and the end of the chapter
+have to fill the rest of the 20 minutes.
 
 ## Acceptance criteria
 
@@ -66,4 +74,6 @@ There is no prompt and no sound of its own yet. Reduced motion needs no change, 
 - [x] No map can be left except by its ways, and a test searches every spot that the hero can reach
 - [x] In the browser a way leads to the next map without loading the page again
 - [x] In the browser the power to turn the ground appears only after the hero has crossed
+- [x] A test climbs the mountain by turning the ground three times, and finds no other way past any of the three
+- [x] Every way leads to a place that exists, and the hero arrives on free ground
 - [ ] The dark moment feels like a door, and not like waiting (Matth)

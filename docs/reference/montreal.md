@@ -55,6 +55,13 @@ large map files.
 - The dome of the Oratoire was finished in 1941. Its [lantern was renovated](https://en.wikipedia.org/wiki/Saint_Joseph%27s_Oratory)
   recently, so model the historic state and check the rights first.
 
+## The mountain and its cross
+
+- The [cross](https://en.wikipedia.org/wiki/Mount_Royal_Cross) is a steel tower 31.4 m high. Its arms reach 11 m from end to end.
+- `cross-tower` in `game/src/models/route-blocks.ts` has these sizes. Its lattice and lamps are a plain guess. `far-cross` is the same at 35%,
+  because it stands nearer than the real one.
+- The road, the terrace with a view and the trail to the cross come in the real order. Their bends and distances are invented.
+
 ## The Oratoire Saint-Joseph
 
 - [Official site](https://saint-joseph.org/en/incontournable/the-basilica/): the basilica is 105 m long and 97 m high, its

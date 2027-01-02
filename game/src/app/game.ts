@@ -242,7 +242,7 @@ export class Game {
 
   get camera(): Camera {
     const [x, y, land] = this.middle, strength = SHAKE * Math.max(1 - this.shaken / SHAKE_TIME, 0) ** 2;
-    const height = land + this.view.target[2], view = lowerCamera(this.view, this.place.overlooks ?? [], [x, y]);
+    const view = lowerCamera(this.view, this.place.overlooks ?? [], [x, y]), height = land + view.target[2];
     if (strength === 0) return { ...view, target: [x, y, height] };
     const shift = (speed: number) => Math.sin(this.shaken * speed) * strength;
     return { ...view, target: [x + shift(95), y + shift(-80), height + shift(110)] };

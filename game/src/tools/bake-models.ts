@@ -25,6 +25,7 @@ import streetCorner from "../../content/places/street-corner.json" with { type: 
 import type { PlaceFile } from "../core/place.ts";
 import { type FigureRecipe, importFigure } from "./import-figure.ts";
 import { makeFirstLook } from "./make-first-look.ts";
+import { makeMountain } from "./make-mountain.ts";
 import { makePlateauBlock } from "./make-plateau-block.ts";
 import { makeUnderground } from "./make-underground.ts";
 import { makeTestArea } from "./make-test-area.ts";
@@ -37,7 +38,7 @@ const folder = new URL("public/models/", game);
 const stamp = new URL("models.source", folder);
 /** One file for each season. */
 const PACKS: Readonly<Record<string, Season>> = { "street.bin": "winter", "street-summer.bin": "summer", "street-autumn.bin": "autumn" };
-const outputs = [...Object.keys(PACKS), "test-area.json", "plateau-block.json", "first-look.json", "first-look-envers.json", "underground.json", "underground-envers.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
+const outputs = [...Object.keys(PACKS), "test-area.json", "plateau-block.json", "first-look.json", "first-look-envers.json", "underground.json", "underground-envers.json", "mountain.json", "mountain-envers.json", ...Object.keys(figures).map((name) => `${name}.bin`)].map((name) => new URL(name, folder));
 
 const version = hashSources();
 if (!isMainThread) {
@@ -59,6 +60,7 @@ if (!isMainThread) {
     "test-area": makeTestArea(scatter), "plateau-block": makePlateauBlock(scatter),
     "first-look": makeFirstLook(scatter, "montreal"), "first-look-envers": makeFirstLook(scatter, "envers"),
     "underground": makeUnderground("montreal"), "underground-envers": makeUnderground("envers"),
+    "mountain": makeMountain("montreal"), "mountain-envers": makeMountain("envers"),
   })) {
     save(`${name}.json`, new TextEncoder().encode(JSON.stringify(place)));
   }

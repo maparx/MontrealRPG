@@ -273,6 +273,7 @@ for (const [name, place, spot, at] of [
   ["first-look", "first-look", "mausoleum", onPath(27)], ["first-look-envers", "first-look-envers", "overlook", onPath(PATH_LENGTH)],
   ["gap", "first-look-envers", "gap", ENVERS.gaps![0]!.sides[0]],
   ["underground", "underground", "wall of roots", [107.5, 140]], ["underground-envers", "underground-envers", "second station", [52.5, 49]],
+  ["mountain", "mountain", "foot of the mountain", [155, 145]], ["mountain-envers", "mountain-envers", "terrace", [45, 99]],
 ] as const) {
   test(`${name} looks as approved at the ${spot}`, { tag: "@picture" }, async ({ page }) => {
     const errors: string[] = [];

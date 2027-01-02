@@ -22,7 +22,7 @@ function read(world: World) {
 }
 const envers = read("envers"), montreal = read("montreal"), [near, far] = envers.gaps[0]!.sides;
 const away = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]), heading = (a: Spot, b: Spot) => Math.atan2(b[1] - a[1], b[0] - a[0]);
-const nook = envers.lamps.at(-1)!;
+const nook = envers.lamps.at(-2)!; // the last one stands at the way out
 
 /** Plays in L'Envers. The player presses the button at the times in `presses`. */
 function play(hero: Explorer, seconds: number, presses: readonly number[], wish: (time: number, hero: Explorer) => ExplorerWish, turning: Turning = NOT_TURNED) {

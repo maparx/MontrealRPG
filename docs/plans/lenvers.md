@@ -61,17 +61,17 @@ Step 3, the hero:
 2027-01-01.
 
 - [x] Step 1: [turning the ground](../design/systems/turning.md) and draining lamps, in the cemetery of the first look
-- [ ] Step 2: the whole route in plain shapes, from the start to the end
+- [x] Step 2: the whole route in plain shapes, from the start to the end
   - [x] [Ways](../design/systems/ways.md) from one map to the next, and the part under the city
-  - [ ] From the cemetery to the foot of the mountain
-  - [ ] The mountain
+  - [x] From the cemetery to the foot of the mountain
+  - [x] The mountain, up to the summit
 - [ ] Step 3: reading and opening things, and saving
 - [ ] Step 4: the boss in plain shapes
 
 **Exit criteria**
 
 - [ ] Matth finds turning the ground fun, and the first look keeps its speed while it is used
-- [ ] At least three places can only be passed, or passed better, by turning the ground
+- [x] At least three places can only be passed, or passed better, by turning the ground
 - [ ] A first-time player finishes in about 20 minutes without help, and so does one who misses every secret
 - [ ] Closing the browser and returning restores the right world, place and abilities
 - [ ] Every text exists in French and English

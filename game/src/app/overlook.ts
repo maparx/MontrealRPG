@@ -8,6 +8,8 @@ export interface Overlook {
   readonly reach: number;
   readonly pitch: number;
   readonly distance: number;
+  /** Metres that the camera rises. Then it can look up a hill without reaching into the ground. */
+  readonly lift?: number;
 }
 
 /**
@@ -15,12 +17,13 @@ export interface Overlook {
  * camera stays, so the keys keep their meaning.
  */
 export function lowerCamera(camera: Camera, overlooks: readonly Overlook[], [x, y]: Spot): Camera {
-  let { pitch, distance } = camera;
-  for (const { at, reach, ...low } of overlooks) {
+  let { pitch, distance, target: [, , height] } = camera;
+  for (const { at, reach, lift = 0, ...low } of overlooks) {
     const near = Math.min(Math.max((1 - Math.hypot(at[0] - x, at[1] - y) / reach) * 1.5, 0), 1);
     const share = near * near * (3 - 2 * near);
     pitch += (low.pitch - pitch) * share;
     distance += (low.distance - distance) * share;
+    height += lift * share;
   }
-  return { ...camera, pitch, distance };
+  return { ...camera, pitch, distance, target: [camera.target[0], camera.target[1], height] };
 }
